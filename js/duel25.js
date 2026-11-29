@@ -1647,9 +1647,15 @@ function addCombatDamage(list,rm,source,damage,start=0,kind='',shieldBefore=0){
   });
 }
 function addCounterGuard(list,rm,source,seat){list.push({source,sourceMember:rm.team?rm.act[source]:-1,seat,member:rm.team?rm.act[seat]:-1,kind:'block',shield:true,amount:0,power:0,broken:false})}
-function scheduleCombatFx(events,chars=room?.chars){
+const FIREFU_FLIGHT_MS=900,FIREFU_IMPACT_MS=405;
+function scheduleCombatFx(events,chars=room?.chars,quiet=false){
   const counts={},returns={},out=[],executions=new Set();
   for(const e of events||[]){
+    if(e.kind==='firefuFlight'){
+      if(!quiet)out.push({...e,fx:'firefuFlight',delay:0});
+      continue;
+    }
+    if(e.firefuStrike){out.push({...e,delay:quiet?0:FIREFU_IMPACT_MS-160});continue}
     if(room?.cfg.warden&&e.attackKind==='wardenExecution'){
       const key=e.seat+':'+e.member,beam=!!e.wardenBeam,step=beam?wardenBeamStep(e.executionCount):wardenExecutionStep(e.executionCount),part=executions.has(key);executions.add(key);out.push({...e,fx:beam?'wardenBeam':'wardenExecution',delay:(e.executionHit||0)*step,executionStep:step,executionPart:part});continue;
     }
@@ -1667,7 +1673,7 @@ const wardenExecutionStep=count=>Math.max(16,Math.min(80,Math.floor(2400/Math.ma
 const wardenBeamStep=count=>Math.max(8,Math.min(60,Math.floor(2400/Math.max(1,count||1))));
 const combatImpactDelay=e=>e.delay+(e.fx==='wardenBeam'?WARDEN_BEAM.travelMs:e.fx==='wardenExecution'?WARDEN_EXECUTION.igniteMs:e.fx==='wardenNail'?WARDEN_NAIL.fallMs:160);
 const combatDamageDelay=e=>combatImpactDelay(e)+(e.fx==='wardenNail'?WARDEN_NAIL.damageLag:0);
-const combatFx={pending:[],recoils:[],seq:0,beams:new Map(),beamCues:new Map(),beamCueSeen:new Set()};
+const combatFx={pending:[],recoils:[],seq:0,beams:new Map(),beamCues:new Map(),beamCueSeen:new Set(),firefuFlights:new Map()};
 const combatRecoilFrames=force=>[{translate:'0px 0px'},{translate:`${force}px -1px`,offset:.2},{translate:`${-force*.35}px 0px`,offset:.5},{translate:'0px 0px'}];
 function syncCombatRecoil(){const now=Date.now();combatFx.recoils=combatFx.recoils.filter(e=>now<e.at+280);if(!combatFx.recoils.length)return;
   if(window.matchMedia?.('(prefers-reduced-motion: reduce)').matches){combatFx.recoils=[];return}
@@ -1679,6 +1685,7 @@ function syncCombatRecoil(){const now=Date.now();combatFx.recoils=combatFx.recoi
   if(shell?.animate){const seen=shell._wardenQuakes||(shell._wardenQuakes=new Set());if(!seen.has(quake.at)){seen.add(quake.at);const elapsed=now-quake.at,animation=shell.animate([{translate:'0px 0px'},{translate:'2px 1px',offset:.2},{translate:'-2px -1px',offset:.4},{translate:'1px -1px',offset:.6},{translate:'-1px 0px',offset:.8},{translate:'0px 0px'}],{duration:180,delay:Math.max(0,-elapsed),easing:'ease-out'});if(elapsed>0)animation.currentTime=elapsed}}
 }
 function flushCombatFx(){
+  syncFirefuFlightArt();
   const events=combatFx.pending.splice(0);if(!events.length)return;
   holdWardenNailHp(events);
   const targets=Array.from(document.querySelectorAll('[data-damage-target]')),find=(seat,member)=>targets.find(el=>el.dataset.damageTarget===`${seat}:${member}`)||targets.find(el=>el.dataset.damageTarget===`${seat}:summary`),quiet=!!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
@@ -1686,11 +1693,12 @@ function flushCombatFx(){
   events.forEach(e=>{const target=find(e.seat,e.member),source=find(e.source,e.sourceMember);if(!target)return;
     const rect=target.getBoundingClientRect(),sr=source?.getBoundingClientRect();if(!rect.width||!rect.height||rect.bottom<0||rect.top>window.innerHeight)return;
     if(!layer){layer=document.createElement('div');layer.id='combatFxLayer';layer.setAttribute('aria-hidden','true');document.body.appendChild(layer)}
+    if(e.fx==='firefuFlight'){if(!quiet)flushFirefuFlight(e,layer,source,rect);return}
     if(e.fx==='wardenBeam'){if(!e.executionPart)flushWardenBeam(e,layer,rect,sr,quiet);return}
     if(e.fx==='wardenExecution'){if(!e.executionPart)flushWardenExecution(e,layer,rect,target,quiet);return}
     if(e.fx==='wardenNail'){if(!e.nailPart)flushWardenNail(e,layer,rect,target,quiet);return}
     const compact=target.classList.contains('rchip')||!target.classList.contains('art-wrap'),x=rect.left+rect.width*.5,y=rect.top+rect.height*(compact?.5:.46),sx=sr?sr.left+sr.width*.5:x-40,sy=sr?sr.top+sr.height*.46:y,dx=x-sx,dy=y-sy,flight=!quiet&&sr&&sr.bottom>0&&sr.top<window.innerHeight&&Math.hypot(dx,dy)>30,impactAt=e.delay+160,power=e.power>=.22?2:e.power>=.1?1:0,size=compact?48:Math.min(window.innerWidth<=650?112:160,rect.width*.85),color=e.kind==='counter'?'#edd6a0':e.shield?'#a5dcf1':'#f0ead8';
-    if(flight){const trail=document.createElement('div');trail.className='combat-flight'+(e.kind==='counter'?' counter':'');trail.style.cssText=`left:${sx}px;top:${sy}px;width:${Math.hypot(dx,dy)}px;--flight-angle:${Math.atan2(dy,dx)}rad;--combat-color:${color};animation-delay:${e.delay}ms`;layer.appendChild(trail);setTimeout(()=>trail.remove(),e.delay+230)}
+    if(flight&&!e.firefuStrike){const trail=document.createElement('div');trail.className='combat-flight'+(e.kind==='counter'?' counter':'');trail.style.cssText=`left:${sx}px;top:${sy}px;width:${Math.hypot(dx,dy)}px;--flight-angle:${Math.atan2(dy,dx)}rad;--combat-color:${color};animation-delay:${e.delay}ms`;layer.appendChild(trail);setTimeout(()=>trail.remove(),e.delay+230)}
     const hit=document.createElement('div');hit.className='combat-impact '+(e.shield?'shield-hit':'slash-hit')+(e.broken?' shield-break':'')+(e.kind==='block'?' counter-guard':'')+(e.kind==='counter'?' counter-hit':'')+(compact?' compact':'')+` power-${power}`;
     hit.style.cssText=`left:${x}px;top:${y}px;width:${size}px;height:${size}px;--combat-color:${color};--combat-dir:${dx>=0?1:-1};--impact-delay:${impactAt}ms`;
     const shape=document.createElement('i');shape.className=e.shield?'combat-shield-face':'combat-slash';hit.appendChild(shape);
@@ -1701,6 +1709,31 @@ function flushCombatFx(){
     layer.appendChild(hit);setTimeout(()=>hit.remove(),impactAt+650);
     if(!quiet&&e.kind!=='block')combatFx.recoils.push({id:++combatFx.seq,seat:e.seat,member:e.member,at:Date.now()+impactAt,force:(compact?2:3+power*2)*(dx>=0?1:-1)});
   });
+}
+function syncFirefuFlightArt(){
+  document.querySelectorAll('#app [data-damage-target] img[data-k^="firefu"]').forEach(art=>{
+    const target=art.closest('[data-damage-target]');
+    art.classList.toggle('firefu-in-flight',combatFx.firefuFlights.has(target.dataset.damageTarget));
+  });
+}
+function flushFirefuFlight(e,layer,source,target){
+  const original=source?.querySelector('img[data-k^="firefu"]');
+  const origin=(original||source)?.getBoundingClientRect();
+  if(!origin?.width||!origin.height||origin.bottom<0||origin.top>window.innerHeight)return;
+  const dx=target.left+target.width/2-(origin.left+origin.width/2);
+  const dy=target.top+target.height*.55-(origin.top+origin.height/2);
+  const length=Math.hypot(dx,dy);
+  if(length<1)return;
+  const reach=Math.max(.2,1-35/length),direction=dx<0?'right':'left';
+  const art=document.createElement('img');
+  art.className='firefu-flight-art';art.alt='';art.src=charArtSrc('firefu3',direction);
+  art.style.cssText=`left:${origin.left}px;top:${origin.top}px;width:${origin.width}px;height:${origin.height}px;--firefu-x:${dx*reach}px;--firefu-y:${dy*reach}px;--firefu-arc:${Math.min(85,length*.23)}px;--firefu-time:${FIREFU_FLIGHT_MS}ms`;
+  const key=`${e.source}:${e.sourceMember}`,previous=combatFx.firefuFlights.get(key);
+  if(previous){clearTimeout(previous.timer);previous.art.remove()}
+  const finish=()=>{art.remove();combatFx.firefuFlights.delete(key);syncFirefuFlightArt()};
+  art.addEventListener('error',()=>{if(combatFx.firefuFlights.get(key)?.art===art){clearTimeout(combatFx.firefuFlights.get(key).timer);finish()}},{once:true});
+  combatFx.firefuFlights.set(key,{art,timer:setTimeout(finish,FIREFU_FLIGHT_MS)});
+  layer.appendChild(art);syncFirefuFlightArt();
 }
 function flushWardenNail(e,layer,rect,target,quiet){
   const compact=target.classList.contains('rchip')||!target.classList.contains('art-wrap'),x=rect.left+rect.width*.5,y=rect.top+rect.height*(compact?.5:.62),size=compact?48:Math.min(180,Math.max(100,rect.width*.55),rect.height*.9),impactAt=combatImpactDelay(e),life=WARDEN_NAIL.fallMs+WARDEN_NAIL.holdMs,fx=document.createElement('div');
@@ -2096,7 +2129,30 @@ function syncBgm(){
   }
   if(t||d25Bgm)playBgmAudio();
 }
-function playFx(L){const cues=L.soundCues||[],combat=scheduleCombatFx(L.combat,L.chars||room?.chars),healing=scheduleHealingFx(L.healing,combat);startWardenBeamCues(combat,L);holdWardenNailHp(combat);combatFx.pending.push(...combat);healingFx.pending.push(...healing);damageFx.pending.push(...(L.damage||[]).map((e,n)=>{if(e.environment==='allIn')return{...e,delay:Math.max(300,...combat.map(c=>combatDamageDelay(c)+160),...healing.map(h=>h.delay+600))};const hit=combat.find(c=>c.damageIndex===n);return hit?{...e,delay:combatDamageDelay(hit)}:e}),...healing.map(e=>({...e,healing:true})));(L.hits||[]).forEach(i=>{const k=(L.chars&&L.chars[i])||(room.chars&&room.chars[i]);if(i===1&&room?.cfg.warden&&combat.some(e=>e.attackKind==='wardenExecution')||cues.some(e=>e.seat===i&&(e.replaceAttack||k==='sad'&&e.file!==sadSoundFile(2))))return;attackSfx(k||'default',L.weapons?L.weapons[i]:room.st?.[i]?.gun,L.firefuSounds?.[i])});cues.forEach(e=>playSfxAudio(e.file));if((L.log||[]).some(x=>x.includes('發動')))sfx('skill')}
+function playFx(L){
+  const cues=L.soundCues||[],quiet=!!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+  const combat=scheduleCombatFx(L.combat,L.chars||room?.chars,quiet),healing=scheduleHealingFx(L.healing,combat);
+  startWardenBeamCues(combat,L);holdWardenNailHp(combat);
+  combatFx.pending.push(...combat);healingFx.pending.push(...healing);
+  const strikeAt=Date.now()+FIREFU_IMPACT_MS;
+  const damage=(L.damage||[]).map((e,n)=>{
+    if(e.firefuStrike){
+      const hp=hpAnim[e.seat];
+      if(!quiet&&!e.shield&&hp&&hp.c===room.chars[e.seat]&&(room.act?.[e.seat]??-1)===e.member)hp.waitUntil=Math.max(hp.waitUntil||0,strikeAt);
+      return {...e,delay:quiet?160:FIREFU_IMPACT_MS};
+    }
+    if(e.environment==='allIn')return {...e,delay:Math.max(300,...combat.map(c=>combatDamageDelay(c)+160),...healing.map(h=>h.delay+600))};
+    const hit=combat.find(c=>!c.firefuStrike&&c.damageIndex===n);
+    return hit?{...e,delay:combatDamageDelay(hit)}:e;
+  });
+  damageFx.pending.push(...damage,...healing.map(e=>({...e,healing:true})));
+  (L.hits||[]).forEach(i=>{
+    const k=(L.chars&&L.chars[i])||(room.chars&&room.chars[i]);
+    if(i===1&&room?.cfg.warden&&combat.some(e=>e.attackKind==='wardenExecution')||cues.some(e=>e.seat===i&&(e.replaceAttack||k==='sad'&&e.file!==sadSoundFile(2))))return;
+    attackSfx(k||'default',L.weapons?L.weapons[i]:room.st?.[i]?.gun,L.firefuSounds?.[i]);
+  });
+  cues.forEach(e=>playSfxAudio(e.file));if((L.log||[]).some(x=>x.includes('發動')))sfx('skill');
+}
 function d25AuraOf(i){
   const d=room&&room.d25&&room.d25[i];if(!d||!d.used)return null;
   const a=d.aura,e=room.instantFx;
@@ -3906,7 +3962,7 @@ function handlePrivateRequest(cn,req){if(req?.type==='wardenPreview'){acceptWard
   if(req.type==='playSun'){
     if(!timeActionOpen(room,seat))return;
     const card=(hostSunCards[seat]||[]).find(x=>x.id===req.id);if(!card||card.card!==req.card){if(cn)try{cn.send({privateData:{sunError:true,dropSun:req.id}})}catch(e){}return}hostPrivateMoves[req.round+'_'+seat]={...req};db.doc(`rooms/${code}/moves/${req.round}_${seat}`).set({hidden:true})}}
-function cleanup(){stopWardenEndingFx();Object.keys(wardenEndingLocalSeq).forEach(k=>delete wardenEndingLocalSeq[k]);stopWardenBeams();stopWardenFinalCues();clearTimeout(wardenRewriteTimer);wardenRewriteTimer=null;document.body?.classList.toggle('warden-rewriting',false);clearWardenCuePreloads();stopWardenContinueFx();activeSfx.forEach((file,a)=>{if(file.startsWith('assets/audio/sfx/warden/')){a.pause();activeSfx.delete(a)}});stopWardenJoint();if(hpAnim.raf)cancelAnimationFrame(hpAnim.raf);hpAnim.raf=0;stopWardenJudgmentFx();stopWardenFinalFx();wardenImagePreloads.clear();stopWardenShiftFx(true);stopWardenIntroFx(true);battleObservationKey='';battleConfirm=null;resetBgm();damageFx.pending.length=0;combatFx.pending.length=0;combatFx.recoils.length=0;healingFx.pending.length=0;['damageFxLayer','combatFxLayer','healingFxLayer'].forEach(id=>document.getElementById(id)?.remove());Object.keys(hpAnim).forEach(k=>{if(k!=='raf')delete hpAnim[k]});lastR=0;lastInstantFxKey='';teaSelId=null;unsubs.forEach(u=>u());unsubs=[];room=null;joins=[];moves={};sel=null;wardenSelections=[];wardenLane=0;wardenHeartTarget=null;wardenCandleTarget=null;wardenSaveSpend=0;sunCardSel=null;privateSunCards=[];privateDrunkSight=null;hostWardenPreviews={};localWardenPreview=null;sunPending=false;hostSunCards={};hostSunRequests={};hostZiluWaits={};hostEnvironmentChoices={};busy='';hostClockOffset=0;[d25ClickSeq,d25ClickWindows].forEach(o=>Object.keys(o).forEach(k=>delete o[k]));lastSeenD25Round=-1;lastSeenD25Key='';d25BannerSeq=0;hideSlots=[];selUp=null;d25BannerDismissed=false;}
+function cleanup(){stopWardenEndingFx();Object.keys(wardenEndingLocalSeq).forEach(k=>delete wardenEndingLocalSeq[k]);stopWardenBeams();stopWardenFinalCues();clearTimeout(wardenRewriteTimer);wardenRewriteTimer=null;document.body?.classList.toggle('warden-rewriting',false);clearWardenCuePreloads();stopWardenContinueFx();activeSfx.forEach((file,a)=>{if(file.startsWith('assets/audio/sfx/warden/')){a.pause();activeSfx.delete(a)}});stopWardenJoint();if(hpAnim.raf)cancelAnimationFrame(hpAnim.raf);hpAnim.raf=0;combatFx.firefuFlights.forEach(({timer})=>clearTimeout(timer));combatFx.firefuFlights.clear();syncFirefuFlightArt();stopWardenJudgmentFx();stopWardenFinalFx();wardenImagePreloads.clear();stopWardenShiftFx(true);stopWardenIntroFx(true);battleObservationKey='';battleConfirm=null;resetBgm();damageFx.pending.length=0;combatFx.pending.length=0;combatFx.recoils.length=0;healingFx.pending.length=0;['damageFxLayer','combatFxLayer','healingFxLayer'].forEach(id=>document.getElementById(id)?.remove());Object.keys(hpAnim).forEach(k=>{if(k!=='raf')delete hpAnim[k]});lastR=0;lastInstantFxKey='';teaSelId=null;unsubs.forEach(u=>u());unsubs=[];room=null;joins=[];moves={};sel=null;wardenSelections=[];wardenLane=0;wardenHeartTarget=null;wardenCandleTarget=null;wardenSaveSpend=0;sunCardSel=null;privateSunCards=[];privateDrunkSight=null;hostWardenPreviews={};localWardenPreview=null;sunPending=false;hostSunCards={};hostSunRequests={};hostZiluWaits={};hostEnvironmentChoices={};busy='';hostClockOffset=0;[d25ClickSeq,d25ClickWindows].forEach(o=>Object.keys(o).forEach(k=>delete o[k]));lastSeenD25Round=-1;lastSeenD25Key='';d25BannerSeq=0;hideSlots=[];selUp=null;d25BannerDismissed=false;}
 function enter(c){cleanup();code=c;const base='rooms/'+c;
   unsubs.push(db.doc(base).onSnapshot(s=>{const incoming=s.exists?s.data():null,consoleChanged=room&&incoming&&incoming.round===room.round&&incoming.roundBase===room.roundBase&&JSON.stringify(incoming.wardenConsole)!==JSON.stringify(room.wardenConsole),chosen=consoleChanged?{sel,selUp,teaSelId,sunCardSel,wardenSelections,wardenLane,wardenHeartTarget,wardenCandleTarget,wardenSaveSpend}:null;room=incoming;teaSelId=null;sel=null;wardenSelections=[];wardenLane=0;wardenHeartTarget=null;wardenCandleTarget=null;wardenSaveSpend=0;sunCardSel=null;hideSel=[];hideSlots=[];selUp=null;if(chosen){sel=chosen.sel;selUp=chosen.selUp;teaSelId=chosen.teaSelId;sunCardSel=chosen.sunCardSel;wardenSelections=chosen.wardenSelections;wardenLane=chosen.wardenLane;wardenHeartTarget=chosen.wardenHeartTarget;wardenCandleTarget=chosen.wardenCandleTarget;wardenSaveSpend=chosen.wardenSaveSpend}else if(room?.cfg.warden)publishWardenPreview(null);if(room)privateSunCards=privateSunCards.filter(x=>x.expires>=room.round);if(room&&room.last&&room.last.round!==lastR){lastR=room.last.round;sunPending=false;privateSunCards=privateSunCards.filter(x=>!(room.last.consumedSun||[]).includes(x.id));(room.last.plays||[]).forEach(p=>{if(p.sunId)privateSunCards=privateSunCards.filter(x=>x.id!==p.sunId)});playFx(room.last)}syncInstantFx();tick();render()}));
   unsubs.push(db.collection(base+'/joins').onSnapshot(s=>{joins=s.docs.map(d=>({id:d.id,...d.data()}));render()}));
@@ -4078,6 +4134,7 @@ function applyD25Effect(r,i,skillId,forced=false){
   const d=r.d25[i];
   const o=r.pair.find(x=>x!==i&&environmentEnemies(r,i).includes(x)&&r.hp[x]>0)??environmentEnemies(r,i).find(x=>r.hp[x]>0),nm=n=>r.seats[n].name;
   const c=r.chars&&r.chars[i],originalChars=[...(r.chars||[])],originalWeapons=valorantWeaponSnapshot(r),originalFirefuSounds=firefuSoundSnapshot(r),attackHits=[],attackDamage=[],attackCombat=[],attackHealing=[],soundCues=[];
+  const firefuFlight=c==='firefu'&&skillId===2&&o!==undefined?{kind:'firefuFlight',source:i,sourceMember:r.act?.[i]??-1,seat:o,member:r.act?.[o]??-1}:null;
   if(c==='firefu'&&skillId===2)originalFirefuSounds[i]='assets/audio/sfx/characters/attack_firefu3.mp3';
   if(c==='lkd'&&skillId===1)soundCues.push({seat:i,file:lkdSoundFile(4),replaceAttack:true});
   if(c==='spider'&&skillId===1)soundCues.push({seat:i,file:spiderSoundFile(3),replaceAttack:true});
@@ -4122,8 +4179,13 @@ function applyD25Effect(r,i,skillId,forced=false){
   }
 
   if(!charactersSettled){environmentThorns(r,i,attackDamage.slice(),L,attackDamage);attackHealing.slice().forEach(e=>shareEnvironmentHealing(r,e.seat,e.amount,L,attackHealing))}
+  if(firefuFlight){
+    attackDamage.forEach(e=>e.firefuStrike=true);
+    attackCombat.forEach(e=>e.firefuStrike=true);
+  }
   markEnvironmentSupportDamage(r,{combat:attackCombat,hits:attackHits,damage:attackDamage});
   settleInstantBattle(r,L,charactersSettled,{damage:attackDamage,combat:attackCombat,healing:attackHealing,hits:attackHits,soundCues});
+  if(firefuFlight)attackCombat.unshift(firefuFlight);
 
   syncEnvironmentTeam(r);
   return {log:L,hits:[...new Set(attackHits)],damage:attackDamage,combat:attackCombat,healing:attackHealing,chars:originalChars,weapons:originalWeapons,firefuSounds:originalFirefuSounds,soundCues};

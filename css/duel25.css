@@ -1359,6 +1359,16 @@ body.in-battle #aud button{min-height:30px;font-size:10px;padding:5px 10px}
 /* 攻擊與護盾動畫獨立於戰場重繪；只佔用命中位置，不攔截操作。 */
 #combatFxLayer{position:fixed;inset:0;z-index:1190;overflow:hidden;pointer-events:none!important;contain:paint}
 #combatFxLayer *{pointer-events:none!important}
+.firefu-in-flight{visibility:hidden}
+.firefu-flight-art{position:absolute;object-fit:contain;object-position:center bottom;filter:drop-shadow(0 0 13px #f94b29aa);animation:firefuFlight var(--firefu-time) both}
+@keyframes firefuFlight{
+  0%,100%{transform:translate(0,0)}
+  23%{transform:translate(calc(var(--firefu-x) * .58),calc(var(--firefu-y) * .58 - var(--firefu-arc)));animation-timing-function:ease-in}
+  45%{transform:translate(var(--firefu-x),var(--firefu-y)) scale(1.08);animation-timing-function:ease-out}
+  57%{transform:translate(var(--firefu-x),var(--firefu-y));animation-timing-function:ease-out}
+  78%{transform:translate(calc(var(--firefu-x) * .42),calc(var(--firefu-y) * .42 - var(--firefu-arc) * .65));animation-timing-function:ease-in}
+}
+@media(prefers-reduced-motion:reduce){.firefu-flight-art{display:none}.firefu-in-flight{visibility:visible}}
 .warden-nail{position:absolute;transform:translate(-50%,-50%);animation:wardenNailLife var(--nail-life) linear both;animation-delay:var(--nail-start);isolation:isolate}
 .warden-nail-motion{position:absolute;inset:0;animation:wardenNailDrop var(--nail-fall) cubic-bezier(.32,0,.92,.62) both;animation-delay:var(--nail-start)}
 .warden-nail-angle{position:absolute;inset:0;transform:rotate(45deg);transform-origin:50% 50%}
