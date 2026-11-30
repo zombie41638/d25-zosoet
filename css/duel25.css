@@ -1360,63 +1360,8 @@ body.in-battle #aud button{min-height:30px;font-size:10px;padding:5px 10px}
 #combatFxLayer{position:fixed;inset:0;z-index:1190;overflow:hidden;pointer-events:none!important;contain:paint}
 #combatFxLayer *{pointer-events:none!important}
 .firefu-in-flight{visibility:hidden}
-.firefu-flight-scene{position:absolute;inset:0}
-.firefu-flight-fighter{position:absolute}
-.firefu-flight-art{display:block;width:100%;height:100%;object-fit:contain;object-position:center bottom;filter:drop-shadow(0 0 13px #f94b29aa)}
-.firefu-flame{position:absolute;height:0;transform:rotate(var(--firefu-flame-angle));transform-origin:left center}
-.firefu-flame-stream,.firefu-flame-core{
-  position:absolute;left:0;top:-26px;width:100%;height:52px;transform-origin:left center;opacity:0;
-  animation:firefuFlame var(--firefu-flame-duration) var(--firefu-flame-start) ease-out both;
-}
-.firefu-flame-stream{
-  background:linear-gradient(90deg,#fff0a4 0%,#ffad34 18%,#ff5c21 56%,#f2290f 80%,#fb611000);
-  clip-path:polygon(0 44%,14% 37%,28% 23%,44% 30%,61% 9%,74% 27%,85% 3%,100% 49%,86% 96%,72% 76%,54% 95%,42% 69%,30% 80%,16% 61%,0 56%);
-}
-.firefu-flame-core{
-  background:linear-gradient(90deg,#fff9db,#ffe763 29%,#ff8a18 66%,transparent 96%);
-  clip-path:polygon(0 47%,26% 35%,53% 24%,67% 41%,85% 28%,97% 49%,76% 67%,61% 58%,41% 75%,19% 62%,0 53%);
-  animation-delay:calc(var(--firefu-flame-start) + 60ms);
-}
-.firefu-flame-burst{
-  position:absolute;right:0;top:0;width:clamp(65px,12vw,150px);aspect-ratio:1;opacity:0;
-  background:radial-gradient(ellipse,#fff5bdcc,#ff972fbb 26%,#fb49147a 48%,transparent 72%);
-  animation:firefuFlameBurst 700ms calc(var(--firefu-flame-start) + 430ms) ease-out both;
-}
-.firefu-flame-ember{
-  position:absolute;left:0;top:0;width:var(--ember-size);height:var(--ember-size);border-radius:50%;
-  color:#ff7a2f;background:#ffe79a;box-shadow:0 0 9px 2px currentColor;opacity:0;
-  animation:firefuFlameEmber 790ms calc(var(--firefu-flame-start) + var(--ember-delay)) ease-out both;
-}
-.firefu-swing{
-  position:absolute;left:var(--firefu-swing-x);top:43%;width:clamp(60px,40%,140px);aspect-ratio:1;opacity:0;
-  border-radius:50%;border-right:8px solid #fff2c0;box-shadow:8px 0 10px #ff582e;filter:drop-shadow(0 0 8px #ff803a);
-  animation:firefuSwing var(--firefu-swing-duration) var(--firefu-swing-start) ease-out both;
-}
-@keyframes firefuFlame{
-  0%{transform:scale(.03,.3);opacity:0}
-  12%{opacity:1}
-  42%{transform:scale(1,1);opacity:.93}
-  62%{transform:scale(1,.78);opacity:.68}
-  100%{transform:scale(1,.42);opacity:0}
-}
-@keyframes firefuFlameBurst{
-  0%{transform:translate(50%,-50%) scale(.35);opacity:0}
-  20%{opacity:.85}
-  100%{transform:translate(50%,-50%) scale(1.6);opacity:0}
-}
-@keyframes firefuFlameEmber{
-  0%{left:3%;opacity:0}
-  15%{opacity:1}
-  75%{opacity:.9}
-  100%{left:100%;transform:translateY(var(--ember-spread)) scale(.3);opacity:0}
-}
-@keyframes firefuSwing{
-  0%{transform:translate(-50%,-50%) scaleX(var(--firefu-facing)) rotate(-95deg) scale(.5);opacity:0}
-  34%{opacity:.9}
-  68%{transform:translate(-50%,-50%) scaleX(var(--firefu-facing)) rotate(25deg) scale(1);opacity:1}
-  100%{transform:translate(-50%,-50%) scaleX(var(--firefu-facing)) rotate(95deg) scale(1.1);opacity:0}
-}
-@media(prefers-reduced-motion:reduce){.firefu-flight-scene{display:none}.firefu-in-flight{visibility:visible}}
+.firefu-flight-art{position:absolute;object-fit:fill}
+@media(prefers-reduced-motion:reduce){.firefu-flight-art{display:none}.firefu-in-flight{visibility:visible}}
 .warden-nail{position:absolute;transform:translate(-50%,-50%);animation:wardenNailLife var(--nail-life) linear both;animation-delay:var(--nail-start);isolation:isolate}
 .warden-nail-motion{position:absolute;inset:0;animation:wardenNailDrop var(--nail-fall) cubic-bezier(.32,0,.92,.62) both;animation-delay:var(--nail-start)}
 .warden-nail-angle{position:absolute;inset:0;transform:rotate(45deg);transform-origin:50% 50%}

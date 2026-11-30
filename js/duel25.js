@@ -1647,7 +1647,10 @@ function addCombatDamage(list,rm,source,damage,start=0,kind='',shieldBefore=0){
   });
 }
 function addCounterGuard(list,rm,source,seat){list.push({source,sourceMember:rm.team?rm.act[source]:-1,seat,member:rm.team?rm.act[seat]:-1,kind:'block',shield:true,amount:0,power:0,broken:false})}
-const FIREFU_FLIGHT={lift:830,flame:915,dash:2070,impact:2900,returnStart:3400,end:4500};
+const FIREFU_FLIGHT={dash:3120,impact:3460,returnStart:3870,end:4500};
+const FIREFU_SKILL_GIF='assets/images/characters/firefu/skill3.gif';
+let firefuSkillGif=null;
+fetch(FIREFU_SKILL_GIF).then(response=>response.ok?response.blob():null).then(blob=>{firefuSkillGif=blob}).catch(()=>{});
 function scheduleCombatFx(events,chars=room?.chars,quiet=false){
   const counts={},returns={},out=[],executions=new Set();
   for(const e of events||[]){
@@ -1701,7 +1704,7 @@ function flushCombatFx(){
     if(flight&&!e.firefuStrike){const trail=document.createElement('div');trail.className='combat-flight'+(e.kind==='counter'?' counter':'');trail.style.cssText=`left:${sx}px;top:${sy}px;width:${Math.hypot(dx,dy)}px;--flight-angle:${Math.atan2(dy,dx)}rad;--combat-color:${color};animation-delay:${e.delay}ms`;layer.appendChild(trail);setTimeout(()=>trail.remove(),e.delay+230)}
     const hit=document.createElement('div');hit.className='combat-impact '+(e.shield?'shield-hit':'slash-hit')+(e.broken?' shield-break':'')+(e.kind==='block'?' counter-guard':'')+(e.kind==='counter'?' counter-hit':'')+(compact?' compact':'')+` power-${power}`;
     hit.style.cssText=`left:${x}px;top:${y}px;width:${size}px;height:${size}px;--combat-color:${color};--combat-dir:${dx>=0?1:-1};--impact-delay:${impactAt}ms`;
-    const shape=document.createElement('i');shape.className=e.shield?'combat-shield-face':'combat-slash';hit.appendChild(shape);
+    if(!e.firefuStrike||e.shield||quiet){const shape=document.createElement('i');shape.className=e.shield?'combat-shield-face':'combat-slash';hit.appendChild(shape)}
     const flash=document.createElement('i');flash.className='combat-hit-flash';hit.appendChild(flash);
     if(e.broken){const crack=document.createElement('i');crack.className='combat-shield-crack';hit.appendChild(crack)}
     if(e.kind==='block'){const mark=document.createElement('b');mark.className='combat-counter-mark';mark.textContent='♦';hit.appendChild(mark)}
@@ -1720,48 +1723,39 @@ function flushFirefuFlight(e,layer,source,target){
   const original=source?.querySelector('img[data-k^="firefu"]');
   const origin=(original||source)?.getBoundingClientRect();
   if(!origin?.width||!origin.height||origin.bottom<0||origin.top>window.innerHeight)return;
-  const t=FIREFU_FLIGHT,sourceX=origin.left+origin.width/2,sourceY=origin.top+origin.height/2;
-  const dx=target.left+target.width/2-sourceX,dy=target.top+target.height*.46-sourceY;
-  const length=Math.hypot(dx,dy);
-  if(length<1)return;
-  const facing=dx<0?-1:1,lift=Math.min(68,origin.height*.34,Math.max(12,origin.top-12));
-  const reach=Math.max(.2,1-35/length),x=dx*reach,y=dy*reach;
-  const scene=document.createElement('div'),flame=document.createElement('div'),fighter=document.createElement('div');
-  scene.className='firefu-flight-scene';
-  scene.style.setProperty('--firefu-flame-start',`${t.flame}ms`);
-  scene.style.setProperty('--firefu-flame-duration',`${t.dash-t.flame+135}ms`);
-  scene.style.setProperty('--firefu-swing-start',`${t.dash-120}ms`);
-  scene.style.setProperty('--firefu-swing-duration',`${t.impact-t.dash+310}ms`);
-  const flameX=sourceX+facing*Math.min(38,origin.width*.2),flameY=sourceY-lift;
-  const flameDx=sourceX+dx-flameX,flameDy=sourceY+dy-flameY;
-  flame.className='firefu-flame';
-  flame.style.cssText=`left:${flameX}px;top:${flameY}px;width:${Math.hypot(flameDx,flameDy)}px;--firefu-flame-angle:${Math.atan2(flameDy,flameDx)}rad`;
-  flame.innerHTML='<i class="firefu-flame-stream"></i><i class="firefu-flame-core"></i><i class="firefu-flame-burst"></i>';
-  for(let n=0;n<8;n++){
-    const ember=document.createElement('i');ember.className='firefu-flame-ember';
-    ember.style.cssText=`--ember-delay:${n*56}ms;--ember-spread:${(n%2?1:-1)*(12+n*4)}px;--ember-size:${4+n%3*2}px`;
-    flame.appendChild(ember);
-  }
-  fighter.className='firefu-flight-fighter';
-  fighter.style.cssText=`left:${origin.left}px;top:${origin.top}px;width:${origin.width}px;height:${origin.height}px;--firefu-facing:${facing};--firefu-swing-x:${50+facing*18}%`;
+  const t=FIREFU_FLIGHT,sourceX=origin.left+origin.width/2,dx=target.left+target.width/2-sourceX;
+  // GIF 座標：起始立足點 (290, 273)、遠端火焰 x≈600、收刀姿勢 (420, 143)。
+  const width=727,height=289,homeX=290,homeY=273,slashX=420,returnY=143;
+  const facing=dx<0?-1:1,scaleY=Math.min(origin.height/145,225/145,(origin.bottom-8)/homeY);
+  if(scaleY<=0)return;
+  const scaleX=Math.min(scaleY*1.52,Math.max(scaleY*.55,Math.abs(dx)/(600-homeX)));
+  const anchorX=facing===1?homeX:width-homeX;
+  const dashX=dx-facing*(Math.min(60,Math.abs(dx)*.16)+(slashX-homeX)*scaleX);
+  const dashY=target.bottom-origin.bottom;
+  const homeOffsetX=facing*(homeX-slashX)*scaleX,homeOffsetY=(homeY-returnY)*scaleY;
+  const pose=(x,y)=>`translate(${x}px, ${y}px) scaleX(${facing})`;
   const art=document.createElement('img');
-  art.className='firefu-flight-art';art.alt='';art.src=charArtSrc('firefu3',facing<0?'right':'left');
-  const swing=document.createElement('i');swing.className='firefu-swing';
-  fighter.append(art,swing);scene.append(flame,fighter);
+  art.className='firefu-flight-art';art.alt='';
+  art.style.cssText=`left:${sourceX-anchorX*scaleX}px;top:${origin.bottom-homeY*scaleY}px;width:${width*scaleX}px;height:${height*scaleY}px`;
+  const url=firefuSkillGif?URL.createObjectURL(firefuSkillGif):null;
   const key=`${e.source}:${e.sourceMember}`,previous=combatFx.firefuFlights.get(key);
-  if(previous){clearTimeout(previous.timer);previous.scene.remove()}
-  const finish=()=>{scene.remove();combatFx.firefuFlights.delete(key);syncFirefuFlightArt()};
-  art.addEventListener('error',()=>{if(combatFx.firefuFlights.get(key)?.scene===scene){clearTimeout(combatFx.firefuFlights.get(key).timer);finish()}},{once:true});
-  combatFx.firefuFlights.set(key,{scene,timer:setTimeout(finish,t.end)});
-  layer.appendChild(scene);syncFirefuFlightArt();
-  fighter.animate([
-    {offset:0,transform:'translate(0, 0)',easing:'ease-out'},
-    {offset:t.lift/t.end,transform:`translate(0, ${-lift}px)`},
-    {offset:t.dash/t.end,transform:`translate(0, ${-lift}px)`,easing:'cubic-bezier(.5, .05, .3, 1)'},
-    {offset:t.impact/t.end,transform:`translate(${x}px, ${y}px) rotate(${facing*9}deg) scale(1.07)`,easing:'ease-out'},
-    {offset:t.returnStart/t.end,transform:`translate(${x}px, ${y}px)`,easing:'ease-in-out'},
-    {offset:.88,transform:`translate(${x*.43}px, ${y*.43-lift*.7}px)`,easing:'ease-out'},
-    {offset:1,transform:'translate(0, 0)'}
+  previous?.finish();
+  const finish=()=>{
+    if(combatFx.firefuFlights.get(key)?.finish!==finish)return;
+    clearTimeout(timer);art.remove();if(url)URL.revokeObjectURL(url);
+    combatFx.firefuFlights.delete(key);syncFirefuFlightArt();
+  };
+  art.addEventListener('error',finish,{once:true});
+  const timer=setTimeout(finish,t.end);
+  combatFx.firefuFlights.set(key,{finish});
+  art.src=url||FIREFU_SKILL_GIF;
+  layer.appendChild(art);syncFirefuFlightArt();
+  art.animate([
+    {offset:0,transform:pose(0,0)},
+    {offset:t.dash/t.end,transform:pose(0,0),easing:'ease-out'},
+    {offset:t.impact/t.end,transform:pose(dashX,dashY)},
+    {offset:t.returnStart/t.end,transform:pose(dashX,dashY),easing:'ease-in-out'},
+    {offset:1,transform:pose(homeOffsetX,homeOffsetY)}
   ],{duration:t.end,fill:'both'});
 }
 function flushWardenNail(e,layer,rect,target,quiet){
@@ -3991,7 +3985,7 @@ function handlePrivateRequest(cn,req){if(req?.type==='wardenPreview'){acceptWard
   if(req.type==='playSun'){
     if(!timeActionOpen(room,seat))return;
     const card=(hostSunCards[seat]||[]).find(x=>x.id===req.id);if(!card||card.card!==req.card){if(cn)try{cn.send({privateData:{sunError:true,dropSun:req.id}})}catch(e){}return}hostPrivateMoves[req.round+'_'+seat]={...req};db.doc(`rooms/${code}/moves/${req.round}_${seat}`).set({hidden:true})}}
-function cleanup(){stopWardenEndingFx();Object.keys(wardenEndingLocalSeq).forEach(k=>delete wardenEndingLocalSeq[k]);stopWardenBeams();stopWardenFinalCues();clearTimeout(wardenRewriteTimer);wardenRewriteTimer=null;document.body?.classList.toggle('warden-rewriting',false);clearWardenCuePreloads();stopWardenContinueFx();activeSfx.forEach((file,a)=>{if(file.startsWith('assets/audio/sfx/warden/')){a.pause();activeSfx.delete(a)}});stopWardenJoint();if(hpAnim.raf)cancelAnimationFrame(hpAnim.raf);hpAnim.raf=0;combatFx.firefuFlights.forEach(({timer})=>clearTimeout(timer));combatFx.firefuFlights.clear();syncFirefuFlightArt();stopWardenJudgmentFx();stopWardenFinalFx();wardenImagePreloads.clear();stopWardenShiftFx(true);stopWardenIntroFx(true);battleObservationKey='';battleConfirm=null;resetBgm();damageFx.pending.length=0;combatFx.pending.length=0;combatFx.recoils.length=0;healingFx.pending.length=0;['damageFxLayer','combatFxLayer','healingFxLayer'].forEach(id=>document.getElementById(id)?.remove());Object.keys(hpAnim).forEach(k=>{if(k!=='raf')delete hpAnim[k]});lastR=0;lastInstantFxKey='';teaSelId=null;unsubs.forEach(u=>u());unsubs=[];room=null;joins=[];moves={};sel=null;wardenSelections=[];wardenLane=0;wardenHeartTarget=null;wardenCandleTarget=null;wardenSaveSpend=0;sunCardSel=null;privateSunCards=[];privateDrunkSight=null;hostWardenPreviews={};localWardenPreview=null;sunPending=false;hostSunCards={};hostSunRequests={};hostZiluWaits={};hostEnvironmentChoices={};busy='';hostClockOffset=0;[d25ClickSeq,d25ClickWindows].forEach(o=>Object.keys(o).forEach(k=>delete o[k]));lastSeenD25Round=-1;lastSeenD25Key='';d25BannerSeq=0;hideSlots=[];selUp=null;d25BannerDismissed=false;}
+function cleanup(){stopWardenEndingFx();Object.keys(wardenEndingLocalSeq).forEach(k=>delete wardenEndingLocalSeq[k]);stopWardenBeams();stopWardenFinalCues();clearTimeout(wardenRewriteTimer);wardenRewriteTimer=null;document.body?.classList.toggle('warden-rewriting',false);clearWardenCuePreloads();stopWardenContinueFx();activeSfx.forEach((file,a)=>{if(file.startsWith('assets/audio/sfx/warden/')){a.pause();activeSfx.delete(a)}});stopWardenJoint();if(hpAnim.raf)cancelAnimationFrame(hpAnim.raf);hpAnim.raf=0;combatFx.firefuFlights.forEach(flight=>flight.finish());stopWardenJudgmentFx();stopWardenFinalFx();wardenImagePreloads.clear();stopWardenShiftFx(true);stopWardenIntroFx(true);battleObservationKey='';battleConfirm=null;resetBgm();damageFx.pending.length=0;combatFx.pending.length=0;combatFx.recoils.length=0;healingFx.pending.length=0;['damageFxLayer','combatFxLayer','healingFxLayer'].forEach(id=>document.getElementById(id)?.remove());Object.keys(hpAnim).forEach(k=>{if(k!=='raf')delete hpAnim[k]});lastR=0;lastInstantFxKey='';teaSelId=null;unsubs.forEach(u=>u());unsubs=[];room=null;joins=[];moves={};sel=null;wardenSelections=[];wardenLane=0;wardenHeartTarget=null;wardenCandleTarget=null;wardenSaveSpend=0;sunCardSel=null;privateSunCards=[];privateDrunkSight=null;hostWardenPreviews={};localWardenPreview=null;sunPending=false;hostSunCards={};hostSunRequests={};hostZiluWaits={};hostEnvironmentChoices={};busy='';hostClockOffset=0;[d25ClickSeq,d25ClickWindows].forEach(o=>Object.keys(o).forEach(k=>delete o[k]));lastSeenD25Round=-1;lastSeenD25Key='';d25BannerSeq=0;hideSlots=[];selUp=null;d25BannerDismissed=false;}
 function enter(c){cleanup();code=c;const base='rooms/'+c;
   unsubs.push(db.doc(base).onSnapshot(s=>{const incoming=s.exists?s.data():null,consoleChanged=room&&incoming&&incoming.round===room.round&&incoming.roundBase===room.roundBase&&JSON.stringify(incoming.wardenConsole)!==JSON.stringify(room.wardenConsole),chosen=consoleChanged?{sel,selUp,teaSelId,sunCardSel,wardenSelections,wardenLane,wardenHeartTarget,wardenCandleTarget,wardenSaveSpend}:null;room=incoming;teaSelId=null;sel=null;wardenSelections=[];wardenLane=0;wardenHeartTarget=null;wardenCandleTarget=null;wardenSaveSpend=0;sunCardSel=null;hideSel=[];hideSlots=[];selUp=null;if(chosen){sel=chosen.sel;selUp=chosen.selUp;teaSelId=chosen.teaSelId;sunCardSel=chosen.sunCardSel;wardenSelections=chosen.wardenSelections;wardenLane=chosen.wardenLane;wardenHeartTarget=chosen.wardenHeartTarget;wardenCandleTarget=chosen.wardenCandleTarget;wardenSaveSpend=chosen.wardenSaveSpend}else if(room?.cfg.warden)publishWardenPreview(null);if(room)privateSunCards=privateSunCards.filter(x=>x.expires>=room.round);if(room&&room.last&&room.last.round!==lastR){lastR=room.last.round;sunPending=false;privateSunCards=privateSunCards.filter(x=>!(room.last.consumedSun||[]).includes(x.id));(room.last.plays||[]).forEach(p=>{if(p.sunId)privateSunCards=privateSunCards.filter(x=>x.id!==p.sunId)});playFx(room.last)}syncInstantFx();tick();render()}));
   unsubs.push(db.collection(base+'/joins').onSnapshot(s=>{joins=s.docs.map(d=>({id:d.id,...d.data()}));render()}));
