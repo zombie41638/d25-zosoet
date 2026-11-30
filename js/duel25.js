@@ -1725,22 +1725,25 @@ function flushFirefuFlight(e,layer,source,target){
   if(!origin?.width||!origin.height||origin.bottom<0||origin.top>window.innerHeight)return;
   const t=FIREFU_FLIGHT,sourceX=origin.left+origin.width/2,dx=target.left+target.width/2-sourceX;
   // 火焰段的遠端火焰與人物之間，在原始 GIF 的 x=380 有一段透明空隙。
-  const width=727,height=289,homeX=290,homeY=273,slashX=420,returnY=143,flameX=600,flameSplit=380;
-  const facing=dx<0?-1:1,scale=Math.min(origin.height/170,1.2,(origin.bottom-8)/homeY);
-  if(scale<=0)return;
+  const width=727,height=289,homeX=290,homeY=273,standingHeight=121,slashX=420,returnY=143,flameX=600,flameSplit=380;
+  // 第三型態立繪是 294×300，底部 15 像素透明。以可見高度及腳底對齊 GIF 首幀。
+  const portraitScale=Math.min(origin.width/294,origin.height/300);
+  const scale=portraitScale*285/standingHeight,top=origin.bottom-15*portraitScale-homeY*scale;
+  const facing=dx<0?-1:1;
   const anchorX=facing===1?homeX:width-homeX;
   const dashX=dx-facing*(Math.min(60,Math.abs(dx)*.16)+(slashX-homeX)*scale);
-  const dashY=target.bottom-origin.bottom;
+  const targetOffsetY=target.bottom-origin.bottom;
+  const dashY=Math.max(targetOffsetY,8-top);
   const homeOffsetX=facing*(homeX-slashX)*scale,homeOffsetY=(homeY-returnY)*scale;
   const pose=(x,y)=>`translate(${x}px, ${y}px) scaleX(${facing})`;
   const art=document.createElement('img');
   art.className='firefu-flight-art';art.alt='';
-  art.style.cssText=`left:${sourceX-anchorX*scale}px;top:${origin.bottom-homeY*scale}px;width:${width*scale}px;height:${height*scale}px`;
+  art.style.cssText=`left:${sourceX-anchorX*scale}px;top:${top}px;width:${width*scale}px;height:${height*scale}px`;
   const flame=art.cloneNode();
   const split=flameSplit/width*100;
   const flameOffsetX=dx-facing*(flameX-homeX)*scale;
   flame.style.clipPath=`inset(0 0 0 ${split}%)`;
-  flame.style.transform=pose(flameOffsetX,dashY);
+  flame.style.transform=pose(flameOffsetX,targetOffsetY);
   flame.style.opacity='0';
   const url=firefuSkillGif?URL.createObjectURL(firefuSkillGif):null;
   const key=`${e.source}:${e.sourceMember}`,previous=combatFx.firefuFlights.get(key);
