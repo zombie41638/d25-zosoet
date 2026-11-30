@@ -1375,17 +1375,17 @@ body.in-battle #aud button{min-height:30px;font-size:10px;padding:5px 10px}
 .firefu-flame-core{
   background:linear-gradient(90deg,#fff9db,#ffe763 29%,#ff8a18 66%,transparent 96%);
   clip-path:polygon(0 47%,26% 35%,53% 24%,67% 41%,85% 28%,97% 49%,76% 67%,61% 58%,41% 75%,19% 62%,0 53%);
-  animation-delay:calc(var(--firefu-flame-start) + 45ms);
+  animation-delay:calc(var(--firefu-flame-start) + 60ms);
 }
 .firefu-flame-burst{
   position:absolute;right:0;top:0;width:clamp(65px,12vw,150px);aspect-ratio:1;opacity:0;
   background:radial-gradient(ellipse,#fff5bdcc,#ff972fbb 26%,#fb49147a 48%,transparent 72%);
-  animation:firefuFlameBurst 520ms calc(var(--firefu-flame-start) + 320ms) ease-out both;
+  animation:firefuFlameBurst 700ms calc(var(--firefu-flame-start) + 430ms) ease-out both;
 }
 .firefu-flame-ember{
   position:absolute;left:0;top:0;width:var(--ember-size);height:var(--ember-size);border-radius:50%;
   color:#ff7a2f;background:#ffe79a;box-shadow:0 0 9px 2px currentColor;opacity:0;
-  animation:firefuFlameEmber 590ms calc(var(--firefu-flame-start) + var(--ember-delay)) ease-out both;
+  animation:firefuFlameEmber 790ms calc(var(--firefu-flame-start) + var(--ember-delay)) ease-out both;
 }
 .firefu-swing{
   position:absolute;left:var(--firefu-swing-x);top:43%;width:clamp(60px,40%,140px);aspect-ratio:1;opacity:0;

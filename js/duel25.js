@@ -1647,7 +1647,7 @@ function addCombatDamage(list,rm,source,damage,start=0,kind='',shieldBefore=0){
   });
 }
 function addCounterGuard(list,rm,source,seat){list.push({source,sourceMember:rm.team?rm.act[source]:-1,seat,member:rm.team?rm.act[seat]:-1,kind:'block',shield:true,amount:0,power:0,broken:false})}
-const FIREFU_FLIGHT={lift:620,flame:680,dash:1540,impact:2160,returnStart:2530,end:3350};
+const FIREFU_FLIGHT={lift:830,flame:915,dash:2070,impact:2900,returnStart:3400,end:4500};
 function scheduleCombatFx(events,chars=room?.chars,quiet=false){
   const counts={},returns={},out=[],executions=new Set();
   for(const e of events||[]){
@@ -1729,9 +1729,9 @@ function flushFirefuFlight(e,layer,source,target){
   const scene=document.createElement('div'),flame=document.createElement('div'),fighter=document.createElement('div');
   scene.className='firefu-flight-scene';
   scene.style.setProperty('--firefu-flame-start',`${t.flame}ms`);
-  scene.style.setProperty('--firefu-flame-duration',`${t.dash-t.flame+100}ms`);
-  scene.style.setProperty('--firefu-swing-start',`${t.dash-90}ms`);
-  scene.style.setProperty('--firefu-swing-duration',`${t.impact-t.dash+230}ms`);
+  scene.style.setProperty('--firefu-flame-duration',`${t.dash-t.flame+135}ms`);
+  scene.style.setProperty('--firefu-swing-start',`${t.dash-120}ms`);
+  scene.style.setProperty('--firefu-swing-duration',`${t.impact-t.dash+310}ms`);
   const flameX=sourceX+facing*Math.min(38,origin.width*.2),flameY=sourceY-lift;
   const flameDx=sourceX+dx-flameX,flameDy=sourceY+dy-flameY;
   flame.className='firefu-flame';
@@ -1739,7 +1739,7 @@ function flushFirefuFlight(e,layer,source,target){
   flame.innerHTML='<i class="firefu-flame-stream"></i><i class="firefu-flame-core"></i><i class="firefu-flame-burst"></i>';
   for(let n=0;n<8;n++){
     const ember=document.createElement('i');ember.className='firefu-flame-ember';
-    ember.style.cssText=`--ember-delay:${n*42}ms;--ember-spread:${(n%2?1:-1)*(12+n*4)}px;--ember-size:${4+n%3*2}px`;
+    ember.style.cssText=`--ember-delay:${n*56}ms;--ember-spread:${(n%2?1:-1)*(12+n*4)}px;--ember-size:${4+n%3*2}px`;
     flame.appendChild(ember);
   }
   fighter.className='firefu-flight-fighter';
