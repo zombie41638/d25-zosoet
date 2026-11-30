@@ -1647,7 +1647,7 @@ function addCombatDamage(list,rm,source,damage,start=0,kind='',shieldBefore=0){
   });
 }
 function addCounterGuard(list,rm,source,seat){list.push({source,sourceMember:rm.team?rm.act[source]:-1,seat,member:rm.team?rm.act[seat]:-1,kind:'block',shield:true,amount:0,power:0,broken:false})}
-const FIREFU_FLIGHT={dash:3120,impact:3460,returnStart:3870,end:4500};
+const FIREFU_FLIGHT={flameStart:1730,flameEnd:2880,dash:3120,impact:3460,returnStart:3870,end:4500};
 const FIREFU_SKILL_GIF='assets/images/characters/firefu/skill3.gif';
 let firefuSkillGif=null;
 fetch(FIREFU_SKILL_GIF).then(response=>response.ok?response.blob():null).then(blob=>{firefuSkillGif=blob}).catch(()=>{});
@@ -1724,32 +1724,37 @@ function flushFirefuFlight(e,layer,source,target){
   const origin=(original||source)?.getBoundingClientRect();
   if(!origin?.width||!origin.height||origin.bottom<0||origin.top>window.innerHeight)return;
   const t=FIREFU_FLIGHT,sourceX=origin.left+origin.width/2,dx=target.left+target.width/2-sourceX;
-  // GIF 座標：起始立足點 (290, 273)、遠端火焰 x≈600、收刀姿勢 (420, 143)。
-  const width=727,height=289,homeX=290,homeY=273,slashX=420,returnY=143;
-  const facing=dx<0?-1:1,scaleY=Math.min(origin.height/145,225/145,(origin.bottom-8)/homeY);
-  if(scaleY<=0)return;
-  const scaleX=Math.min(scaleY*1.52,Math.max(scaleY*.55,Math.abs(dx)/(600-homeX)));
+  // 火焰段的遠端火焰與人物之間，在原始 GIF 的 x=380 有一段透明空隙。
+  const width=727,height=289,homeX=290,homeY=273,slashX=420,returnY=143,flameX=600,flameSplit=380;
+  const facing=dx<0?-1:1,scale=Math.min(origin.height/170,1.2,(origin.bottom-8)/homeY);
+  if(scale<=0)return;
   const anchorX=facing===1?homeX:width-homeX;
-  const dashX=dx-facing*(Math.min(60,Math.abs(dx)*.16)+(slashX-homeX)*scaleX);
+  const dashX=dx-facing*(Math.min(60,Math.abs(dx)*.16)+(slashX-homeX)*scale);
   const dashY=target.bottom-origin.bottom;
-  const homeOffsetX=facing*(homeX-slashX)*scaleX,homeOffsetY=(homeY-returnY)*scaleY;
+  const homeOffsetX=facing*(homeX-slashX)*scale,homeOffsetY=(homeY-returnY)*scale;
   const pose=(x,y)=>`translate(${x}px, ${y}px) scaleX(${facing})`;
   const art=document.createElement('img');
   art.className='firefu-flight-art';art.alt='';
-  art.style.cssText=`left:${sourceX-anchorX*scaleX}px;top:${origin.bottom-homeY*scaleY}px;width:${width*scaleX}px;height:${height*scaleY}px`;
+  art.style.cssText=`left:${sourceX-anchorX*scale}px;top:${origin.bottom-homeY*scale}px;width:${width*scale}px;height:${height*scale}px`;
+  const flame=art.cloneNode();
+  const split=flameSplit/width*100;
+  const flameOffsetX=dx-facing*(flameX-homeX)*scale;
+  flame.style.clipPath=`inset(0 0 0 ${split}%)`;
+  flame.style.transform=pose(flameOffsetX,dashY);
+  flame.style.opacity='0';
   const url=firefuSkillGif?URL.createObjectURL(firefuSkillGif):null;
   const key=`${e.source}:${e.sourceMember}`,previous=combatFx.firefuFlights.get(key);
   previous?.finish();
   const finish=()=>{
     if(combatFx.firefuFlights.get(key)?.finish!==finish)return;
-    clearTimeout(timer);art.remove();if(url)URL.revokeObjectURL(url);
+    clearTimeout(timer);art.remove();flame.remove();if(url)URL.revokeObjectURL(url);
     combatFx.firefuFlights.delete(key);syncFirefuFlightArt();
   };
   art.addEventListener('error',finish,{once:true});
   const timer=setTimeout(finish,t.end);
   combatFx.firefuFlights.set(key,{finish});
-  art.src=url||FIREFU_SKILL_GIF;
-  layer.appendChild(art);syncFirefuFlightArt();
+  art.src=flame.src=url||FIREFU_SKILL_GIF;
+  layer.append(flame,art);syncFirefuFlightArt();
   art.animate([
     {offset:0,transform:pose(0,0)},
     {offset:t.dash/t.end,transform:pose(0,0),easing:'ease-out'},
@@ -1757,6 +1762,17 @@ function flushFirefuFlight(e,layer,source,target){
     {offset:t.returnStart/t.end,transform:pose(dashX,dashY),easing:'ease-in-out'},
     {offset:1,transform:pose(homeOffsetX,homeOffsetY)}
   ],{duration:t.end,fill:'both'});
+  const flameWindow={duration:t.end,fill:'both',easing:'linear'};
+  art.animate([
+    {offset:0,clipPath:'inset(0)',easing:'step-end'},
+    {offset:t.flameStart/t.end,clipPath:`inset(0 ${100-split}% 0 0)`,easing:'step-end'},
+    {offset:t.flameEnd/t.end,clipPath:'inset(0)'}
+  ],flameWindow);
+  flame.animate([
+    {offset:0,opacity:0,easing:'step-end'},
+    {offset:t.flameStart/t.end,opacity:1,easing:'step-end'},
+    {offset:t.flameEnd/t.end,opacity:0}
+  ],flameWindow);
 }
 function flushWardenNail(e,layer,rect,target,quiet){
   const compact=target.classList.contains('rchip')||!target.classList.contains('art-wrap'),x=rect.left+rect.width*.5,y=rect.top+rect.height*(compact?.5:.62),size=compact?48:Math.min(180,Math.max(100,rect.width*.55),rect.height*.9),impactAt=combatImpactDelay(e),life=WARDEN_NAIL.fallMs+WARDEN_NAIL.holdMs,fx=document.createElement('div');
