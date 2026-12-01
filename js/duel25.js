@@ -519,7 +519,7 @@ CHARS.lucio={n:'盧西奧',t:'',f:'bus',img:'lucio',sfx:'lucio',d25BgmFile:'bgm.
     {id:1,name:'解鹿',type:'進攻型',desc:'全體帶決鬥高潮的敵人（含後備）受到4×高潮層數的基礎傷害，不吃攻擊方加成；照常計算受擊方防護',instantFx:(r,i)=>{r.st[i].lucio25=1;const next=resolve(r,{},null,null,null,{lucioUltimate:i}),result=next.instantResult;delete next.instantResult;Object.assign(r,next);return result;}},
     {id:2,name:'盧西奧！瞄準心臟！',type:'輔助型',desc:'立即教材+1，基礎點數不足5的牌改為8+教材層數，教材不再有上限',instantFx:(r,i)=>{const s=r.st[i];s.lucio25=1;s.lucioHeart=1;addLucioLesson(s);return `【盧西奧！瞄準心臟！】教材+1（共${s.lucioLesson}），無上限；低點牌轉換為8+教材＝${8+s.lucioLesson}點！`;}}
   ]};
-CHARS.xichn={n:'賈惜春',t:'',f:'bus',img:'xichun',sfx:'xichun',d:'【Limbus陣營】【余桓】有存活且可上場的後備時，受到非斬殺傷害後生命低於目前最大生命50%，本次生命固定為50%（向上取整），立即隨機換上後備，不耗換人次數，每場一次；連擊後續打到接替角色。【始動】3v3中，玩家參與戰鬥的回合結束時，後備惜春獲得1層待，上限5。登場消耗全部待，對目前對手發動一次min(待,3)點固定傷害單方面攻擊，不受威力增減影響；5層改攻擊全體敵人含後備，只剩一名敵人時沿用群攻翻倍。【切磋琢春】初始虛弱3、易損3、自身紅心治療衰減5，生命上限為基礎血量0.7倍。場上黑牌整次實際傷害總和>5、紅心成功回血、成功反擊整次傷害>5、成功斷補，分別推進威力、紅心治療、防護、生命路線。每條路線每回合他人達成最多1階，自己達成共2階，後備也能成長；各路最高6階。生命倍率依序0.7／0.8／0.9／1／1.1／1.2／1.3，向上取整，增加上限時同步增加目前生命差額。25絕技：【醉睡浪浪春】（對目前對手造成基礎15點傷害，施加1回合麻痺）、【智 勇 仁】（四條成長路線各前進3階）。',
+CHARS.xichn={n:'賈惜春',t:'',f:'bus',img:'xichun',sfx:'xichun',d:'【Limbus陣營】【余桓】有存活且可上場的後備時，受到非斬殺傷害後生命低於目前最大生命50%，本次生命固定為50%（向上取整），立即隨機換上後備，不耗換人次數，每場一次；連擊後續打到接替角色。【始動】3v3中，玩家參與戰鬥的回合結束時，後備惜春獲得1層待，上限5。登場消耗全部待，對目前對手發動一次min(待,3)點固定傷害單方面攻擊，不受威力增減影響；5層改攻擊全體敵人含後備，只剩一名敵人時沿用群攻翻倍。【切磋琢春】初始虛弱3、易損3、自身紅心治療衰減5，生命上限為基礎血量0.7倍。場上黑牌整次實際傷害總和>5、紅心成功回血、成功反擊整次傷害>5、成功斷補，分別推進威力、紅心治療、防護、生命路線。防護效果依序為易損3＞易損2＞易損1＞無效果＞守護1＞守護2＞守護3。每條路線每回合他人達成最多1階，自己達成共2階，後備也能成長；各路最高6階。生命倍率依序0.7／0.8／0.9／1／1.1／1.2／1.3，向上取整，增加上限時同步增加目前生命差額。25絕技：【醉睡浪浪春】（對目前對手造成基礎15點傷害，施加1回合麻痺）、【智 勇 仁】（四條成長路線各前進3階）。',
   d25Skills:[
     {id:1,name:'醉睡浪浪春',type:'進攻型',desc:'對目前對手造成基礎15點傷害並施加1回合麻痺',instantFx:(r,i)=>{const next=resolve(r,{},null,null,null,{xichnUltimate:i}),result=next.instantResult;delete next.instantResult;Object.assign(r,next);return result;}},
     {id:2,name:'智 勇 仁',type:'輔助型',desc:'切磋琢春四條路線各前進3階；生命上限提升時同步增加目前生命差額',instantFx:(r,i)=>{const log=[];xichnAdvance(r,i,r.act?.[i]??-1,[3,3,3,3],log);syncEnvironmentTeam(r);return {log};}}
@@ -3113,7 +3113,7 @@ function calcBuffs(c,s0){const o={strong:0,weak:0,vuln:0,guard:0};if(!s0)return 
   if(c==='lucio')o.strong+=s0.lucioStrong||0;
   if(c==='drunk'){const n=s0.drunkSip||0,awake=drunkAwake(s0),extra=drunkExtra(s0);o.guard+=(n>=1?1:0)+(awake?1:0);o.strong+=(n>=3?1:0)+(awake?1:0)+extra;o.vuln+=extra}
   if(c==='kira')o.strong+=Math.min(2,s0.kiraHeat||0);
-  if(c==='xichn'){const a=xichnStages(s0),power=a[0]-3,def=[-3,-2,-1,0,1,3,5][a[2]];o.strong+=Math.max(0,power);o.weak+=Math.max(0,-power);o.guard+=Math.max(0,def);o.vuln+=Math.max(0,-def)}
+  if(c==='xichn'){const a=xichnStages(s0),power=a[0]-3,def=a[2]-3;o.strong+=Math.max(0,power);o.weak+=Math.max(0,-power);o.guard+=Math.max(0,def);o.vuln+=Math.max(0,-def)}
   if(c==='ring')o.strong+=Math.floor((s0.lm||0)/3);
   if(c==='lei'&&s0.xinLei)o.strong+=Math.floor((s0.leiHpLost||0)/5);
   if(c==='sinclair')o.strong+=Math.floor((s0.endlessHunger||0)/20);
