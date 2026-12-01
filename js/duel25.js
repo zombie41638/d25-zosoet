@@ -571,7 +571,7 @@ function unlockSoraEgo(s,round,name,log){
 }
 const SORA_ACTIVES={
   erase:{n:SORA_ERASE,can:(r,i,s)=>s.soraEgo&&soraPressureCount(s)>=SORA_PRESSURE_CAP,fx:(r,i)=>runSoraStrike(r,i,false)},
-  stance:{n:'抹殺姿態',can:(r,i,s)=>!s.soraStanceUsed&&r.hp[i]<characterMaxHp(r,i,'sora',s)*.2,fx:(r,i,s)=>{
+  stance:{n:'抹殺姿態',can:(r,i,s)=>!s.soraStanceUsed&&r.hp[i]<=characterMaxHp(r,i,'sora',s)*.2,fx:(r,i,s)=>{
     s.soraStanceUsed=1;
     s.soraStance=2;
   }}
@@ -589,7 +589,7 @@ const soraCommandBlocked=(r,i,card)=>!!(card&&r?.chars?.[i]==='sora'&&!envSilent
 const soraOnlyBlockedCards=(r,i)=>r.hands[i].length>0&&r.hands[i].every(card=>soraCommandBlocked(r,i,card))&&
   !(hostSunCards[i]||[]).some(c=>c.expires>=r.round);
 CHARS.sora={n:'空',t:'',f:'bus',d25Bgm:'sora',
-  d:'【Limbus陣營】沿用里恩的指令牌、指令加護、解放與業【福爾圖娜】。達到解放二階時自動解放E.G.O.，此後每次造成傷害獲得1層壓迫感，上限5層。達5層可發動【代行：抹殺-本望】。生命低於上限20%可開啟【抹殺姿態】，獲得2層強壯。隊伍有存活的里恩時，成功完成指令額外回復5理智；空倒下時，里恩獲得2層指令加護，已滿則獲得1層守護。',
+  d:'【Limbus陣營】沿用里恩的指令牌、指令加護、解放與業【福爾圖娜】。達到解放二階時自動解放E.G.O.，此後每次造成傷害獲得1層壓迫感，上限5層。達5層可發動【代行：抹殺-本望】。生命在上限20%以下（含20%）可開啟【抹殺姿態】，獲得2層強壯。隊伍有存活的里恩時，成功完成指令額外回復5理智；空倒下時，里恩獲得2層指令加護，已滿則獲得1層守護。',
   d25Skills:[
     {id:1,name:SORA_ULTIMATE,type:'進攻型',desc:'對所有敵人造成基礎2點傷害，連擊5次，自身解放前進1階。',instantFx:(r,i)=>runSoraStrike(r,i,true)},
     {id:2,name:'強烈的壓迫感',type:'輔助型',desc:`解放E.G.O.後，〔壓迫感〕變為〔強烈的壓迫感〕，上限${SORA_PRESSURE_CAP}層，每層給予2層強壯。每隔一回合自動獲得1層〔強烈的壓迫感〕。`,instantFx:(r,i)=>{
