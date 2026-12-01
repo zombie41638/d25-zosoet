@@ -550,12 +550,12 @@ function rewardSoraDeath(r,log){
   }));
   r.team.forEach((team,i)=>{team[r.act[i]].st=JSON.parse(JSON.stringify(r.st[i]))});
 }
-const SORA_STRONG_PRESSURE_CAP=5;
+const SORA_PRESSURE_CAP=5;
 const soraStrongPressure=s=>s.soraEgo&&s.soraPressureUpgrade;
-const soraPressureCount=s=>soraStrongPressure(s)?Math.min(SORA_STRONG_PRESSURE_CAP,s.soraPressure||0):s.soraPressure||0;
+const soraPressureCount=s=>Math.min(SORA_PRESSURE_CAP,s.soraPressure||0);
 function gainSoraPressure(s){
   const before=soraPressureCount(s);
-  s.soraPressure=soraStrongPressure(s)?Math.min(SORA_STRONG_PRESSURE_CAP,before+1):before+1;
+  s.soraPressure=Math.min(SORA_PRESSURE_CAP,before+1);
   return s.soraPressure>before;
 }
 const soraAttackFile=s=>`assets/audio/sfx/characters/attack_sora${s?.soraEgo?'2':''}.mp3`;
@@ -566,12 +566,11 @@ const SORA_STANCE_STRONG=2;
 function unlockSoraEgo(s,round,name,log){
   if(s.soraEgo||commandLevel(s)<2)return;
   s.soraEgo=1;
-  if(s.soraPressureUpgrade)s.soraPressure=soraPressureCount(s);
   s.soraPressureRound=round;
   log.push(`${name} 達到指令解放二階，自動解放【綻放E.G.O.::代行】`);
 }
 const SORA_ACTIVES={
-  erase:{n:SORA_ERASE,can:(r,i,s)=>s.soraEgo&&s.soraPressure>=5,fx:(r,i)=>runSoraStrike(r,i,false)},
+  erase:{n:SORA_ERASE,can:(r,i,s)=>s.soraEgo&&soraPressureCount(s)>=SORA_PRESSURE_CAP,fx:(r,i)=>runSoraStrike(r,i,false)},
   stance:{n:'抹殺姿態',can:(r,i,s)=>!s.soraStanceUsed&&r.hp[i]<characterMaxHp(r,i,'sora',s)*.4,fx:(r,i,s)=>{
     s.soraStanceUsed=1;
     s.soraStance=2;
@@ -590,10 +589,10 @@ const soraCommandBlocked=(r,i,card)=>!!(card&&r?.chars?.[i]==='sora'&&!envSilent
 const soraOnlyBlockedCards=(r,i)=>r.hands[i].length>0&&r.hands[i].every(card=>soraCommandBlocked(r,i,card))&&
   !(hostSunCards[i]||[]).some(c=>c.expires>=r.round);
 CHARS.sora={n:'空',t:'',f:'bus',d25Bgm:'sora',
-  d:'【Limbus陣營】沿用里恩的指令牌、指令加護、解放與業【福爾圖娜】。達到解放二階時自動解放E.G.O.，此後每次造成傷害獲得1層壓迫感，達5層可發動【代行：抹殺-本望】。生命低於40%可開啟【抹殺姿態】，獲得2層強壯。隊伍有存活的里恩時，成功完成指令額外回復5理智；空倒下時，里恩獲得2層指令加護，已滿則獲得1層守護。',
+  d:'【Limbus陣營】沿用里恩的指令牌、指令加護、解放與業【福爾圖娜】。達到解放二階時自動解放E.G.O.，此後每次造成傷害獲得1層壓迫感，上限5層。達5層可發動【代行：抹殺-本望】。生命低於40%可開啟【抹殺姿態】，獲得2層強壯。隊伍有存活的里恩時，成功完成指令額外回復5理智；空倒下時，里恩獲得2層指令加護，已滿則獲得1層守護。',
   d25Skills:[
     {id:1,name:SORA_ULTIMATE,type:'進攻型',desc:'對所有敵人造成基礎2點傷害，連擊5次，自身解放前進1階。',instantFx:(r,i)=>runSoraStrike(r,i,true)},
-    {id:2,name:'強烈的壓迫感',type:'輔助型',desc:`解放E.G.O.後，〔壓迫感〕變為〔強烈的壓迫感〕，上限${SORA_STRONG_PRESSURE_CAP}層，每層給予2層強壯。每隔一回合自動獲得1層〔強烈的壓迫感〕。`,instantFx:(r,i)=>{
+    {id:2,name:'強烈的壓迫感',type:'輔助型',desc:`解放E.G.O.後，〔壓迫感〕變為〔強烈的壓迫感〕，上限${SORA_PRESSURE_CAP}層，每層給予2層強壯。每隔一回合自動獲得1層〔強烈的壓迫感〕。`,instantFx:(r,i)=>{
       const s=r.st[i];
       s.soraPressureUpgrade=1;
       if(s.soraEgo)s.soraPressure=soraPressureCount(s);
@@ -2056,7 +2055,7 @@ function stTxt(i){if(!room.st)return'';if(envSilent(room))return environmentStat
   if(c==='san')o.push(tip('🍷',`血宴×${st.feast}`,'血宴由治療或吸血累積；達5層可發動血宴強化。')+(st.feastBoost?tip('🩸','飢餓滿足','【25絕技被動】接下來獲得的血宴提升為 1.5 倍。'):'')+(st.shield?tip('🛡',`護盾${st.shield}`,'護盾只吸收現有盾量，溢出傷害會繼續扣除生命。實際扣盾算攻擊命中，會觸發音效及命中效果。'):'')+(st.hard?tip('🔰',`硬血盾×${st.hard}`,'持續期間受到傷害減少2點，最低為0。'):''));
   if(commandUser(c)){const g=st.grace||0,lv=commandLevel(st),hidden=st.cmdAddict&&rd()!==i;o.push(tip('✨',`加護×${g}${lv?`（解放${lv}）`:''}`,'指令牌成功獲得3層、失敗獲得1層；3/6/9層分別解放，提供強壯與守護。')+'　'+tip('☯',`業×${st.karma||0}${st.noKarma?'（停止累積）':''}`,'未使用指令牌時累積；每2層增加1易損，每3層增加1虛弱。')+(st.repUsed?tip('⚡','Replica已使用','Furioso-Replica 每場遊戲只能發動一次。'):'')+(st.cmd?`　${tip('🔷',hidden?'指令牌已隱藏':`指令牌 ${cs(st.cmd)}`,hidden?'指令成癮：指令牌僅持有者可見。':'使用這張牌會依效果成功或失敗累積指令加護。')}`:''))}
   if(c==='sora'){
-    if(st.soraEgo)o.push(tip('✦',`${soraPressureName(st)}×${soraPressureCount(st)}`,'造成傷害時獲得1層，達5層可發動代行：抹殺-本望。'+(soraStrongPressure(st)?`上限${SORA_STRONG_PRESSURE_CAP}層，每層給予2層強壯，每隔一回合自動獲得1層。`:'')));
+    if(st.soraEgo)o.push(tip('✦',`${soraPressureName(st)}×${soraPressureCount(st)}`,`造成傷害時獲得1層，上限${SORA_PRESSURE_CAP}層。達${SORA_PRESSURE_CAP}層可發動代行：抹殺-本望。`+(soraStrongPressure(st)?'每層給予2層強壯，每隔一回合自動獲得1層。':'')));
     if(st.soraPressureUpgrade&&!st.soraEgo)o.push(tip('✦','強烈的壓迫感','解放E.G.O.後生效。'));
     if(st.soraStance>0)o.push(tip('⚔',`抹殺姿態（${st.soraStance}回合）`,`獲得${SORA_STANCE_STRONG}層強壯，禁止打出指令牌；每回合額外增加1層業，對目前對手造成1點固定傷害。`));
   }
@@ -3130,6 +3129,7 @@ function beginRoundState(rm){if(valorantShopPending(rm)||mirrorPending(rm))retur
   if(rm.team){team=JSON.parse(JSON.stringify(rm.team));team.forEach((t,i)=>{const m=t.find(x=>x.c==='sunflower'&&!x.dead);if(!m)return;const gain=1+Math.floor(Math.random()*3);m.st.sun=(m.st.sun||0)+gain;dhLog.push(`${rm.seats[i].name} 的向日葵獲得 ${gain} 點陽光（共 ${m.st.sun}）`)})}
   environmentMembers({...rm,st,team}).forEach(({c,st:s,i})=>{
     if(c!=='sora')return;
+    if(s.soraPressure>SORA_PRESSURE_CAP)s.soraPressure=soraPressureCount(s);
     unlockSoraEgo(s,rm.round,rm.seats[i].name,dhLog);
     if(s.sealT>0||!soraStrongPressure(s)||rm.round-(s.soraPressureRound??rm.round)<2)return;
     s.soraPressureRound=rm.round;
