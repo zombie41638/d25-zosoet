@@ -555,11 +555,13 @@ const soraAttackFile=s=>`assets/audio/sfx/characters/attack_sora${s?.soraEgo?'2'
 const soraPressureName=s=>soraStrongPressure(s)?'強烈的壓迫感':'壓迫感';
 const SORA_ULTIMATE='聆聽一切 希冀一切 用這雙手完成一切';
 const SORA_ERASE='代行：抹殺-本望';
+function unlockSoraEgo(s,round,name,log){
+  if(s.soraEgo||commandLevel(s)<2)return;
+  s.soraEgo=1;
+  s.soraPressureRound=round;
+  log.push(`${name} 達到指令解放二階，自動解放【綻放E.G.O.::代行】`);
+}
 const SORA_ACTIVES={
-  ego:{n:'綻放E.G.O.::代行',can:(r,i,s)=>!s.soraEgo&&commandLevel(s)>=2,fx:(r,i,s)=>{
-    s.soraEgo=1;
-    s.soraPressureRound=r.round;
-  }},
   erase:{n:SORA_ERASE,can:(r,i,s)=>s.soraEgo&&s.soraPressure>=5,fx:(r,i)=>runSoraStrike(r,i,false)},
   stance:{n:'抹殺姿態',can:(r,i,s)=>!s.soraStanceUsed&&r.hp[i]<characterMaxHp(r,i,'sora',s)*.4,fx:(r,i,s)=>{
     s.soraStanceUsed=1;
@@ -579,7 +581,7 @@ const soraCommandBlocked=(r,i,card)=>!!(card&&r?.chars?.[i]==='sora'&&!envSilent
 const soraOnlyBlockedCards=(r,i)=>r.hands[i].length>0&&r.hands[i].every(card=>soraCommandBlocked(r,i,card))&&
   !(hostSunCards[i]||[]).some(c=>c.expires>=r.round);
 CHARS.sora={n:'空',t:'',f:'bus',d25Bgm:'sora',
-  d:'【Limbus陣營】沿用里恩的指令牌、指令加護、解放與業【福爾圖娜】。解放二階起可解放E.G.O.，每次造成傷害獲得1層壓迫感，達5層可發動【代行：抹殺-本望】。生命低於40%可開啟【抹殺姿態】。隊伍有存活的里恩時，成功完成指令額外回復5理智；空倒下時，里恩獲得2層指令加護，已滿則獲得1層守護。',
+  d:'【Limbus陣營】沿用里恩的指令牌、指令加護、解放與業【福爾圖娜】。達到解放二階時自動解放E.G.O.，此後每次造成傷害獲得1層壓迫感，達5層可發動【代行：抹殺-本望】。生命低於40%可開啟【抹殺姿態】。隊伍有存活的里恩時，成功完成指令額外回復5理智；空倒下時，里恩獲得2層指令加護，已滿則獲得1層守護。',
   d25Skills:[
     {id:1,name:SORA_ULTIMATE,type:'進攻型',desc:'對所有敵人造成基礎2點傷害，連擊5次，自身解放前進1階。',instantFx:(r,i)=>runSoraStrike(r,i,true)},
     {id:2,name:'強烈的壓迫感',type:'輔助型',desc:'解放E.G.O.後，壓迫感升級，每層給予2層強壯，每隔一回合自動獲得1層。',instantFx:(r,i)=>{
@@ -3116,7 +3118,9 @@ function beginRoundState(rm){if(valorantShopPending(rm)||mirrorPending(rm))retur
   if(rm.chars?.includes('moses')){st=JSON.parse(JSON.stringify(st));rm.seats.forEach((_,i)=>{const s=st[i];if(rm.chars[i]!=='moses'||rm.hp[i]<=0||s.sealT>0||s.smokeRound===rm.round)return;s.smokeRound=rm.round;(s.smokeCrimson?['crimson']:['red','purple','white']).forEach(color=>addMosesSmoke(s,color,1,dhLog,rm.seats[i].name,'回合開始'))})}
   if(rm.team){team=JSON.parse(JSON.stringify(rm.team));team.forEach((t,i)=>{const m=t.find(x=>x.c==='sunflower'&&!x.dead);if(!m)return;const gain=1+Math.floor(Math.random()*3);m.st.sun=(m.st.sun||0)+gain;dhLog.push(`${rm.seats[i].name} 的向日葵獲得 ${gain} 點陽光（共 ${m.st.sun}）`)})}
   environmentMembers({...rm,st,team}).forEach(({c,st:s,i})=>{
-    if(c!=='sora'||s.sealT>0||!soraStrongPressure(s)||rm.round-(s.soraPressureRound??rm.round)<2)return;
+    if(c!=='sora')return;
+    unlockSoraEgo(s,rm.round,rm.seats[i].name,dhLog);
+    if(s.sealT>0||!soraStrongPressure(s)||rm.round-(s.soraPressureRound??rm.round)<2)return;
     s.soraPressureRound=rm.round;
     s.soraPressure=(s.soraPressure||0)+1;
     dhLog.push(`${rm.seats[i].name} 的空自動獲得1層強烈的壓迫感（共${s.soraPressure}層）`);
@@ -3525,6 +3529,7 @@ const fxStart=damage.length,combatStart=combat.length,n=nut[t];const finish=()=>
     if(group){
       s.grace=Math.min(9,(s.grace||0)+3);
       log.push(`${nm(a)} 的指令解放升至${commandLevel(s)}階`);
+      unlockSoraEgo(s,rm.round,nm(a),log);
     }else{
       s.soraPressure=0;
       s.karma=0;
@@ -3908,7 +3913,11 @@ const fxStart=damage.length,combatStart=combat.length,n=nut[t];const finish=()=>
     if(commandUser(c)&&P[i]&&!P[i].none&&rm.st[i].cmd&&hp[i]>0){
       if(!soraTemporary(i)&&mv[i]===rm.st[i].cmd){const p=P[i];let ok=false;
         if(p.s==='S'||p.s==='C')ok=hits.includes(i);else if(p.s==='D')ok=!!cntd[i];else if(p.s==='H')ok=!!heal[i];
-        const g=ok?3:1;st[i].grace=Math.min(9,(st[i].grace||0)+g);if(ok&&c==='sora'&&soraRienAllies({...rm0,st,hp,team:tcl},i).some(ally=>ally.hp>0))addSan(i,5);log.push(`${nm(i)} 使用指令牌（${ok?'成功':'失敗'}），獲得 ${g} 層指令加護（共 ${st[i].grace}）`)}
+        const g=ok?3:1;
+        st[i].grace=Math.min(9,(st[i].grace||0)+g);
+        if(ok&&c==='sora'&&soraRienAllies({...rm0,st,hp,team:tcl},i).some(ally=>ally.hp>0))addSan(i,5);
+        log.push(`${nm(i)} 使用指令牌（${ok?'成功':'失敗'}），獲得 ${g} 層指令加護（共 ${st[i].grace}）`);
+        if(c==='sora')unlockSoraEgo(st[i],rm.round,nm(i),log)}
       else if(!st[i].noKarma){st[i].karma=(st[i].karma||0)+1;log.push(`${nm(i)} 未使用指令牌，業【福爾圖娜】+1（共 ${st[i].karma}）`)}}
     if(c==='val'){
       if(P[i]&&rm.st[i].heat>0){st[i].heat--;if(!st[i].heat){st[i].eye=6;log.push(`${nm(i)} 過熱結束，恢復 6 層預知眼`)}}
