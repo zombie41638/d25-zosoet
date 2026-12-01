@@ -1647,7 +1647,7 @@ function addCombatDamage(list,rm,source,damage,start=0,kind='',shieldBefore=0){
   });
 }
 function addCounterGuard(list,rm,source,seat){list.push({source,sourceMember:rm.team?rm.act[source]:-1,seat,member:rm.team?rm.act[seat]:-1,kind:'block',shield:true,amount:0,power:0,broken:false})}
-const FIREFU_FLIGHT={flameStart:1730,flameEnd:2880,dash:3120,impact:3460,returnStart:3870,end:4500};
+const FIREFU_FLIGHT={flameStart:1850,flameEnd:3000,dash:3230,impact:3580,returnStart:3920,end:4500};
 const FIREFU_SKILL_GIF='assets/images/characters/firefu/skill3.gif';
 let firefuSkillGif=null;
 fetch(FIREFU_SKILL_GIF).then(response=>response.ok?response.blob():null).then(blob=>{firefuSkillGif=blob}).catch(()=>{});
@@ -1724,8 +1724,8 @@ function flushFirefuFlight(e,layer,source,target){
   const origin=(original||source)?.getBoundingClientRect();
   if(!origin?.width||!origin.height||origin.bottom<0||origin.top>window.innerHeight)return;
   const t=FIREFU_FLIGHT,sourceX=origin.left+origin.width/2,dx=target.left+target.width/2-sourceX;
-  // 火焰段的遠端火焰與人物之間，在原始 GIF 的 x=380 有一段透明空隙。
-  const width=727,height=289,homeX=290,homeY=273,standingHeight=121,slashX=420,returnY=143,flameX=600,flameSplit=380;
+  // 火焰段的遠端火焰與人物之間，在 GIF 的 x=418 有一段透明空隙。
+  const width=800,height=318,homeX=319,homeY=301,standingHeight=134,slashX=462,returnY=157,flameX=660,flameSplit=418;
   // 第三型態立繪是 294×300，底部 15 像素透明。以可見高度及腳底對齊 GIF 首幀。
   const portraitScale=Math.min(origin.width/294,origin.height/300);
   const scale=portraitScale*285/standingHeight,top=origin.bottom-15*portraitScale-homeY*scale;
