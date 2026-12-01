@@ -6,7 +6,7 @@ const cs=c=>c==='B0'?'💣 炸彈':c==='R0'?'0・復活':c==='P0'?'0・淨化':S
 let db,uid,code=null,room=null,joins=[],moves={},unsubs=[],sel=null,myName='';
 try{myName=localStorage.getItem('d25name')||''}catch(e){}
 
-const CHARS={yoshi:{n:'良秀',t:'天殺星',d:'主動技【天殺】（冷卻1回合，手牌≥2張時可用）：本回合出牌視為特殊攻擊，傷害等於該牌點數，對手的牌效果全部無效（對手出方塊則不受傷害也無法反擊）。攻擊命中（對手沒出方塊）才會永久刪除對手該牌的卡牌槽（明/暗槽對應）；自己無論是否命中都失去此次使用的卡牌槽（持有【血缘】則不消除自己的卡牌槽）。優先於一切效果。25絕技：【天殺-斷】（消除除自己外全體3張手牌，優先明牌）、【血缘【けつえん】】（手牌補滿上限，天殺不再消除自己的卡牌）。',
+const CHARS={yoshi:{n:'良秀',t:'天殺星',d:'【天殺】（冷卻1回合，手牌≥2張時可用）：本回合出牌視為特殊攻擊，傷害等於該牌點數，對手的牌效果全部無效（對手出方塊則不受傷害也無法反擊）。攻擊命中（對手沒出方塊）才會永久刪除對手該牌的卡牌槽（明/暗槽對應）；自己無論是否命中都失去此次使用的卡牌槽（持有【血缘】則不消除自己的卡牌槽）。優先於一切效果。25絕技：【天殺-斷】（消除除自己外全體3張手牌，優先明牌）、【血缘【けつえん】】（手牌補滿上限，天殺不再消除自己的卡牌）。',
   d25Skills:[
     {id:1,name:'天殺-斷',type:'進攻型',desc:'將除自己以外所有玩家的手牌消除3張（優先明牌，最低保留1張）',
       instantFx:(r,i,o)=>{
@@ -217,7 +217,7 @@ CHARS.ring={n:'卡利斯托',t:'',d:'任何攻擊（含反擊）實際造成傷�
       }
     }
   ]};
-CHARS.san={n:'桑丘',t:'',d:'最大生命上限為設定基礎生命值的1.2倍，開場當前生命值仍為設定值。攻擊（含反擊）附帶傷害30%（向上取整，至少1）的吸血；任何回血都會獲得等量血宴。血宴≥5可發動主動技【血宴強化】：不足10層為一階（消耗5層），10層以上自動為二階（消耗10層），發動回合不累積血宴。一階：♠吸血雙倍；♣被阻止的回復量改為回復自己；♥治療量×1.5，若被梅花斷補則改為回復原治療量×0.4（向上取整）；♦獲得5點護盾（到自己下一個回合結束）。二階：♠吸血3倍；♣傷害不減半，並同樣吸走被阻止的回復；♥治療量×1.5，梅花斷補不會阻止治療且以原點數計算；♦護盾額外多撐2場自己的戰鬥，並獲得3場戰鬥的硬血盾（等效2層守護：受到傷害-2，最低0）。25絕技：【La Sangre】（對當前敵人造成自身血宴層數×1.5的固定傷害，三人戰時隨機選擇敵人）、【滿足壓抑許久的飢餓吧】（獲得10層血宴，且接下來獲得的血宴×1.5倍）。',
+CHARS.san={n:'桑丘',t:'',d:'最大生命上限為設定基礎生命值的1.2倍，開場當前生命值仍為設定值。攻擊（含反擊）附帶傷害30%（向上取整，至少1）的吸血；任何回血都會獲得等量血宴。血宴≥5可發動【血宴強化】：不足10層為一階（消耗5層），10層以上自動為二階（消耗10層），發動回合不累積血宴。一階：♠吸血雙倍；♣被阻止的回復量改為回復自己；♥治療量×1.5，若被梅花斷補則改為回復原治療量×0.4（向上取整）；♦獲得5點護盾（到自己下一個回合結束）。二階：♠吸血3倍；♣傷害不減半，並同樣吸走被阻止的回復；♥治療量×1.5，梅花斷補不會阻止治療且以原點數計算；♦護盾額外多撐2場自己的戰鬥，並獲得3場戰鬥的硬血盾（等效2層守護：受到傷害-2，最低0）。25絕技：【La Sangre】（對當前敵人造成自身血宴層數×1.5的固定傷害，三人戰時隨機選擇敵人）、【滿足壓抑許久的飢餓吧】（獲得10層血宴，且接下來獲得的血宴×1.5倍）。',
   d25Skills:[
     {id:1,name:'La Sangre',type:'進攻型',desc:'對當前敵人（三人戰時為隨機敵人）造成自身血宴層數×1.5的固定傷害',
       instantFx:(r,i,o)=>{
@@ -249,7 +249,7 @@ CHARS.san={n:'桑丘',t:'',d:'最大生命上限為設定基礎生命值的1.2�
       }
     }
   ]};
-CHARS.mat={n:'馬蒂亞斯',t:'',middleFinger:true,d:'【中指】受到黑牌單方面傷害時，對攻擊者施加1層復仇對象；友方中指共用，層數上限為存活友方中指人數×2（含後備）。復仇對象受到中指的非固定傷害時，額外增加對應層數。方塊反擊成功獲得1層拆開的包裝紙，集滿3層擁有1層毅力：受到致命傷害時生命固定為1（僅一次，萊萬汀的斬殺無法擋）。可發動主動技【萊萬汀】：直接擊殺復仇對象層數最高的目標（清除該目標的友方復仇層數）。25絕技：【地獄之火】（全體敵方玩家每回合初獲得3層炎傷）、【超毅力】（毅力改為超毅力：受到致命傷害後3回合內血量不低於1，全場僅限發動一次）。',
+CHARS.mat={n:'馬蒂亞斯',t:'',middleFinger:true,d:'【中指】受到黑牌單方面傷害時，對攻擊者施加1層復仇對象；友方中指共用，層數上限為存活友方中指人數×2（含後備）。復仇對象受到中指的非固定傷害時，額外增加對應層數。方塊反擊成功獲得1層拆開的包裝紙，集滿3層擁有1層毅力：受到致命傷害時生命固定為1（僅一次，萊萬汀的斬殺無法擋）。可發動【萊萬汀】：直接擊殺復仇對象層數最高的目標（清除該目標的友方復仇層數）。25絕技：【地獄之火】（全體敵方玩家每回合初獲得3層炎傷）、【超毅力】（毅力改為超毅力：受到致命傷害後3回合內血量不低於1，全場僅限發動一次）。',
   d25Skills:[
     {id:1,name:'地獄之火',type:'進攻型',desc:'全體敵方玩家每回合開始時獲得3層炎傷',
       instantFx:(r,i,o)=>{
@@ -421,7 +421,7 @@ function removeDrunkDarkSlot(r,i,log){const hidden=subtractCards(r.hands[i]||[],
 function runDrunkInstant(r,i,group){const next=resolve(r,{},null,null,null,{drunkSlash:i,drunkGroup:group}),result=next.instantResult;delete next.instantResult;Object.assign(r,next);return result}
 CHARS.warden={n:'看守',t:'',f:'bus',hidden:true,v3only:true,img:'warden',d:'所有階段受到斬殺時，改為承受基礎設定生命×1.2的固定傷害，護盾與大地之牆仍生效；第一階段挑戰者理智不低於-30，二階段起恢復一般-45下限；挑戰者可不限次數換人，每階段開始各增加2次免費換牌，可累積並隨隊伍保留。第一階段【神之代理人】：理智不低於0，初始持有3層不穩定展現；每回合隨機賦予一名挑戰者搏動或停止。可消耗10／20／30層保存，使本回合兩張牌各+1／2／3點。【神聖刑罰燭台】：不穩定展現消失後生成兩隻燭台；全滅後空過3回合再生成。燭台每兩回合降低挑戰者手牌點數，並準備懲罰。懲罰使出牌化為不可被方塊阻擋的15點固定特殊攻擊。【完美保存】：出牌原始點數累積保存（上限100），累計每消耗30層增加1層完美保存（上限10），每兩層輪流增加1強壯、1守護，每回合重新獲得；2層強壯1、6層強壯2守護1、10層強壯3守護2。進入第二階段只保留保存、完美保存與理智，清除燭台，理智至少30。第二階段【審判之日】：理智不低於30，分別為不同挑戰者施加搏動／停止；保存10／20／30層加兩張牌點數，50層暫停下兩回合施加。保存消耗等量累積漆黑之神的聲音，到100轉為100層權能、獲得1層西西弗刑的看守及死刑預告。權能回合末-10，受傷量×2扣層，每20層回合初獲得1強壯，耗盡轉回聲音；西西弗每層提供1守護。死刑預告下一回合依5～20的指定數字±2，合計兩名挑戰者原牌，達標各獲得基礎生命×1.2護盾，再各承受基礎生命×1固定傷害，所有敵方牌效無效。告解工具依失敗／成功／成功且原牌10以上施加1／2／3層告解證據，上限9、最後花色覆蓋種類並累加層數；存活挑戰者與後備每層證據令牧師傷害+1%，向下取整，死刑除外。黑桃定罪：3／6層虛弱1／3，9層禁方塊且受傷雙倍；梅花審判：回合初floor(層數/2)固定傷害，9層10點；方塊刑罰：回合末降等量理智，9層回合初設為-45；紅心贖罪：超過4層回合初全部手牌-1，9層-5，最低A。後備回合末減1、上場紅心成功減2；9層不能減層，須上場觸發後清零。'};
 CHARS.nut={n:'高堅果',t:'',f:'pvz',v3only:true,d:'【PVZ陣營】3v3專用角色，不可出陣，只能永久待在後備。血量上限及基礎血量為設定值×1.2。此角色存活時，我方任何角色受到傷害時，傷害（已計算完易損、守護、護盾等後的最終傷害）將轉移到高堅果身上（包括斬殺）；高堅果倒下後不再保護。'};
-CHARS.wood={n:'火炬樹樁',t:'',f:'pvz',v3only:true,img:'wood',sfx:'wood',d:'【PVZ陣營】3v3專用後備植物，不可上場。遊戲開始時一次性給予首發角色10點護盾，並提供主動技能【火炬】4次：本回合出牌點數×2；若對手已出牌，會退還對手的牌。護盾只吸收現有盾量，溢出傷害會扣除生命。'};
+CHARS.wood={n:'火炬樹樁',t:'',f:'pvz',v3only:true,img:'wood',sfx:'wood',d:'【PVZ陣營】3v3專用後備植物，不可上場。遊戲開始時一次性給予首發角色10點護盾，並提供【火炬】4次：本回合出牌點數×2；若對手已出牌，會退還對手的牌。護盾只吸收現有盾量，溢出傷害會扣除生命。'};
 CHARS.sunflower={n:'向日葵',t:'',f:'pvz',v3only:true,img:'sunflower',sfx:'sunflower',d:'【PVZ陣營】3v3專用後備植物，不可上場。遊戲開始時給予首發角色1層永久守護。每回合開始隨機獲得1～3點陽光；可消耗4點陽光選擇花色，獲得一張點數7的暫時手牌，可於當回合或下回合打出，之後消失。'};
 CHARS.rean={n:'黎恩',t:'舒華澤',f:'trails',d:'【軌跡陣營】使用CP（隊伍共用）施放技能。主動技（皆為戰技，出牌後於下個回合開始時生效，擇一）：①緋葉剣（30CP）：封鎖敵方技能（含被動）1回合，並給與1層炎傷（回合結束受到炎傷層數的傷害，接著層數-1）。②六連疾風（60CP）：本回合造成的傷害不會被方塊消掉，改為傷害減半（對方出方塊依然會受到反擊傷害），且為群體攻擊（對方只剩一人或一般模式時，改為傷害不減半）。③火紋之太刀（50CP）：本回合點數倍率+50%（向下取整），回合結束時給與敵方2層易損及2層虛弱，持續2回合。④【S技】神氣合一（100CP）：立即給與自己5回合的神氣合一狀態：造成傷害+50%（點數倍率）、受到傷害-50%，戰技強化：烈・緋葉剣（封鎖2回合、2層炎傷）、烈・六連疾風（點數倍率+30%）、火紋之太刀・淺蔥（點數倍率+70%，改為2回合4層易損及4層虛弱）；神氣合一狀態不能再開神氣合一。25絕技：【無想神氣合一】（永久獲得神氣合一全部效果，傷害倍率由1.5改為1.8，仍減傷50%並強化戰技）、【柒型-無】（永久使戰技CP消耗減半，三種戰技分別消耗15／30／25CP；S技仍消耗100CP）。',
  arts:[{id:'hiba',n:'緋葉剣',n2:'烈・緋葉剣',cost:30},{id:'roku',n:'六連疾風',n2:'烈・六連疾風',cost:60,carry:true},{id:'karyu',n:'火紋之太刀',n2:'火紋之太刀・淺蔥',cost:50,carry:true}],
@@ -457,7 +457,7 @@ CHARS.leo={n:'劍帝萊維',t:'',f:'trails',v3only:true,d:'【軌跡陣營】3v3
      instantFx:(r,i,o)=>{if(r.team)for(let n=0;n<3;n++)r.team[i].push({c:'leoc',hp:5,st:newSt(),dead:false});forD25Side(r,i,true,(j,k,c,s0)=>{s0.asuraStrong=(s0.asuraStrong||0)+1});return `${r.team?'立即召喚3個5點生命的劍帝分身；':''}己方全體角色（含自己及分身）獲得1層永久強壯！`;}}
  ]};
 CHARS.leoc={n:'劍帝分身',t:'',f:'trails',hidden:true,v3only:true,img:'leo',sfx:'leo',d:'劍帝萊維的分身，5點生命，沒有劍帝被動，可使用其餘戰技與S技。',arts:leoArts.filter(a=>a.id!=='clone'),ss:leoSS};
-CHARS.shi_faust={n:'浮士德',t:'四協',d:'【Limbus陣營】主動技能【拉弓】：按下後，下回合開始進入拉弓模式。拉弓模式下，除紅心外所有牌的點數減少70%（最低為1）；每回合結束時獲得1層矢（最多4層）。拉弓模式下再按一次技能（【放矢】），會在下回合取消拉弓，並依身上的矢層數對敵方產生效果（持續2回合）：1層－1層易損；2層－3層易損、1層虛弱；3層－4層易損、4層虛弱；4層－5層易損、5層虛弱，並使自己獲得1層紅矢。放矢後矢歸零。紅矢：下一張黑桃點數×3，或下一張梅花點數×5（每次發動消耗1層）。25絕技：【立即矢裝填】（立即獲得2層紅矢）、【高速矢裝填】（永久使拉弓每回合獲得4層矢，仍以4層為上限）。',
+CHARS.shi_faust={n:'浮士德',t:'四協',d:'【Limbus陣營】【拉弓】：按下後，下回合開始進入拉弓模式。拉弓模式下，除紅心外所有牌的點數減少70%（最低為1）；每回合結束時獲得1層矢（最多4層）。拉弓模式下再按一次技能（【放矢】），會在下回合取消拉弓，並依身上的矢層數對敵方產生效果（持續2回合）：1層－1層易損；2層－3層易損、1層虛弱；3層－4層易損、4層虛弱；4層－5層易損、5層虛弱，並使自己獲得1層紅矢。放矢後矢歸零。紅矢：下一張黑桃點數×3，或下一張梅花點數×5（每次發動消耗1層）。25絕技：【立即矢裝填】（立即獲得2層紅矢）、【高速矢裝填】（永久使拉弓每回合獲得4層矢，仍以4層為上限）。',
   d25Skills:[
     {id:1,name:'立即矢裝填',type:'進攻型',desc:'立即獲得2層紅矢；每張黑桃或梅花牌消耗1層，分別使點數×3或×5',
       instantFx:(r,i,o)=>{r.st[i].rarrow=(r.st[i].rarrow||0)+2;return `立即獲得2層紅矢（共${r.st[i].rarrow}層），每張黑桃或梅花牌消耗1層！`;}},
@@ -550,14 +550,23 @@ function rewardSoraDeath(r,log){
   }));
   r.team.forEach((team,i)=>{team[r.act[i]].st=JSON.parse(JSON.stringify(r.st[i]))});
 }
+const SORA_STRONG_PRESSURE_CAP=5;
 const soraStrongPressure=s=>s.soraEgo&&s.soraPressureUpgrade;
+const soraPressureCount=s=>soraStrongPressure(s)?Math.min(SORA_STRONG_PRESSURE_CAP,s.soraPressure||0):s.soraPressure||0;
+function gainSoraPressure(s){
+  const before=soraPressureCount(s);
+  s.soraPressure=soraStrongPressure(s)?Math.min(SORA_STRONG_PRESSURE_CAP,before+1):before+1;
+  return s.soraPressure>before;
+}
 const soraAttackFile=s=>`assets/audio/sfx/characters/attack_sora${s?.soraEgo?'2':''}.mp3`;
 const soraPressureName=s=>soraStrongPressure(s)?'強烈的壓迫感':'壓迫感';
 const SORA_ULTIMATE='聆聽一切 希冀一切 用這雙手完成一切';
 const SORA_ERASE='代行：抹殺-本望';
+const SORA_STANCE_STRONG=2;
 function unlockSoraEgo(s,round,name,log){
   if(s.soraEgo||commandLevel(s)<2)return;
   s.soraEgo=1;
+  if(s.soraPressureUpgrade)s.soraPressure=soraPressureCount(s);
   s.soraPressureRound=round;
   log.push(`${name} 達到指令解放二階，自動解放【綻放E.G.O.::代行】`);
 }
@@ -575,19 +584,21 @@ function soraActive(r,i,key){
     !moves[r.round+'_'+i]&&skill.can(r,i,s)?skill:null;
 }
 const soraActiveUI=i=>Object.entries(SORA_ACTIVES).map(([key,skill])=>soraActive(room,i,key)?
-  `<button type="button" onclick="playS('${key}')">主動技【${skill.n}】</button>`:'').join('');
+  `<button type="button" onclick="playS('${key}')">${esc(skill.n)}</button>`:'').join('');
 const soraCommandBlocked=(r,i,card)=>!!(card&&r?.chars?.[i]==='sora'&&!envSilent(r)&&!r.st[i].sealT&&
   r.st[i].soraStance>0&&r.st[i].cmd===card);
 const soraOnlyBlockedCards=(r,i)=>r.hands[i].length>0&&r.hands[i].every(card=>soraCommandBlocked(r,i,card))&&
   !(hostSunCards[i]||[]).some(c=>c.expires>=r.round);
 CHARS.sora={n:'空',t:'',f:'bus',d25Bgm:'sora',
-  d:'【Limbus陣營】沿用里恩的指令牌、指令加護、解放與業【福爾圖娜】。達到解放二階時自動解放E.G.O.，此後每次造成傷害獲得1層壓迫感，達5層可發動【代行：抹殺-本望】。生命低於40%可開啟【抹殺姿態】。隊伍有存活的里恩時，成功完成指令額外回復5理智；空倒下時，里恩獲得2層指令加護，已滿則獲得1層守護。',
+  d:'【Limbus陣營】沿用里恩的指令牌、指令加護、解放與業【福爾圖娜】。達到解放二階時自動解放E.G.O.，此後每次造成傷害獲得1層壓迫感，達5層可發動【代行：抹殺-本望】。生命低於40%可開啟【抹殺姿態】，獲得2層強壯。隊伍有存活的里恩時，成功完成指令額外回復5理智；空倒下時，里恩獲得2層指令加護，已滿則獲得1層守護。',
   d25Skills:[
     {id:1,name:SORA_ULTIMATE,type:'進攻型',desc:'對所有敵人造成基礎2點傷害，連擊5次，自身解放前進1階。',instantFx:(r,i)=>runSoraStrike(r,i,true)},
-    {id:2,name:'強烈的壓迫感',type:'輔助型',desc:'解放E.G.O.後，壓迫感升級，每層給予2層強壯，每隔一回合自動獲得1層。',instantFx:(r,i)=>{
-      r.st[i].soraPressureUpgrade=1;
-      r.st[i].soraPressureRound=r.round;
-      return '獲得【強烈的壓迫感】；E.G.O.解放後生效。';
+    {id:2,name:'強烈的壓迫感',type:'輔助型',desc:`解放E.G.O.後，〔壓迫感〕變為〔強烈的壓迫感〕，上限${SORA_STRONG_PRESSURE_CAP}層，每層給予2層強壯。每隔一回合自動獲得1層〔強烈的壓迫感〕。`,instantFx:(r,i)=>{
+      const s=r.st[i];
+      s.soraPressureUpgrade=1;
+      if(s.soraEgo)s.soraPressure=soraPressureCount(s);
+      s.soraPressureRound=r.round;
+      return s.soraEgo?'〔壓迫感〕已升級為〔強烈的壓迫感〕。':'獲得【強烈的壓迫感】，解放E.G.O.後生效。';
     }}
   ]};
 function runSoraStrike(r,i,group){
@@ -2045,9 +2056,9 @@ function stTxt(i){if(!room.st)return'';if(envSilent(room))return environmentStat
   if(c==='san')o.push(tip('🍷',`血宴×${st.feast}`,'血宴由治療或吸血累積；達5層可發動血宴強化。')+(st.feastBoost?tip('🩸','飢餓滿足','【25絕技被動】接下來獲得的血宴提升為 1.5 倍。'):'')+(st.shield?tip('🛡',`護盾${st.shield}`,'護盾只吸收現有盾量，溢出傷害會繼續扣除生命。實際扣盾算攻擊命中，會觸發音效及命中效果。'):'')+(st.hard?tip('🔰',`硬血盾×${st.hard}`,'持續期間受到傷害減少2點，最低為0。'):''));
   if(commandUser(c)){const g=st.grace||0,lv=commandLevel(st),hidden=st.cmdAddict&&rd()!==i;o.push(tip('✨',`加護×${g}${lv?`（解放${lv}）`:''}`,'指令牌成功獲得3層、失敗獲得1層；3/6/9層分別解放，提供強壯與守護。')+'　'+tip('☯',`業×${st.karma||0}${st.noKarma?'（停止累積）':''}`,'未使用指令牌時累積；每2層增加1易損，每3層增加1虛弱。')+(st.repUsed?tip('⚡','Replica已使用','Furioso-Replica 每場遊戲只能發動一次。'):'')+(st.cmd?`　${tip('🔷',hidden?'指令牌已隱藏':`指令牌 ${cs(st.cmd)}`,hidden?'指令成癮：指令牌僅持有者可見。':'使用這張牌會依效果成功或失敗累積指令加護。')}`:''))}
   if(c==='sora'){
-    if(st.soraEgo)o.push(tip('✦',`${soraPressureName(st)}×${st.soraPressure||0}`,'造成傷害時獲得1層，達5層可發動代行：抹殺-本望。'));
+    if(st.soraEgo)o.push(tip('✦',`${soraPressureName(st)}×${soraPressureCount(st)}`,'造成傷害時獲得1層，達5層可發動代行：抹殺-本望。'+(soraStrongPressure(st)?`上限${SORA_STRONG_PRESSURE_CAP}層，每層給予2層強壯，每隔一回合自動獲得1層。`:'')));
     if(st.soraPressureUpgrade&&!st.soraEgo)o.push(tip('✦','強烈的壓迫感','解放E.G.O.後生效。'));
-    if(st.soraStance>0)o.push(tip('⚔',`抹殺姿態（${st.soraStance}回合）`,'強壯5，禁止打出指令牌；每回合額外增加1層業，對目前對手造成1點固定傷害。'));
+    if(st.soraStance>0)o.push(tip('⚔',`抹殺姿態（${st.soraStance}回合）`,`獲得${SORA_STANCE_STRONG}層強壯，禁止打出指令牌；每回合額外增加1層業，對目前對手造成1點固定傷害。`));
   }
   if(c==='rien'&&st.soraRienGuard)o.push(tip('🛡',`被滿足的認可欲：守護×${st.soraRienGuard}`,'空倒下且指令加護已滿時獲得。'));
   if(st.cmdAddict)o.push(tip('🕵️','指令成癮','【25絕技被動】指令牌對其他玩家隱藏，且指令牌點數增幅+8。'));
@@ -3122,8 +3133,7 @@ function beginRoundState(rm){if(valorantShopPending(rm)||mirrorPending(rm))retur
     unlockSoraEgo(s,rm.round,rm.seats[i].name,dhLog);
     if(s.sealT>0||!soraStrongPressure(s)||rm.round-(s.soraPressureRound??rm.round)<2)return;
     s.soraPressureRound=rm.round;
-    s.soraPressure=(s.soraPressure||0)+1;
-    dhLog.push(`${rm.seats[i].name} 的空自動獲得1層強烈的壓迫感（共${s.soraPressure}層）`);
+    if(gainSoraPressure(s))dhLog.push(`${rm.seats[i].name} 的空自動獲得1層強烈的壓迫感（共${s.soraPressure}層）`);
   });
   if(rm.chars&&rm.chars.includes('heathcliff')){st=st.map(x=>({...x}));pair.forEach(i=>{if(rm.chars[i]!=='heathcliff'||rm.hp[i]<=0||(st[i].sealT||0)>0)return;st[i].shieldSuit=rnd(['S','C','D','H']);dhLog.push(`${rm.seats[i].name} 獲得隨機花色盾：${SU[st[i].shieldSuit]}`)})}
   if(rm.chars&&rm.chars.includes('card_ish')&&rm.round===rm.roundBase){st=st.map(x=>({...x}));pair.forEach(i=>{if(rm.chars[i]!=='card_ish'||st[i].ishSet)return;const counts={S:0,C:0,H:0,D:0};(rm.hands[i]||[]).forEach(c=>counts[c[0]]++);const top=Math.max(...Object.values(counts)),choices=Object.keys(counts).filter(s=>counts[s]===top);st[i].ishSet=rnd(choices);dhLog.push(`${rm.seats[i].name} 依手牌最多的花色獲得【組札－${SU[st[i].ishSet]}】`)})}
@@ -3202,7 +3212,7 @@ function calcBuffs(c,s0){const o={strong:0,weak:0,vuln:0,guard:0};if(!s0)return 
   if(c==='teaflower')o.weak+=Math.floor(Math.min(6,s0.teaPetals||0)/2);
   const gun=valorantGun(c,s0);if(gun){o.strong+=gun.strong||0;o.weak+=gun.weak||0}
   if(commandUser(c)){const l=commandLevel(s0);o.guard+=l===3?2:l>=1?1:0;o.strong+=l===3?2:l===2?1:0;const k=s0.karma||0;o.vuln+=Math.floor(k/2);o.weak+=Math.floor(k/3);o.strong+=(s0.xinStrong||0);o.guard+=(s0.xinGuard||0)+(s0.soraRienGuard||0)}
-  if(c==='sora'){if(s0.soraStance>0)o.strong+=5;if(soraStrongPressure(s0))o.strong+=2*(s0.soraPressure||0)}
+  if(c==='sora'){if(s0.soraStance>0)o.strong+=SORA_STANCE_STRONG;if(soraStrongPressure(s0))o.strong+=2*soraPressureCount(s0)}
   if(c==='val'){o.strong+=(s0.sw||0)+(s0.valDishonor?1:0);if((s0.heat||0)>0)o.weak+=2}
   if(c==='lucio')o.strong+=s0.lucioStrong||0;
   if(c==='drunk'){const n=s0.drunkSip||0,awake=drunkAwake(s0),extra=drunkExtra(s0);o.guard+=(n>=1?1:0)+(awake?1:0);o.strong+=(n>=3?1:0)+(awake?1:0)+extra;o.vuln+=extra}
@@ -3337,8 +3347,7 @@ function resolveBattle(rm0,mv,gs,sk,swaps,extra){if(wardenEndingPending(rm0))ret
   const soraHit=(source,target,amount,profile)=>{
     const c=profile?.c||rm.chars[source],s=profile?.s||st[source];
     if(c!=='sora'||!s.soraEgo||s.sealT>0||envSilent(rm)||amount<=0||!enemies(source).includes(target))return;
-    s.soraPressure=(s.soraPressure||0)+1;
-    log.push(`${nm(source)} 獲得1層${soraPressureName(s)}（共${s.soraPressure}層）`);
+    if(gainSoraPressure(s))log.push(`${nm(source)} 獲得1層${soraPressureName(s)}（共${s.soraPressure}層）`);
   };
   const flushTea=()=>{if(!rm.teaflower)return;const view=teaView();for(const e of teaEvents.splice(0))addTeaBloom(view,e.target,e.source,e.member,log);};
   const settleResolved=options=>{flushTea();drainWardenPower({...rm0,st},damage.filter(e=>e.seat===1&&!e.candle).reduce((n,e)=>n+e.amount*2,0),log,'受到傷害×2');rm.seats.forEach((_,i)=>registerXichnExit(i));const view={...rm0,hp,st,team:tcl,chars:rm.chars};soberDrunk(view,damage,combat,log);if(tcl)tcl.forEach((t,i)=>t.forEach((m,k)=>{if(k!==rm.act[i]&&rres[i]?.[k]!==undefined)m.hp=rres[i][k]}));learnXichn(view,xichnLearning,log,xichnBlocked);let base=rm0;const pass=[...rm.chars];if(Object.keys(xichnExits).length){base={...rm0,chars:[...rm0.chars],act:[...rm0.act],st:[...rm0.st],team:tcl};Object.entries(xichnExits).forEach(([seat,x])=>{const i=+seat,old=tcl[i][x.from],incoming=tcl[i][x.to];old.hp=hp[i];old.dead=old.hp<=0;incoming.st.san=st[i].san||0;old.st=JSON.parse(JSON.stringify(st[i]));hp[i]=rres[i]?.[x.to]??incoming.hp;st[i]=JSON.parse(JSON.stringify(incoming.st));delete (rres[i]||{})[x.to];base.act[i]=x.to;base.chars[i]=incoming.c;base.st[i]=st[i];pass[i]=st[i].sealT>0?'_':incoming.c;incoming.hp=hp[i];incoming.dead=false;if(!x.slain)delete spk[i]})}return {...settleCharacters(base,{...options,hp,st,cp,team:tcl,rres,nut,spk,autoZilu,log,passChars:pass,damage,combat,healing,hits,soundCues}),...(rm.teaflower?{teaflower:rm.teaflower,hands:rm.hands,up:rm.up}:{}),...(rm.wardenCandles?{wardenCandles:rm.wardenCandles,wardenCandleNext:rm.wardenCandleNext}:{})}};
@@ -4446,7 +4455,7 @@ function useD25(i,skillId){
 }
 function useS(i,key){const active=key?soraActive(room,i,key):null;if(wardenJudgmentArmed()||wardenPaused()||isoPending()||valorantShopPending()||mirrorPending()||envSilent(room)||environmentTradePending()||(key?!active:!sAvail(i))||!timeActionOpen(room,i))return;const S=active||CHARS[room.chars[i]].ss,r=JSON.parse(JSON.stringify(room)),o=battleOpponent(r,i),nm=n=>r.seats[n].name,lock=`instant_${r.round}_${i}`;busy=lock;
   try{const originalMember=r.act?.[i]??-1,originalChar=r.chars[i],originalPair=[...r.pair];if(!active){r.cp=[...(r.cp||r.seats.map(()=>0))];r.cp[i]-=S.cost;r.st[i].sRound=r.round;}
-    const L=[(active||['lkd','kira','drunk'].includes(r.chars[i]))?`${nm(i)} 發動【${S.n}】`:`${nm(i)} 發動S技【${S.n}】（-${S.cost} CP）`];
+    const L=[`${nm(i)} 發動【${S.n}】${S.cost?`（-${S.cost} CP）`:''}`];
     if(active){
       const chars=[...r.chars],result=S.fx(r,i,r.st[i]);
       if(result){
@@ -4577,7 +4586,7 @@ function handSelectionUI(s){
 function playHandUI(s,mine,up,names){if(room.cfg.warden&&s===1)return wardenHandUI(s,mine,up);
   const cards=[...mine];
   const supply=room.env?.supply[s]||0;
-  const skills=wardenJudgmentArmed()?'':`<div class="skill-controls">${room.st[s].bombs?.length?`<button type="button" class="bomb-pass-btn ${room.st[s].bombs[0].left<=2?'imminent':''}" onclick="passBomb()">💣 傳遞炸彈・取代出牌（剩${room.st[s].bombs[0].left}次出戰）</button>`:''}${supply?`<span class="mut">📦 補給折抵×${supply}（下次換牌-5血）</span>`:''}${skillLabel(s)?`<label><input type="checkbox" ${skOn?'checked':''} onchange="skOn=this.checked;render()"> 發動【${skillLabel(s)}】</label>`:''}${artSel(s)}${leiSel(s)}${spiderSel(s)}${soraActiveUI(s)}${repOk(s)?'<button onclick="playRep()">Furioso-Replica</button>':''}${sAvail(s)?`<button onclick="playS()">${['lkd','kira','drunk'].includes(room.chars[s])?'主動技':'S技'}【${CHARS[room.chars[s]].ss.n}】${CHARS[room.chars[s]].ss.cost?'· '+CHARS[room.chars[s]].ss.cost+'CP':''}</button>`:''}<button class="redraw-button ${supply?'supply-ready':''}" ${wardenForcedExit(room)?'disabled':''} onclick="playRedraw()">${supply?'<span class="supply-button-mark" aria-hidden="true">📦</span>':''}我牌太爛啦！（${redrawLabel(room,s)}）</button></div>`;
+  const skills=wardenJudgmentArmed()?'':`<div class="skill-controls">${room.st[s].bombs?.length?`<button type="button" class="bomb-pass-btn ${room.st[s].bombs[0].left<=2?'imminent':''}" onclick="passBomb()">💣 傳遞炸彈・取代出牌（剩${room.st[s].bombs[0].left}次出戰）</button>`:''}${supply?`<span class="mut">📦 補給折抵×${supply}（下次換牌-5血）</span>`:''}${skillLabel(s)?`<label><input type="checkbox" ${skOn?'checked':''} onchange="skOn=this.checked;render()"> ${esc(skillLabel(s))}</label>`:''}${artSel(s)}${leiSel(s)}${spiderSel(s)}${soraActiveUI(s)}${repOk(s)?'<button onclick="playRep()">Furioso-Replica</button>':''}${sAvail(s)?`<button onclick="playS()">${esc(CHARS[room.chars[s]].ss.n)}${CHARS[room.chars[s]].ss.cost?'· '+CHARS[room.chars[s]].ss.cost+'CP':''}</button>`:''}<button class="redraw-button ${supply?'supply-ready':''}" ${wardenForcedExit(room)?'disabled':''} onclick="playRedraw()">${supply?'<span class="supply-button-mark" aria-hidden="true">📦</span>':''}我牌太爛啦！（${redrawLabel(room,s)}）</button></div>`;
   return`<div class="hand-workspace"><div class="hand-cards"><div class="hand-heading"><h3>你的手牌</h3><span>${mine.length+privateSunCards.length} 張 · 對手 ${esc(names[battleOpponent(room,s)])}</span></div><div class="hand">${up.map((c,k)=>cardBtn(c,'pick',true,s,k)).join('')}${subtractCards(cards,up).map((c,k)=>cardBtn(c,'pick',false,s,k)).join('')}${tempSunButtons(s)}</div></div><div class="selection-row">${skills}<div class="hand-extra-actions">${wardenJudgmentArmed()?'':askUI(s)+dihuiUI(s)+plantsUI(s)+mosesBreathUI(s)+isoSkillsUI(s)}</div>${wardenReviveUI(s)}${wardenPurifyUI(s)}${wardenHeartUI(s)}${wardenCandleTargetUI(s)}${handSelectionUI(s)}<button class="pri commit-card" ${sel?'':'disabled'} onclick="play()">出牌 →</button></div></div>`;
 }
 function lobbyUI(){return`<main class="lobby-shell" id="lobbyShell" data-view="${lobbyView}" aria-labelledby="lobbyTitle">
@@ -4668,7 +4677,7 @@ function render(){syncWardenRewrite();scheduleWardenJoint();syncWardenAudio();tr
     }else if(room.phase==='play'){
       if(!room.pair.includes(s))act=cfg.boss?'<div><b>與另一名挑戰者互為隊友</b><div class="mut">本回合由另一位挑戰者出戰；你不會被當作敵人或旁觀猜測者。</div></div>':specView(s);
       else if(wardenJudgmentArmed())act=moves[room.round+'_'+s]?'已出牌，等待其他玩家…':playHandUI(s,mine,up,names);
-      else if(kiraCardLocked(room,s))act='🚫 '+(room.st[s].teaSkipRound&&room.st[s].teaBloomRound===room.round?'〔盛放〕本回合空過':'受到綺羅技能影響，本回合無法出牌')+(sAvail(s)?`<button onclick="playS()">${['lkd','kira','drunk'].includes(room.chars[s])?'主動技':'S技'}【${esc(CHARS[room.chars[s]].ss.n)}】</button>`:'');
+      else if(kiraCardLocked(room,s))act='🚫 '+(room.st[s].teaSkipRound&&room.st[s].teaBloomRound===room.round?'〔盛放〕本回合空過':'受到綺羅技能影響，本回合無法出牌')+(sAvail(s)?`<button onclick="playS()">${esc(CHARS[room.chars[s]].ss.n)}</button>`:'');
       else if(!envSilent(room)&&(room.st[s].stun||0)>0)act='😵 你被暈眩，本回合無法出牌或行動'
       else if(!envSilent(room)&&(room.st[s].san||0)<=-45&&CHARS[room.chars[s]]?.f==='bus')act='🌀 理智 -45：侵蝕中，系統將隨機選牌並依花色觸發侵蝕效果；本回合結算後，下回合理智重置為0'
       else if(moves[room.round+'_'+s])act=`你已出牌 <b>${moves[room.round+'_'+s].hidden?'暫時手牌':moves[room.round+'_'+s].rep?'Furioso-Replica':moves[room.round+'_'+s].redraw?'「我牌太爛啦！」':moves[room.round+'_'+s].bomb?'💣 傳遞炸彈':moves[room.round+'_'+s].purify?'0・淨化':moves[room.round+'_'+s].revive?'0・復活':room.cfg.warden&&s===1?'兩張對戰牌':drunkCardTxt(moves[room.round+'_'+s].card,s,moves[room.round+'_'+s].visible===true)}</b>，等待對手…${dihuiUI(s)}${plantsUI(s)}`;
