@@ -723,6 +723,9 @@ details.box > summary + div { padding: 0 21px 21px; }
 .draft-art{height:154px;display:flex;align-items:flex-end;justify-content:center;overflow:hidden;background:radial-gradient(ellipse at 50% 100%,color-mix(in srgb,var(--acc) 24%,transparent),transparent 72%),linear-gradient(180deg,color-mix(in srgb,var(--bg) 30%,transparent),var(--bg))}
 .draft-art img{width:100%;height:100%;object-fit:contain;object-position:center bottom;filter:drop-shadow(0 5px 8px #0007)}
 .draft-card-info{padding:9px 10px 10px}
+.character-title{display:block;margin-bottom:3px;color:var(--mut);font:600 11px/1.3 system-ui,sans-serif;overflow-wrap:anywhere}
+.character-heading{display:inline-block;vertical-align:middle}
+.fighter-info .character-title{color:var(--duel-gold)}
 .draft-card-name{display:block;font-size:15px;font-weight:850;line-height:1.25}
 .draft-card-tag{display:flex;gap:5px;flex-wrap:wrap;margin-top:6px}
 .draft-badge{padding:2px 6px;border-radius:999px;background:color-mix(in srgb,var(--acc) 16%,var(--card));color:var(--fg);font-size:10px;font-weight:700}
