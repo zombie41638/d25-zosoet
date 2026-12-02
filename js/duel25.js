@@ -384,7 +384,7 @@ function normalizeFingerRevenge(r){environmentMembers(r).forEach(m=>{Object.keys
 function initMiddleFinger(r){r.lkdRedraws=r.seats.map((_,i)=>lkdRedrawRemaining(r,i));environmentMembers(r).forEach(m=>{if(m.c!=='lkd'||m.st.lkdAssembled)return;m.st.lkdAssembled=1;const others=middleFingerCount(r,m.i)-1;if(others>0){m.st.shield=(m.st.shield||0)+5;m.st.shieldPersistent=(m.st.shieldPersistent||0)+5;r.lkdRedraws[m.i]+=others}});syncEnvironmentTeam(r);return r}
 const lkdSoundFile=n=>`assets/audio/sfx/characters/attack_lkd${n}.MP3`;
 const lkdArt=s=>s?.lkdArtTurns>0?'lkd2':'lkd1';
-CHARS.drunk={n:'醉手夜客',t:'',f:'bus',img:'drunk',sfx:'drunk',d:'【與酒協行 心無所畏】小酌上限10層，各階段累積：1層守護1；2層暗牌槽+1，自己的暗牌與蓋牌選項隱藏；3層強壯1；4層再加1暗牌槽並隨機蓋牌；打出暗牌時，2～3層最終點數+2，4層以上+3；5層若本回合未醒酒，下次上場取得覺醒（強壯1、守護1、看見全場所有暗牌），持續2次上場回合；結束時若小酌剛好5層，下次上場接續覺醒。6層以上爛醉：超過5的每2層強壯1、易損1，所有牌面不可見；覺醒優先解除視野限制。受到原始牌面J、Q、K的攻擊傷害（含扣盾）時醒酒，小酌-1，每回合最多一次；加點或加傷不改變醒酒判定。【酌酒】出牌勾選，跳過下一次自身上場回合；依原始牌面A減1、2～Q加1、K加2，不需命中。【紅心飲酒】可隨時勾選。打出紅心並實際為自己回血時，J、Q、K加2層，其他紅心加1層。與酌酒皆勾選且回血成功時，只結算紅心飲酒。10層可立即發動【真鎮終斬】，對目前對手連擊10次各基礎1點傷害，永久刪除目標1個暗牌槽，最低0，不消耗小酌、無冷卻。25絕技：【無形 無音 無念】（覺醒永久持續，5層以上皆可觸發未醒酒條件）、【真•真鎮終斬】（小酌×2基礎群體傷害，含敵方後備，單敵翻倍，每名敵方玩家永久失去1個暗牌槽）。',
+CHARS.drunk={n:'醉手夜客',t:'',f:'bus',img:'drunk',sfx:'drunk',d:'【與酒協行 心無所畏】小酌上限10層，各階段累積：1層守護1；2層暗牌槽+1，自己的暗牌與蓋牌選項隱藏；3層強壯1；4層再加1暗牌槽並隨機蓋牌；打出暗牌時，2～3層最終點數+2，4層以上+3；5層若本回合未醒酒，下次上場取得覺醒（強壯1、守護1、看見全場所有暗牌），持續2次上場回合；結束時若小酌剛好5層，下次上場接續覺醒。6層以上爛醉：超過5的每2層強壯1、易損1，所有牌面不可見；覺醒優先解除視野限制。受到原始牌面J、Q、K的攻擊傷害（含扣盾）時醒酒，小酌-1，每回合最多一次；加點或加傷不改變醒酒判定。【酌酒】出牌勾選，跳過下一次自身上場回合；依原始牌面A減1、2～Q加1、K加2，不需命中。【紅心飲酒】可隨時勾選。打出紅心並實際為自己回血時，J、Q、K加2層，其他紅心加1層。酌酒與紅心飲酒可同回合各自結算，紅心J、Q、K同時觸發時合計加3層。10層可立即發動【真鎮終斬】，對目前對手連擊10次各基礎1點傷害，永久刪除目標1個暗牌槽，最低0，不消耗小酌、無冷卻。25絕技：【無形 無音 無念】（覺醒永久持續，5層以上皆可觸發未醒酒條件）、【真•真鎮終斬】（小酌×2基礎群體傷害，含敵方後備，單敵翻倍，每名敵方玩家永久失去1個暗牌槽）。',
   ss:{n:'真鎮終斬',cost:0,repeat:true,can:(r,i)=>(r.st[i].drunkSip||0)>=10,fx:(r,i)=>{const result=runDrunkInstant(r,i,false);r.instantFx={id:(r.instantFx?.id||0)+1,seat:i,chars:[...r.chars],...result};return result.log.join('；')}},
   d25Skills:[
     {id:1,name:'無形 無音 無念',type:'輔助型',desc:'覺醒永久持續，5層以上且本回合未醒酒，下次上場可觸發；已有覺醒立即改為永久',instantFx:(r,i)=>{r.st[i].drunkEndless=1;if(r.st[i].drunkAwake>0)r.st[i].drunkAwake=-1;return '【無形 無音 無念】覺醒不再限時，5層以上皆可觸發覺醒條件。'}},
@@ -423,13 +423,18 @@ function finishDrunkTurn(r,mv,sk,heart,log,soundCues){
     const st=r.st[i],card=mv[i],choice=sk?.[i],cooling=st.drunkCd>0;
     const heartChosen=choice?.heartDrink===true||cooling&&choice===true;
     const heartDrink=heartChosen&&card?.[0]==='H'&&heart[i]>0;
-    const drink=!!card&&!heartDrink&&!cooling&&(choice===true||choice?.drink===true);
+    const drink=!!card&&!cooling&&(choice===true||choice?.drink===true);
     if(drink||heartDrink){
       const rank=Number(card.slice(1));
-      const delta=heartDrink?(rank>=11?2:1):(rank===1?-1:rank===13?2:1);
-      st.drunkSip=Math.max(0,Math.min(10,(st.drunkSip||0)+delta));
-      if(drink)st.drunkCd=2;
-      log.push(`${r.seats[i].name} 發動【${drink?'酌酒':'紅心飲酒'}】，小酌${delta>0?'+':''}${delta}（${st.drunkSip}/10）`);
+      const applyDrink=(name,delta)=>{
+        st.drunkSip=Math.max(0,Math.min(10,(st.drunkSip||0)+delta));
+        log.push(`${r.seats[i].name} 發動【${name}】，小酌${delta>0?'+':''}${delta}（${st.drunkSip}/10）`);
+      };
+      if(drink){
+        st.drunkCd=2;
+        applyDrink('酌酒',rank===1?-1:rank===13&&!heartDrink?2:1);
+      }
+      if(heartDrink)applyDrink('紅心飲酒',rank>=11?2:1);
       soundCues.push({seat:i,file:'assets/audio/sfx/characters/drink_drunk.mp3'});
     }
     if(st.drunkCd>0)st.drunkCd--;
