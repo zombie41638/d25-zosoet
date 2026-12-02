@@ -1376,6 +1376,8 @@ body.in-battle #aud button{min-height:30px;font-size:10px;padding:5px 10px}
 #combatFxLayer{position:fixed;inset:0;z-index:1190;overflow:hidden;pointer-events:none!important;contain:paint}
 #combatFxLayer *{pointer-events:none!important}
 .firefu-in-flight{visibility:hidden}
+.fsfu-snipe-hidden{visibility:hidden}
+.fsfu-snipe-art{position:fixed;z-index:1190;object-fit:contain;pointer-events:none}
 .firefu-flight-art{position:absolute;object-fit:contain}
 @media(prefers-reduced-motion:reduce){.firefu-flight-art{display:none}.firefu-in-flight{visibility:visible}}
 .warden-nail{position:absolute;transform:translate(-50%,-50%);animation:wardenNailLife var(--nail-life) linear both;animation-delay:var(--nail-start);isolation:isolate}

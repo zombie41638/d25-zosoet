@@ -553,6 +553,33 @@ CHARS.firefu={n:'浮士德',t:'紅艷煞',f:'bus',img:'firefu1',sfx:'firefu',d25
     {id:1,name:'紅艷煞',type:'輔助型',desc:'恢復開局卡槽數並補滿手牌，恢復最大生命，額外獲得1層毅力；保留永久強壯，不回復當前生命',instantFx:(r,i)=>restoreFirefu(r,i)},
     {id:2,name:'最大感應-[劣化侵蝕]',type:'進攻型',desc:'全體存活角色（含自己及後備）受到基礎20點傷害，逐一計算減傷、護盾、毅力、復活及換人',instantFx:(r,i)=>{r.st[i].firefu25=1;const next=resolve(r,{},null,null,null,{firefuUltimate:i}),result=next.instantResult;delete next.instantResult;Object.assign(r,next);return result;}}
   ]};
+CHARS.fsfu={n:'浮士德',t:'句點事務所代表',f:'bus',sfx:'fsfu1',d:'【彈藥・邏輯工作室】初始5發，每發提供1層強壯。每次攻擊命中消耗1發；耗盡後可用【高速粉碎彈】令本次出牌點數+10，使用後獲得2層虛弱，隊伍額外可換人一次。若隊伍有句點事務所鴻璐，可預先啟動【我來掩護】，抵擋一次對他的致命傷害並換上浮士德。',
+  d25Skills:[
+    {id:1,name:'狙殺',type:'進攻型',desc:'選擇一名存活敵方角色，造成基礎20點傷害。',can:(r,i)=>fsfuSnipeTargets(r,i).length>0,instantFx:(r,i,target)=>{
+      const next=resolve(r,{},null,null,null,{fsfuSnipe:{source:i,target}}),result=next.instantResult;
+      delete next.instantResult;Object.assign(r,next);return result;
+    }},
+    {id:2,name:'裝填',type:'輔助型',desc:'增加5發彈藥、2層強壯，此後每擊殺一名敵方角色額外獲得1發。',instantFx:(r,i)=>{
+      const st=r.st[i];st.fsfuAmmo=fsfuAmmo(st)+5;st.fsfuReloaded=true;
+      return `【裝填】獲得5發彈藥（共${st.fsfuAmmo}發）及2層強壯，此後每次擊殺回補1發。`;
+    }}
+  ]};
+const fsfuAmmo=st=>st.fsfuAmmo??5;
+const fsfuShellAvailable=(r,i)=>r.chars[i]==='fsfu'&&r.hp[i]>0&&!envSilent(r)&&!r.st[i].sealT&&!r.st[i].stun&&!!r.st[i].fsfuShellReady;
+const isFullStopHongLu=c=>c==='fshl'||!!CHARS[c]?.fullStopHongLu||((CHARS[c]?.n||'').includes('鴻璐')&&`${CHARS[c].n}${CHARS[c].t||''}`.includes('句點事務所'));
+const fsfuSnipeTargets=(r,i)=>environmentMembers(r).filter(m=>environmentEnemies(r,i).includes(m.i)&&(m.k<0||canDeploy(m.c)));
+const fsfuSnipeTarget=(r,i,target)=>fsfuSnipeTargets(r,i).find(m=>m.i===target?.seat&&m.k===target?.member);
+function fsfuCoverMember(r,i){
+  if(!r?.team?.[i]||envSilent(r))return null;
+  const allies=environmentMembers(r).filter(m=>m.i===i);
+  if(!allies.some(m=>isFullStopHongLu(m.c)))return null;
+  return allies.find(m=>m.c==='fsfu'&&!m.st.fsfuCoverUsed&&!m.st.sealT&&!m.st.stun)||null;
+}
+function fsfuCoverAvailable(r,i){
+  if(r?.status!=='playing'||r.phase!=='play'||!(r.hp[i]>0))return false;
+  const member=fsfuCoverMember(r,i);return !!member&&!member.st.fsfuCoverArmed;
+}
+const FSFU_SPECIAL_SOUND='assets/audio/sfx/characters/attack_fsfu2.mp3';
 CHARS.lucio={n:'盧西奧',t:'',f:'bus',img:'lucio',sfx:'lucio',d25BgmFile:'bgm.mp3',d:'【Limbus陣營】搖搖欲墜的姿勢：雙方出黑牌時拼點，盧西奧的點數須至少5；平手算盧西奧贏，遇瓦倫希娜平手則預知眼優先。觸發時給目標1層決鬥高潮（上限6，永久保留於該角色），本次新增層數不計入本次拼點或強壯。拼點點數額外增加目標原有高潮層數；當回合獲得目標原有高潮÷2的強壯（向上取整）。逐漸完備的教材：與帶有高潮的目標拼點獲勝，教材+1（上限3）。有教材時，基礎點數不足5的牌出牌時改為5+教材層數，轉換後可拼點。絕望的決鬥：友軍含後備有瓦倫希娜時，初始生命與上限×0.8，獲得1層教材與3次自己上場的虛弱1；盧西奧真正倒下後，所有友軍瓦倫希娜獲得永久心-不光彩（強壯1）。25絕技：【解鹿】（全體帶高潮的敵人含後備受到4×高潮層數的基礎傷害，不吃攻擊方增減，照常計算易損、守護、減傷、護盾與毅力）、【盧西奧！瞄準心臟！】（立即教材+1，轉換改為8+教材層數，教材無上限）。任一25技後切換立繪2。',
   d25Skills:[
     {id:1,name:'解鹿',type:'進攻型',desc:'全體帶決鬥高潮的敵人（含後備）受到4×高潮層數的基礎傷害，不吃攻擊方加成；照常計算受擊方防護',instantFx:(r,i)=>{r.st[i].lucio25=1;const next=resolve(r,{},null,null,null,{lucioUltimate:i}),result=next.instantResult;delete next.instantResult;Object.assign(r,next);return result;}},
@@ -1141,7 +1168,7 @@ const baseImgK=k=>k==='heathcliff'&&room&&((room.chars&&room.st&&room.chars.some
 const imgK=(k,s)=>k==='sora'?(s||room?.st?.[room.chars?.indexOf('sora')])?.soraEgo?'sora2':'sora':k==='spider'?spiderArt(s||room?.st?.[room.chars?.indexOf('spider')]):k==='warden'?((s||room?.st?.[1])?.wardenStage>=2?'warden2':'warden'):k==='kira'?kiraArt(s||room?.st?.[room.chars?.indexOf('kira')]):k==='lkd'?lkdArt(s||room?.st?.[room.chars?.indexOf('lkd')]):k==='sad'?sadArt(s||room?.st?.[room.chars?.indexOf('sad')]):k==='firefu'?firefuArt(s||room?.st?.[room.chars?.indexOf('firefu')]):k==='lucio'?(s||room?.st?.[room.chars?.indexOf('lucio')])?.lucio25?'lucio2':'lucio':baseImgK(k);
 function rollIshExtra(s0,round){s0.ishExtra=rnd(['S','C','H','D'].filter(s=>s!==s0.ishSet));s0.ishExtraRound=round}
 const charArtDir=k=>`assets/images/characters/${({spider1:'spider',spider2:'spider',spider3:'spider',warden2:'warden',kira1:'kira',kira2:'kira',kira3:'kira',lkd1:'lkd',lkd2:'lkd',sad1:'sad',sad2:'sad',heathcliff2:'heathcliff',rouge2:'rouge',rufo2:'rufo',verg2:'verg',firefu1:'firefu',firefu2:'firefu',firefu3:'firefu',lucio2:'lucio',sora2:'sora'})[k]||k}`;
-const charArtSrc=(k,pos)=>k==='sora'||k==='sora2'||k==='ren'?`${charArtDir(k)}/char_${k}_${pos||'left'}.png`:/^spider[123]?$/.test(k)?`${charArtDir(k)}/char_spider_${pos||'left'}${k==='spider3'?3:k==='spider2'?2:1}.${k==='spider3'?'gif':'png'}`:k==='warden2'?'assets/images/characters/warden/2.gif':k==='warden'?'assets/images/characters/warden/The_Warden_Idle_Animation.gif':/^kira[123]?$/.test(k)?`${charArtDir(k)}/char_kira_${pos||'left'}${k==='kira3'?3:k==='kira2'?2:1}.png`:/^lkd[12]?$/.test(k)?`${charArtDir(k)}/char_lkd_${pos||'left'}${k==='lkd2'?2:1}.png`:/^sad[12]?$/.test(k)?`${charArtDir(k)}/char_sad_${pos||'left'}${k==='sad2'?2:1}.png`:k==='firefu1'?`${charArtDir(k)}/char_firefu1_${pos||'left'}.gif`:`${charArtDir(k)}/char_${k}${pos&&k!=='test'?'_'+pos:''}.png`;
+const charArtSrc=(k,pos)=>k==='fsfu'?`assets/images/characters/fsfu/char_fsfu_${pos||'left'}1.gif`:k==='sora'||k==='sora2'||k==='ren'?`${charArtDir(k)}/char_${k}_${pos||'left'}.png`:/^spider[123]?$/.test(k)?`${charArtDir(k)}/char_spider_${pos||'left'}${k==='spider3'?3:k==='spider2'?2:1}.${k==='spider3'?'gif':'png'}`:k==='warden2'?'assets/images/characters/warden/2.gif':k==='warden'?'assets/images/characters/warden/The_Warden_Idle_Animation.gif':/^kira[123]?$/.test(k)?`${charArtDir(k)}/char_kira_${pos||'left'}${k==='kira3'?3:k==='kira2'?2:1}.png`:/^lkd[12]?$/.test(k)?`${charArtDir(k)}/char_lkd_${pos||'left'}${k==='lkd2'?2:1}.png`:/^sad[12]?$/.test(k)?`${charArtDir(k)}/char_sad_${pos||'left'}${k==='sad2'?2:1}.png`:k==='firefu1'?`${charArtDir(k)}/char_firefu1_${pos||'left'}.gif`:`${charArtDir(k)}/char_${k}${pos&&k!=='test'?'_'+pos:''}.png`;
 const isPvz=c=>!!(CHARS[c]&&CHARS[c].f==='pvz');
 const canDeploy=c=>!!CHARS[c]&&!isPvz(c);
 function rufoGroupFactor(r,i){if(!r.team)return 2;const targets=r.cfg.boss?(i===1?[0,2]:[1]):r.seats.map((_,j)=>j).filter(j=>j!==i),alive=targets.reduce((n,j)=>n+r.team[j].filter((m,k)=>canDeploy(m.c)&&(k===r.act[j]?r.hp[j]>0:!m.dead&&m.hp>0)).length,r.cfg.warden&&i!==1?wardenCandleAlive(r).length:0);return alive>=2?1:2}
@@ -1835,7 +1862,7 @@ function cancelSw(i){if(canCancel(i))db.doc(`rooms/${code}/moves/w${room.round}_
 function resv(i,pos){if(!room.team)return'';const pend=pendSw(i);
   return`<div class="resv ${pos}">${room.team[i].map((m,k)=>k===room.act[i]?'':`<div data-damage-target="${i}:${k}" class="rchip ${m.dead?'dead':''} ${m.c==='nut'?'nutc':''} ${pend&&pend.to===k?'pend':''}" title="${esc(CHARS[m.c].n)}${m.dead?'（已倒下）':'｜HP '+m.hp+(m.c==='nut'?' / '+nutMax():'')}${m.c==='jia_qiu'?'｜'+(m.st.notExpecting?'不再期待（強壯+20）'+(m.st.timeUpTurns>0?'｜剩'+m.st.timeUpTurns+'回合':''):'期待×'+(m.st.expectation||0))+(m.st.egoStanding?'｜綻放EGO：而立（強壯+1、指定單方面攻擊+2）':'')+(m.st.shield?'｜護盾×'+m.st.shield:''):''}${m.c==='xichn'?'｜待×'+(m.st.xichnWait||0)+'｜切磋琢春 '+xichnStages(m.st).join('／')+'｜余桓'+(m.st.xichnYuhuanUsed?'已使用':'可用'):''}${(m.st.rupture||0)?'｜破裂×'+m.st.rupture:''}${m.c==='zilu'&&(m.st.ziluStrong||0)?'｜強壯×'+m.st.ziluStrong:''}${pend&&pend.to===k&&canCancel(i)?'｜點擊取消換人':''}" ${canSw(i,k)?`draggable="true" ondragstart="event.dataTransfer.setData('text/plain','${k}')"`:''} ${(canSw(i,k)||(pend&&pend.to===k&&canCancel(i)))?`onclick="clickSw(${i},${k})"`:''}><img src="${charArtSrc(imgK(m.c,m.st),pos)}" data-k="${imgK(m.c,m.st)}" data-p="${pos}" data-s="0" onerror="imgFb(this)"><span>${CHARS[m.c].n}${m.c==='nut'?'<br>❤'+Math.max(0,m.hp)+'/'+nutMax():''}</span>${environmentTargetFxUI(i,k)}</div>`).join('')}</div>`}
 function teamInfo(i){if(!room.team)return'';const pend=pendSw(i),nt=nutOf(i),pvz=room.team[i].filter(m=>isPvz(m.c)).map(m=>m.c==='wood'?`🔥火炬×${m.st.torchUses||0}`:m.c==='sunflower'?`☀陽光×${m.st.sun||0}`:`🥜高堅果 ${m.dead?'倒下':'守護中 '+Math.max(0,m.hp)+'/'+nutMax()}`).join('｜');
-  return`<div class="mut">換人 ${unlimitedWardenSwaps(room,i)?'∞':room.swapsLeft[i]+'/2'}${pend?'｜⏳下回合換上 '+CHARS[room.team[i][pend.to].c].n+(canCancel(i)?'（點擊出戰角色可取消）':''):''}｜存活 ${room.team[i].filter(m=>!m.dead).length}/${room.team[i].length}${pvz?'｜'+pvz:''}</div>`}
+  return`<div class="mut">換人 ${unlimitedWardenSwaps(room,i)?'∞':room.swapsLeft[i]>2?room.swapsLeft[i]+'次':room.swapsLeft[i]+'/2'}${pend?'｜⏳下回合換上 '+CHARS[room.team[i][pend.to].c].n+(canCancel(i)?'（點擊出戰角色可取消）':''):''}｜存活 ${room.team[i].filter(m=>!m.dead).length}/${room.team[i].length}${pvz?'｜'+pvz:''}</div>`}
 function dropSw(e,i){e.preventDefault();const k=+e.dataTransfer.getData('text/plain');if(canSw(i,k))requestSwap(i,k)}
 function clickSw(i,k){const p=pendSw(i);if(p&&p.to===k){cancelSw(i);return}if(canSw(i,k))showBattleConfirm('確認換人','下回合換上「'+CHARS[room.team[i][k].c].n+'」？（'+(unlimitedWardenSwaps(room,i)?'不限次數':'剩餘 '+room.swapsLeft[i]+' 次')+'）',()=>{if(canSw(i,k))requestSwap(i,k)})}
 function requestSwap(i,k){db.doc(`rooms/${code}/moves/w${room.round}_${i}`).set({to:k})}
@@ -1870,6 +1897,7 @@ function estimateCard(c,h,up=sel===c?!!selUp:room?.up?.[rd()]?.includes(c)){if(h
   const sealed=j=>(room.st[id[j]].sealT||0)>0;
   const C=id.map((i,j)=>envSilent(room)||sealed(j)?'_':room.chars[i]);
   if(C[0]==='sora'&&sunCardSel&&sel===c)S[0].cmd=null;
+  if(C[0]==='fsfu'&&skOn&&fsfuShellAvailable(room,s))S[0].fsfuShellForCard=true;
   const darkBonus=C[0]==='drunk'?drunkDarkBonus(S[0],up):0;
   const originalCard=c;if(C[0]==='teaflower'&&skOn&&teaClubAvailable(room,s))c='C'+c.slice(1);c=lucioCard(C[0],S[0],c);const spiderPreview=C[0]==='spider'?spiderSpendAmount(S[0],c[0],spiderPick):0,spiderNote=C[0]==='spider'?`（消耗${spiderPreview}層${'SC'.includes(c[0])?'赤曈：黑牌點數+'+spiderPreview/5:'懺悔：出牌立即獲得'+spiderPreview/5+'盾'}；牌效成功獲得最終點數×${S[0].spiderGain||1}層，失敗減半，小數捨去）`:'';
   if(s!==1&&'SC'.includes(c[0])&&wardenCandle(room)(wardenCandleTarget)){const rank=fixedCardRank(S[0],effRank(C[0],S[0],c,prevMult(C[0],S[0],c[0]),wardenPreviewJoint(s,originalCard)+spiderPreview/5)+darkBonus),pulse=S[0].wardenPulse?5:0,sanity=S[0].san||0;return cs(originalCard)+'：攻擊刑罰之燭台，'+`基礎傷害${rank+pulse}點（梅花不減傷；理智與角色攻擊加成照常）`+`；看守仍會攻擊你。${sanity>=45?'理智45傷害＋2。':''}`}
@@ -1943,6 +1971,10 @@ fetch(FIREFU_SKILL_GIF).then(response=>response.ok?response.blob():null).then(bl
 function scheduleCombatFx(events,chars=room?.chars,quiet=false){
   const counts={},returns={},out=[],executions=new Set();
   for(const e of events||[]){
+    if(e.kind==='fsfuSnipe'){
+      if(!quiet)out.push({...e,fx:'fsfuSnipe',delay:0});
+      continue;
+    }
     if(e.kind==='firefuFlight'){
       if(!quiet)out.push({...e,fx:'firefuFlight',delay:0});
       continue;
@@ -1978,11 +2010,14 @@ function syncCombatRecoil(){const now=Date.now();combatFx.recoils=combatFx.recoi
 }
 function flushCombatFx(){
   syncFirefuFlightArt();
+  syncFsfuSnipeArt();
   const events=combatFx.pending.splice(0);if(!events.length)return;
   holdWardenNailHp(events);
   const targets=Array.from(document.querySelectorAll('[data-damage-target]')),find=(seat,member)=>targets.find(el=>el.dataset.damageTarget===`${seat}:${member}`)||targets.find(el=>el.dataset.damageTarget===`${seat}:summary`),quiet=!!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
   let layer=document.getElementById('combatFxLayer');
-  events.forEach(e=>{const target=find(e.seat,e.member),source=find(e.source,e.sourceMember);if(!target)return;
+  events.forEach(e=>{const target=find(e.seat,e.member),source=find(e.source,e.sourceMember);
+    if(e.fx==='fsfuSnipe'){if(!quiet)flushFsfuSnipeArt(e,source);return}
+    if(!target)return;
     const rect=target.getBoundingClientRect(),sr=source?.getBoundingClientRect();if(!rect.width||!rect.height||rect.bottom<0||rect.top>window.innerHeight)return;
     if(!layer){layer=document.createElement('div');layer.id='combatFxLayer';layer.setAttribute('aria-hidden','true');document.body.appendChild(layer)}
     if(e.fx==='firefuFlight'){if(!quiet)flushFirefuFlight(e,layer,source,rect);return}
@@ -2001,6 +2036,39 @@ function flushCombatFx(){
     layer.appendChild(hit);setTimeout(()=>hit.remove(),impactAt+650);
     if(!quiet&&e.kind!=='block')combatFx.recoils.push({id:++combatFx.seq,seat:e.seat,member:e.member,at:Date.now()+impactAt,force:(compact?2:3+power*2)*(dx>=0?1:-1)});
   });
+}
+const fsfuSnipeVisuals=new Map();
+function syncFsfuSnipeArt(){
+  document.querySelectorAll('#app img.fighter-art[data-k="fsfu"]').forEach(art=>{
+    const id=art.closest('[data-damage-target]')?.dataset.damageTarget;
+    art.classList.toggle('fsfu-snipe-hidden',!!fsfuSnipeVisuals.get(id)?.playing);
+  });
+}
+function flushFsfuSnipeArt(e,source){
+  const portrait=source?.querySelector('img.fighter-art[data-k="fsfu"]');
+  if(!portrait){playSfxAudio(FSFU_SPECIAL_SOUND);return}
+  const rect=portrait.getBoundingClientRect();
+  if(!rect.width||!rect.height||rect.bottom<=0||rect.top>=window.innerHeight){playSfxAudio(FSFU_SPECIAL_SOUND);return}
+  const key=`${e.source}:${e.sourceMember}`,pos=portrait.dataset.p==='right'?'right':'left';
+  const art=document.createElement('img'),scale=Math.min(rect.width/879,rect.height/868)*863/128;
+  const actorX=pos==='left'?75:442;
+  art.className='fsfu-snipe-art';art.alt='';art.setAttribute('aria-hidden','true');
+  art.style.cssText=`left:${rect.left+rect.width/2-actorX*scale}px;top:${rect.bottom-267*scale}px;width:${517*scale}px;height:${300*scale}px`;
+  fsfuSnipeVisuals.get(key)?.finish();
+  const finish=()=>{
+    if(fsfuSnipeVisuals.get(key)!==visual)return;
+    clearTimeout(timer);art.remove();fsfuSnipeVisuals.delete(key);syncFsfuSnipeArt();
+  };
+  const visual={finish,playing:false};
+  let timer=setTimeout(finish,6000);fsfuSnipeVisuals.set(key,visual);
+  art.addEventListener('load',()=>{
+    if(fsfuSnipeVisuals.get(key)!==visual)return;
+    clearTimeout(timer);visual.playing=true;
+    document.body.appendChild(art);syncFsfuSnipeArt();
+    playSfxAudio(FSFU_SPECIAL_SOUND);timer=setTimeout(finish,2750);
+  },{once:true});
+  art.addEventListener('error',finish,{once:true});
+  art.src=`assets/images/characters/fsfu/char_fsfu_${pos}2.gif`;
 }
 function syncFirefuFlightArt(){
   document.querySelectorAll('#app [data-damage-target] img[data-k^="firefu"]').forEach(art=>{
@@ -2162,7 +2230,7 @@ function stepHp(){hpAnim.raf=0;let go=false;Object.keys(hpAnim).forEach(k=>{cons
   applyHp();if(go)hpAnim.raf=requestAnimationFrame(stepHp)}
 function animHp(){if(!room||!room.hp)return;room.hp.forEach((h,i)=>{const to=Math.max(0,h),m=maxHp(i),c=room.chars&&room.chars[i],a=hpAnim[i];
   if(!a||a.c!==c)hpAnim[i]={v:to,to,m,c};else{a.to=to;a.m=m}});applyHp();if(!hpAnim.raf)hpAnim.raf=requestAnimationFrame(stepHp)}
-function skillLabel(s){const c=room.chars[s];if(envSilent(room)||(room.st[s].sealT||0)>0)return'';if(teaClubAvailable(room,s))return'綻放E.G.O::山茶花（轉為梅花）';if(c==='drunk'&&!(room.st[s].drunkCd>0))return'酌酒';if(c==='card_ish'&&(room.st[s].light||0)>=5)return'光斬';if(c==='rufo'&&room.st[s].rufoReady)return`爆裂呈現（第${(room.st[s].rufoSkillUses||0)+1}次）`;if(c==='sinclair'&&(room.st[s].endlessHunger||0)>=40&&!room.st[s].laCastrationUsed)return'La Castration';if(c==='yoshi'&&handCount(s)>=2&&!(room.st[s].yoshiCd>0))return'天殺';
+function skillLabel(s){const c=room.chars[s];if(envSilent(room)||(room.st[s].sealT||0)>0)return'';if(fsfuShellAvailable(room,s))return'高速粉碎彈（本次出牌點數＋10）';if(teaClubAvailable(room,s))return'綻放E.G.O::山茶花（轉為梅花）';if(c==='drunk'&&!(room.st[s].drunkCd>0))return'酌酒';if(c==='card_ish'&&(room.st[s].light||0)>=5)return'光斬';if(c==='rufo'&&room.st[s].rufoReady)return`爆裂呈現（第${(room.st[s].rufoSkillUses||0)+1}次）`;if(c==='sinclair'&&(room.st[s].endlessHunger||0)>=40&&!room.st[s].laCastrationUsed)return'La Castration';if(c==='yoshi'&&handCount(s)>=2&&!(room.st[s].yoshiCd>0))return'天殺';
   if(c==='bamboo'){const card=sunCardSel?privateSunCards.find(x=>x.id===sunCardSel)?.card:sel;return bambooCanSkin(room.st[s],card)?'捨吾皮肉':''}
   if(c==='shi_faust')return room.st[s].bow?'放矢（取消拉弓）':'拉弓';
   if(c==='san'&&room.st[s].feast>=5)return'血宴強化'+(room.st[s].feast>=10?'・二階':'・一階');
@@ -2223,6 +2291,7 @@ function stTxt(i){if(!room.st)return'';if(envSilent(room))return environmentStat
   if(isValorant(c)){const g=valorantGun(c,st);o.push(tip('💰',`經濟 ${room.valorantEconomy?.[i]?.credits||0}`,'經濟可於回合開始前的商店購買槍械與槍護盾。')+tip('🔫',g?g.n:'無槍械',g?g.d:'下回合開始獲得制式手槍。')+(st.gunShield?tip('🛡️','槍護盾×1','下次受到黑桃、梅花或方塊傷害時，消耗護盾保留槍械；不減少傷害。'):''))}
   if(c==='moses'){const smoke=st.smoke||newSmoke();(st.smokeCrimson?['crimson']:['red','purple','white']).forEach(color=>o.push(tip('🌫️',`煙霧-${SMOKE_NAMES[color]} ${smoke[color]}/${color==='crimson'?20:6}`,color==='crimson'?'任何花色出牌時依基本點數累積，無須成功；每回合開始增加1層，上限20；不含點數加成或倍率。消耗20層準備吐息-深紅，本回合先於萊萬汀斬殺。':`對應花色只要出牌即依基本點數累積，每回合開始再增加1層，不含點數加成或倍率，上限6；吐息消耗此色6層，混合吐息每色各消耗6層。${color==='red'?'對應♠與♣出牌。':color==='purple'?'對應♦出牌。':'對應♥出牌。'}`)));if(st.crimsonBreathRound===room.round)o.push(tip('🔴','吐息-深紅已準備','本回合結算時先於萊萬汀斬殺對手，仍遵守天殺與斬殺防護規則。'))}
   if(c==='bamboo')o.push(tip('⚔️','捨吾皮肉',`${st.bambooAny?'任何黑牌':'基礎點數10以上的黑牌'}可選擇特殊攻擊，命中固定3點，不附原黑牌效果；被方塊成功反擊且存活時，斷汝筋骨連斬4次，每擊基礎4點，逐擊結算，不限次。`)+tip('🛡️',`毅力×${st.res||0}`,'開局持有1層毅力；受到一般致命傷害時消耗1層，生命保留1點。斬殺無法阻擋，耗盡後不再保命。')+(st.bambooAny?tip('💥','大爆捨','永久解除捨吾皮肉的黑牌點數限制。'):'')+(st.bambooEgo?tip('🌸','綻放ego::金笠','斷汝筋骨永久改為全體敵人含後備的群體攻擊，常駐強壯1。'):''));
+  if(c==='fsfu')o.push(tip('🎯',`彈藥 ${fsfuAmmo(st)}`,'每發彈藥提供1層強壯；每次攻擊命中消耗1發。')+(st.fsfuShellReady?tip('⚡','高速粉碎彈已就緒','出牌前勾選，本次點數＋10。使用後獲得2層虛弱及一次額外換人。'):'')+(st.fsfuReloaded?tip('🔄','已裝填','強壯＋2，擊殺敵方角色時補充1發彈藥。'):'')+(st.fsfuCoverArmed?tip('🛡️','我來掩護已就緒','抵擋句點事務所鴻璐的一次致命傷害。'):'') );
   if(c==='firefu')o.push(tip('🔥',st.firefuThirst?'渴火・唯一暗牌':`紅艷煞・第${st.firefuTurns||0}次上場`,st.firefuThirst?'牌面固定10點，仍吃點數加成；每次補回隨機花色，永久暗牌，停止燒牌。':'從第2次自己上場開始，每隔一次上場燒掉1張手牌及卡槽，最大生命-2、永久強壯+2；後備及旁觀不計次數。')+tip('💪',`毅力×${st.res||0}`,'致命傷害消耗1層並保留1點生命；開局1層，紅艷煞絕技額外1層，斬殺無法阻擋。')+tip('♨️',`已燒牌${st.firefuBurned||0}次`,'燒牌所得永久強壯保留；紅艷煞絕技恢復卡槽與最大生命。'));
   if(c==='lucio')o.push(tip('📚',`教材${st.lucioLesson||0}${st.lucioHeart?'（無上限）':'/3'}`,`有教材時，基礎點數不足5的牌轉為${st.lucioHeart?8:5}+教材層數；轉換後可拼點。`)+tip('⚔️',`搖搖欲墜的姿勢・強壯${st.lucioStrong||0}`, '雙方出黑牌且盧西奧點數至少5時拼點；拼點+目標原有高潮，當回合強壯為原有高潮÷2向上取整；本次新增不計加成。')+(st.lucioDespair?tip('🤝','絕望的決鬥','友軍含後備有瓦倫希娜：初始生命及上限×0.8、教材1、自己上場3回合的虛弱1；真正倒下後友軍瓦倫希娜獲得心-不光彩。'):''));
   if(st.duelClimax>0)o.push(tip('🔥',`決鬥高潮${st.duelClimax}/6`,'永久保留於此角色，換人不消失；盧西奧對你拼點時獲得點數與當回合強壯，解鹿對你造成4×此層數的基礎傷害。'));
@@ -2499,7 +2568,7 @@ function playFx(L){
     if(i===1&&room?.cfg.warden&&combat.some(e=>e.attackKind==='wardenExecution')||cues.some(e=>e.seat===i&&(e.replaceAttack||k==='sad'&&e.file!==sadSoundFile(2))))return;
     attackSfx(k||'default',L.weapons?L.weapons[i]:room.st?.[i]?.gun,L.firefuSounds?.[i]);
   });
-  cues.forEach(e=>playSfxAudio(e.file));if((L.log||[]).some(x=>x.includes('發動')))sfx('skill');
+  cues.forEach(e=>{if(!e.fsfuSnipe||quiet)playSfxAudio(e.file)});if((L.log||[]).some(x=>x.includes('發動')))sfx('skill');
 }
 function d25AuraOf(i){
   const d=room&&room.d25&&room.d25[i];if(!d||!d.used)return null;
@@ -2772,13 +2841,23 @@ function dismissD25Banner(){
   if(document.body)document.body.classList.remove('d25-dialog-open');
 }
 
+function fsfuSnipeUI(r,i){
+  const targets=fsfuSnipeTargets(r,i);
+  return `<div class="pd-btn"><span class="ultimate-type">進攻型</span><b>狙殺</b><span class="ultimate-effect">選一名敵方角色，造成基礎20點傷害。</span><label for="fsfuSnipeTarget">目標</label><select id="fsfuSnipeTarget" ${targets.length?'':'disabled'}>${targets.map(m=>`<option value="${m.i}:${m.k}">${esc(r.seats[m.i].name)} · ${esc(CHARS[m.c]?.n||'角色')}${m.k<0?'（出戰）':'（後備）'}</option>`).join('')}</select><button type="button" ${targets.length?'':'disabled'} onclick="triggerD25(1)">發動狙殺</button></div>`;
+}
 function triggerD25(sid){
   if(battleObservationActive())return;
   const s = d25PopupSeat();
   if (!room || isoPending() || valorantShopPending() || mirrorPending() || envSilent(room) || s < 0 || d25DrawPending() || environmentTradePending()) return;
   if(!d25SkillAvailable(room,s,sid))return;
+  let target;
+  if(room.chars[s]==='fsfu'&&sid===1){
+    const value=document.getElementById('fsfuSnipeTarget')?.value;if(!value)return;
+    const [seat,member]=value.split(':').map(Number);target={seat,member};
+    if(!fsfuSnipeTarget(room,s,target))return;
+  }
   dismissD25Banner();
-  db.doc(`rooms/${code}/moves/u25_${room.round}_${s}`).set({ skill: sid });
+  db.doc(`rooms/${code}/moves/u25_${room.round}_${s}`).set({skill:sid,...(target?{target}:{})});
 }
 
 function perfectDuelBannerUI(){
@@ -2789,7 +2868,7 @@ function perfectDuelBannerUI(){
   if(lastSeenD25Round!==room.round||lastSeenD25Key!==bannerKey){lastSeenD25Round=room.round;lastSeenD25Key=bannerKey;d25BannerDismissed=false;try{sfx('skill')}catch(e){}if(!canUseNow)setTimeout(()=>{if(lastSeenD25Key===bannerKey&&!battleObservationActive())dismissD25Banner()},5000)}
   if(d25BannerDismissed)return'';
   const c=room.chars&&room.chars[caster],C=CHARS[c],art=imgK(c),charSkills=C&&C.d25Skills||[{id:1,name:'崩滅之刃',type:'進攻型',desc:'對敵方造成15點直接傷害'},{id:2,name:'天命之泉',type:'輔助型',desc:'自身回復15點生命'}];
-  return presentBattlePopup(`<div id="pdModal" class="perfect-duel-modal combat-ultimate" role="dialog" aria-modal="true" aria-labelledby="pdTitle" onkeydown="d25DialogKey(event)" onclick="${canUseNow?'':'dismissD25Banner()'}"><div class="pd-content" onclick="event.stopPropagation()"><div class="ultimate-portrait"><img alt="${esc(C?C.n:'決鬥者')}" data-k="${art}" data-p="left" data-s="0" src="${charArtSrc(art,'left')}" onerror="imgFb(this)"><div class="ultimate-owner">${C?esc(C.n)+' · ':''}${esc(room.d25Banner.name)}</div></div><div class="ultimate-body"><button type="button" class="ultimate-close" aria-label="不發動絕技，關閉彈窗" onclick="dismissD25Banner()">×</button><div class="pd-sub">二十五之刻 · 25 / 25</div><h2 id="pdTitle" class="pd-title">完美決鬥</h2><div class="pd-desc"><b>${esc(room.d25Banner.name)}</b> 的二十五之刻剛好集滿25點。<br>${canUseNow?'選擇一項專屬絕技，立即發動。':'全場唯一的絕技資格已達成。'}</div>${canUseNow?`<div class="ultimate-options">${charSkills.map((sk,idx)=>`<button type="button" class="pd-btn" ${d25SkillAvailable(room,caster,sk.id||idx+1)?'':'disabled'} onclick="triggerD25(${sk.id||idx+1})"><span class="ultimate-type ${sk.type==='輔助型'?'support':''}">${esc(sk.type||(idx?'輔助型':'進攻型'))}</span><b>${esc(sk.name)}</b><span class="ultimate-effect">${esc(sk.desc)}</span><span class="ultimate-activate">發動絕技 →</span></button>`).join('')}</div><div class="ultimate-footer"><button type="button" class="ultimate-skip" onclick="dismissD25Banner()">不發動絕技，直接出牌</button><span class="ultimate-note">絕技僅限於此彈窗出現時發動，關閉後出牌階段將無法再使用。</span></div>`:'<button type="button" class="pd-btn pd-enter" onclick="dismissD25Banner()">進入決鬥 →</button>'}</div></div></div>`,'ultimate');
+  return presentBattlePopup(`<div id="pdModal" class="perfect-duel-modal combat-ultimate" role="dialog" aria-modal="true" aria-labelledby="pdTitle" onkeydown="d25DialogKey(event)" onclick="${canUseNow?'':'dismissD25Banner()'}"><div class="pd-content" onclick="event.stopPropagation()"><div class="ultimate-portrait"><img alt="${esc(C?C.n:'決鬥者')}" data-k="${art}" data-p="left" data-s="0" src="${charArtSrc(art,'left')}" onerror="imgFb(this)"><div class="ultimate-owner">${C?esc(C.n)+' · ':''}${esc(room.d25Banner.name)}</div></div><div class="ultimate-body"><button type="button" class="ultimate-close" aria-label="不發動絕技，關閉彈窗" onclick="dismissD25Banner()">×</button><div class="pd-sub">二十五之刻 · 25 / 25</div><h2 id="pdTitle" class="pd-title">完美決鬥</h2><div class="pd-desc"><b>${esc(room.d25Banner.name)}</b> 的二十五之刻剛好集滿25點。<br>${canUseNow?'選擇一項專屬絕技，立即發動。':'全場唯一的絕技資格已達成。'}</div>${canUseNow?`<div class="ultimate-options">${charSkills.map((sk,idx)=>c==='fsfu'&&canUseNow&&sk.id===1?fsfuSnipeUI(room,caster):`<button type="button" class="pd-btn" ${d25SkillAvailable(room,caster,sk.id||idx+1)?'':'disabled'} onclick="triggerD25(${sk.id||idx+1})"><span class="ultimate-type ${sk.type==='輔助型'?'support':''}">${esc(sk.type||(idx?'輔助型':'進攻型'))}</span><b>${esc(sk.name)}</b><span class="ultimate-effect">${esc(sk.desc)}</span><span class="ultimate-activate">發動絕技 →</span></button>`).join('')}</div><div class="ultimate-footer"><button type="button" class="ultimate-skip" onclick="dismissD25Banner()">不發動絕技，直接出牌</button><span class="ultimate-note">絕技僅限於此彈窗出現時發動，關閉後出牌階段將無法再使用。</span></div>`:'<button type="button" class="pd-btn pd-enter" onclick="dismissD25Banner()">進入決鬥 →</button>'}</div></div></div>`,'ultimate');
 }
 function focusD25Dialog(){
   const modal=battleObservationActive()?null:battleConfirm?document.getElementById('battleConfirmModal'):mirrorPending()?document.getElementById('mirrorModal'):document.getElementById('pdModal');if(document.body)document.body.classList.toggle('d25-dialog-open',!!modal);
@@ -3426,6 +3505,7 @@ const FACD={valorant:'第一回合經濟500（離索在三人模式旁觀時不�
  pvz:'僅限3v3，PVZ角色皆為後備植物且不可上場，每隊最多選2名。高堅果會吸收全隊傷害；火炬樹樁提供10點首發護盾及4次火炬；向日葵提供首發永久守護與每回合陽光。護盾只吸收現有盾量，超出護盾量的部分會繼續扣除生命。',
  trails:'CP值（血量下方綠條）：初始0，上限200。3v3中全隊共用同一條CP：軌跡角色換成軌跡角色時CP累積，換成其他陣營角色再換回軌跡角色時，也保留換下時的CP（無論倒下或換人）。造成傷害+15、受到傷害+10，另有特定CP增幅技能。戰技：消耗CP使用，於下個回合開始時（所有玩家出牌前）生效。S技：消耗CP的大招，使用時立即生效；若對手已出牌，會退還對手的卡片讓其重新出牌。'};
 function calcBuffs(c,s0){const o={strong:0,weak:0,vuln:0,guard:0};if(!s0)return o;const evidence=wardenEvidence(s0);if(evidence.kind==='S')o.weak+=evidence.n>=6?3:evidence.n>=3?1:0;o.guard+=(s0.wardenSisyphus||0)+(s0.wardenFinalSisyphus||0);o.strong+=(s0.wardenFinalSisyphus||0)+(s0.wardenSystem||0)/2;o.vuln+=(s0.wardenSystem||0)/2;
+  if(c==='fsfu'){o.strong+=fsfuAmmo(s0)+(s0.fsfuReloaded?2:0);o.weak+=s0.fsfuWeak||0}
   if(c==='teaflower')o.weak+=Math.floor(Math.min(6,s0.teaPetals||0)/2);
   const gun=valorantGun(c,s0);if(gun){o.strong+=gun.strong||0;o.weak+=gun.weak||0}
   if(commandUser(c)){const l=commandLevel(s0);o.guard+=l===3?2:l>=1?1:0;o.strong+=l===3?2:l===2?1:0;const k=s0.karma||0;o.vuln+=Math.floor(k/2);o.weak+=Math.floor(k/3);o.strong+=(s0.xinStrong||0);o.guard+=(s0.xinGuard||0)+(s0.soraRienGuard||0)}
@@ -3455,7 +3535,7 @@ function calcBuffs(c,s0){const o={strong:0,weak:0,vuln:0,guard:0};if(!s0)return 
 const fixedCardRank=(s0,r)=>(s0.paralysis||0)>0?1:(s0.divineAnnihilation||0)>0?24:r;
 function effRank(c,s0,card,mult,bonus){mult=mult===undefined?1:mult;bonus=bonus||0;const raw=+card.slice(1),b=calcBuffs(c,s0);let base=wardenTipherethActive(s0)?(c==='umb'&&(s0.rage||0)>0?28:15):c==='lucio'?lucioBase(s0,card):(c==='umb'&&(s0.rage||0)>0)?13:valorantBase(c,s0,card);if(commandUser(c)&&s0.cmd===card)base+=(s0.cmdAddict?8:1);
   if(bonus>0)base+=bonus;if(c==='shi_faust'&&(s0.rarrow||0)>0){if(card[0]==='S')base*=3;else if(card[0]==='C')base*=5}
-  let r=Math.max(0,Math.floor(base*mult+1e-9)+b.strong-b.weak);
+  let r=Math.max(0,Math.floor(base*mult+1e-9)+b.strong-b.weak+(c==='fsfu'&&s0.fsfuShellForCard?10:0));
   if(c==='sad'){if(sadEmpowered(s0))r+=6;if(s0.sadPride&&card[0]==='D')r=Math.floor(r*1.5+1e-9)}
   if(c==='shi_faust'&&s0.bow&&card[0]!=='H')r=Math.max(1,Math.floor(r*0.3+1e-9));
   return s0.wardenException?0:fixedCardRank(s0,r)}
@@ -3471,7 +3551,18 @@ function protectLife(c,s0,hp,name,log){if(s0?.teaBloomSafe&&hp<=0){log.push(`${n
   return 1
 }
 // 共用倒下、復活及換人結算，立即絕技不推進回合或觸發回合開始效果。
-function settleCharacters(rm0,options){if(rm0.cfg.warden)options.st.forEach((s,i)=>{const min=sanityMin(rm0,i);if(min>-45)s.san=Math.max(min,s.san||0)});let {hp,st,cp,team:tcl,rres={},nut={},spk={},autoZilu={},log=[],passChars=rm0.chars,swaps=null,forcedSwaps={},instant=false,silent=false}=options;
+function rewardFsfuKills(result,kills,log,seats){
+  for(const {source,sourceMember,target,targetMember} of kills.values()){
+    const dead=result.team?result.team[target][targetMember]?.hp<=0:result.hp[target]<=0;
+    if(!dead)continue;
+    const state=result.team&&sourceMember!==result.act[source]?result.team[source][sourceMember].st:result.st[source];
+    if(!state.fsfuReloaded)continue;
+    state.fsfuAmmo=fsfuAmmo(state)+1;
+    if(result.team&&sourceMember===result.act[source])result.team[source][sourceMember].st.fsfuAmmo=state.fsfuAmmo;
+    log.push(`${seats[source].name} 的【裝填】擊殺回補1發（共${state.fsfuAmmo}發）`);
+  }
+}
+function settleCharacters(rm0,options){if(rm0.cfg.warden)options.st.forEach((s,i)=>{const min=sanityMin(rm0,i);if(min>-45)s.san=Math.max(min,s.san||0)});let {hp,st,cp,team:tcl,rres={},nut={},spk={},autoZilu={},log=[],passChars=rm0.chars,swaps=null,forcedSwaps={},bonusSwaps={},instant=false,silent=false}=options;
   if(rm0.cfg.warden&&rm0.wardenTipherethGranted)for(const i of [0,2]){hp[i]=wardenGeburaLife(st[i],hp[i],rm0.seats[i].name,log);if(st[i].wardenGeburaPending||st[i].wardenGebura){hp[i]=Math.max(1,hp[i]);delete spk[i];if(rm0.d25Batch?.spk)delete rm0.d25Batch.spk[i]}if(st[i].wardenGeburaPending){if(swaps?.[i]!==undefined||forcedSwaps[i]!==undefined)log.push(`${rm0.seats[i].name} 的Gebura之刃已取消本次預定換人`);swaps={...swaps};delete swaps[i];forcedSwaps={...forcedSwaps};delete forcedSwaps[i];delete autoZilu[i];st[i].cl=0}}
   st.forEach((s,i)=>{if(s.teaBloomSafe&&s.teaBloomRound===rm0.round){hp[i]=Math.max(1,hp[i]);delete spk[i];if(rm0.d25Batch?.spk)delete rm0.d25Batch.spk[i]}});if(tcl)tcl.forEach((t,i)=>t.forEach((m,k)=>{if(m.st.teaBloomSafe&&m.st.teaBloomRound===rm0.round){m.hp=Math.max(1,m.hp);if(rres[i]?.[k]!==undefined)rres[i][k]=Math.max(1,rres[i][k]);m.dead=false}}));
   const wardenBroken=markWardenBreak(rm0,hp,st);if(wardenBroken&&tcl)tcl[1][rm0.act[1]].dead=false;
@@ -3480,7 +3571,7 @@ function settleCharacters(rm0,options){if(rm0.cfg.warden)options.st.forEach((s,i
   const rm={...rm0,chars:passChars},nm=i=>rm0.seats[i].name,max=rm0.cfg.hp;
   const mx=i=>characterMaxHp(rm0,i,rm0.chars[i],st[i]);
   let nteam=rm.team,nact=rm.act,nsw=rm.swapsLeft,nchars=rm0.chars;
-  if(rm.team){nteam=tcl;nact=[...rm.act];nsw=[...rm.swapsLeft];nchars=[...rm0.chars];
+  if(rm.team){nteam=tcl;nact=[...rm.act];nsw=rm.swapsLeft.map((left,i)=>left+(bonusSwaps[i]||0));nchars=[...rm0.chars];
     const fallen=rm.seats.map((_,i)=>hp[i]<=0&&!rm.team[i][rm.act[i]].dead&&!(i===1&&wardenBroken));
     Object.keys(rres).forEach(es=>Object.keys(rres[es]).forEach(k=>{const m=nteam[es][k];m.hp=rres[es][k];if(m.hp<=0)m.dead=true}));
     Object.keys(nut).forEach(i=>{const m=nteam[i][nut[i].k];m.hp=nut[i].hp;if(m.hp<=0)m.dead=true});
@@ -3497,7 +3588,7 @@ function settleCharacters(rm0,options){if(rm0.cfg.warden)options.st.forEach((s,i
       else log.push(`${nm(i)} 的角色全數倒下`)});
     rm.seats.forEach((_,i)=>{if(silent||!autoZilu[i]||died[i]||hp[i]<=0||nchars[i]!=='jia_qiu')return;const k=nteam[i].findIndex(m=>m.c==='zilu'&&!m.dead&&m.hp>0);if(k<0)return;save(i);load(i,k);log.push(`${nm(i)} 的賈丘護盾破裂，自動換上子路`)});
     rm.seats.forEach((_,i)=>{const k=forcedSwaps[i];if(k===undefined||died[i]||hp[i]<=0||st[i].wardenGeburaPending||k===nact[i]||!nteam[i][k]||nteam[i][k].dead||!(nteam[i][k].hp>0)||!canDeploy(nteam[i][k].c))return;save(i);const before=nchars[i];load(i,k,true);log.push(`${nm(i)} 免費自動換人：${CHARS[before].n} → ${CHARS[nchars[i]].n}（繼承理智${st[i].san||0}）`)});
-    rm.seats.forEach((_,i)=>{const k=swaps&&swaps[i];if(k===undefined||died[i]||hp[i]<=0||st[i].wardenGeburaPending)return;
+    rm.seats.forEach((_,i)=>{const k=swaps&&swaps[i];if(k===undefined||options.coverSwaps?.[i]!==undefined||died[i]||hp[i]<=0||st[i].wardenGeburaPending)return;
       if((unlimitedWardenSwaps(rm,i)||nsw[i]>0)&&k!==nact[i]&&nteam[i][k]&&!nteam[i][k].dead&&canDeploy(nteam[i][k].c)){save(i);const o=nchars[i];load(i,k,true);if(!unlimitedWardenSwaps(rm,i))nsw[i]--;log.push(`${nm(i)} 換人：${CHARS[o].n} → ${CHARS[nchars[i]].n}（${unlimitedWardenSwaps(rm,i)?'不限次數':'剩 '+nsw[i]+' 次'}，繼承理智 ${st[i].san||0}）`)}});
     rm.seats.forEach((_,i)=>{const k=instant?-1:(rm.st[i].cl||0)-1;if(k<0||died[i]||hp[i]<=0||nact[i]!==rm.act[i]||!nteam[i][k]||nteam[i][k].dead)return;st[i].cl=0;save(i);const o=nchars[i];load(i,k,true);log.push(`${nm(i)} 自動切換：${CHARS[o].n} → ${CHARS[nchars[i]].n}`)});
     if(!silent)rm.seats.forEach((_,i)=>{const enemy=rm.seats.some((__,j)=>j!==i&&nchars[j]==='ailan'&&hp[j]>0);if(enemy)return;const clear=s0=>{s0.trauma=0;s0.traumaPending=0;s0.deepTrauma=0};clear(st[i]);nteam[i].forEach(m=>clear(m.st))});
@@ -3559,6 +3650,7 @@ function resolveBattle(rm0,mv,gs,sk,swaps,extra){if(wardenEndingPending(rm0))ret
   const soraTemporary=i=>rm.chars[i]==='sora'&&!!extra?.sunUsed?.[i];
   const st=JSON.parse(JSON.stringify(rm.st)),got={},guessOnly={},wrapUp={},spk={...extra?.spk},boost={},lock={},autoZilu={...extra?.autoZilu},rufoTaskEvents=Object.fromEntries(rm.pair.map(i=>[i,{S:false,C:false,H:false,D:false}])),rufoUsed={},aceOn=false;
   const commandRankState=i=>soraTemporary(i)?{...st[i],cmd:null}:st[i];
+  const fsfuKills=new Map(),fsfuCoverSwaps={},fsfuBonusSwaps={};
   const xichnExits={},xichnPrimary={},xichnLearning=[],xichnBlocked=rm0.team?rm0.team.flatMap((t,i)=>t.flatMap((m,k)=>(k===rm0.act[i]?rm0.st[i]:m.st).sealT>0?[`${i}:${k}`]:[])):rm0.st.flatMap((s,i)=>s.sealT>0?[`${i}:-1`]:[]);
   const registerXichnExit=(i,arr=hp)=>{if(!st[i].xichnExitPending||xichnExits[i]||!tcl)return;st[i].xichnExitPending=0;const choices=tcl[i].map((m,k)=>({m,k})).filter(({m,k})=>k!==rm.act[i]&&!m.dead&&(rres[i]?.[k]??m.hp)>0&&canDeploy(m.c));if(!choices.length)return;const {k,m}=rnd(choices);xichnExits[i]={from:rm.act[i],to:k};m.st.san=st[i].san||0;if(rm.wardenTipherethGranted)m.st.wardenGeburaEligible=1;log.push(`${nm(i)} 的賈惜春立即免費換下，${CHARS[m.c].n} 上場；後續連擊改由接替角色承受`)};
   const teaView=()=>({...rm,hp,st,team:tcl,teaSealed:rm0.team?rm0.team.flatMap((t,i)=>t.flatMap((m,k)=>(k===rm0.act[i]?rm0.st[i]:m.st).sealT>0?[`${i}:${k}`]:[])):rm0.st.flatMap((s,i)=>s.sealT>0?[`${i}:-1`]:[])});
@@ -3581,7 +3673,7 @@ function resolveBattle(rm0,mv,gs,sk,swaps,extra){if(wardenEndingPending(rm0))ret
     if(gainSoraPressure(s))log.push(`${nm(source)} 獲得1層${soraPressureName(s)}（共${s.soraPressure}層）`);
   };
   const flushTea=()=>{if(!rm.teaflower)return;const view=teaView();for(const e of teaEvents.splice(0))for(let n=0;n<e.count;n++)if(!addTeaBloom(view,e.target,e.source,e.member,log))break;};
-  const settleResolved=options=>{flushTea();drainWardenPower({...rm0,st},damage.filter(e=>e.seat===1&&!e.candle).reduce((n,e)=>n+e.amount*2,0),log,'受到傷害×2');rm.seats.forEach((_,i)=>registerXichnExit(i));const view={...rm0,hp,st,team:tcl,chars:rm.chars};recordRenDamage(view,damage,combat);if(!options.instant)finishRenTurn({...view,pair:upkeepPair},log);if(tcl)tcl.forEach((t,i)=>t.forEach((m,k)=>{if(k!==rm.act[i]&&rres[i]?.[k]!==undefined)m.hp=rres[i][k]}));learnXichn(view,xichnLearning,log,xichnBlocked);let base=rm0;const pass=[...rm.chars];if(Object.keys(xichnExits).length){base={...rm0,chars:[...rm0.chars],act:[...rm0.act],st:[...rm0.st],team:tcl};Object.entries(xichnExits).forEach(([seat,x])=>{const i=+seat,old=tcl[i][x.from],incoming=tcl[i][x.to];old.hp=hp[i];old.dead=old.hp<=0;incoming.st.san=st[i].san||0;old.st=JSON.parse(JSON.stringify(st[i]));hp[i]=rres[i]?.[x.to]??incoming.hp;st[i]=JSON.parse(JSON.stringify(incoming.st));delete (rres[i]||{})[x.to];base.act[i]=x.to;base.chars[i]=incoming.c;base.st[i]=st[i];pass[i]=st[i].sealT>0?'_':incoming.c;incoming.hp=hp[i];incoming.dead=false;if(!x.slain)delete spk[i]})}return {...settleCharacters(base,{...options,hp,st,cp,team:tcl,rres,nut,spk,autoZilu,log,passChars:pass,damage,combat,healing,hits,soundCues}),...(rm.teaflower?{teaflower:rm.teaflower,hands:rm.hands,up:rm.up}:{}),...(rm.wardenCandles?{wardenCandles:rm.wardenCandles,wardenCandleNext:rm.wardenCandleNext}:{})}};
+  const settleResolved=options=>{flushTea();drainWardenPower({...rm0,st},damage.filter(e=>e.seat===1&&!e.candle).reduce((n,e)=>n+e.amount*2,0),log,'受到傷害×2');rm.seats.forEach((_,i)=>registerXichnExit(i));const view={...rm0,hp,st,team:tcl,chars:rm.chars};recordRenDamage(view,damage,combat);if(!options.instant)finishRenTurn({...view,pair:upkeepPair},log);if(tcl)tcl.forEach((t,i)=>t.forEach((m,k)=>{if(k!==rm.act[i]&&rres[i]?.[k]!==undefined)m.hp=rres[i][k]}));learnXichn(view,xichnLearning,log,xichnBlocked);let base=rm0;const pass=[...rm.chars];if(Object.keys(xichnExits).length){base={...rm0,chars:[...rm0.chars],act:[...rm0.act],st:[...rm0.st],team:tcl};Object.entries(xichnExits).forEach(([seat,x])=>{const i=+seat,old=tcl[i][x.from],incoming=tcl[i][x.to];old.hp=hp[i];old.dead=old.hp<=0;incoming.st.san=st[i].san||0;old.st=JSON.parse(JSON.stringify(st[i]));hp[i]=rres[i]?.[x.to]??incoming.hp;st[i]=JSON.parse(JSON.stringify(incoming.st));delete (rres[i]||{})[x.to];base.act[i]=x.to;base.chars[i]=incoming.c;base.st[i]=st[i];pass[i]=st[i].sealT>0?'_':incoming.c;incoming.hp=hp[i];incoming.dead=false;if(!x.slain)delete spk[i]})}const settled=settleCharacters(base,{...options,hp,st,cp,team:tcl,rres,nut,spk,autoZilu,log,passChars:pass,damage,combat,healing,hits,soundCues,bonusSwaps:fsfuBonusSwaps,coverSwaps:fsfuCoverSwaps,forcedSwaps:{...options.forcedSwaps,...fsfuCoverSwaps}});rewardFsfuKills(settled,fsfuKills,log,rm.seats);return {...settled,...(rm.teaflower?{teaflower:rm.teaflower,hands:rm.hands,up:rm.up}:{}),...(rm.wardenCandles?{wardenCandles:rm.wardenCandles,wardenCandleNext:rm.wardenCandleNext}:{})}};
   const support=envActive(rm,'cheer')&&rm.cfg.n===3&&!rm.cfg.boss&&gs&&hp[gs.seat]>0&&!rm.pair.includes(gs.seat)&&rm.pair.includes(gs.support)?{by:gs.seat,to:gs.support}:null;
   if(support&&!st[support.to].fx.some(f=>f.cheer===rm.round)){st[support.to].fx.push({k:'s',n:5,t:1,source:'environment',round:rm.round,cheer:rm.round});log.push(`📣 ${nm(support.by)} 支持 ${nm(support.to)}，本回合強壯＋5`)}
   const cueEnvironment=(id,stage,seats,detail,options={})=>queueEnvironmentFx(rm,id,stage,[],[],{focus:seats.map(seat=>({seat,member:rm.act?.[seat]??-1})),detail,...options});
@@ -3603,6 +3695,35 @@ function resolveBattle(rm0,mv,gs,sk,swaps,extra){if(wardenEndingPending(rm0))ret
   const ringHit=(a,t,dealt,club)=>{if(extra?.wardenCandleTargets?.[a]&&t===1)return;if(rm.chars[a]!=='ring'||dealt<=0)return;const stacks=rm.st[a].lm||0;let n=club&&cblk[a]?5:(stacks>=5?2:1)*(club?2:1);n=shrink(t,n);if(n>0){const oldLm=st[a].lm||0;st[a].lm=oldLm+n;log.push(`${nm(t)} 的最大生命 -${n}（剩 ${mx(t)}），${nm(a)} 獲得 ${n} 層活體材料`);// 美學被動：活體材料增加時最大生命與當前生命同步提升
     if(st[a].ringAesthetic){const gain=envHeal(rm,healingGain(st[a],n)),before=hp[a];hp[a]=healedHp(hp[a],mx(a),gain,rm.chars[a],st[a],log,nm(a));recordHeal(a,hp[a]-before);log.push(`${nm(a)} 的【美學】：活體材料+${n}，最大生命+${n}、當前生命+${gain}${healingNote(st[a])}`)}}};
   const cp=[...(rm.cp||rm.seats.map(()=>0))],chO=rm0.chars,rres={},tcl=rm.team?JSON.parse(JSON.stringify(rm.team)):null;st.forEach((s0,i)=>syncTktState(rm0.chars[i],s0,hp[i],mx(i)));if(tcl)tcl.forEach((t,i)=>t.forEach(m=>syncTktState(m.c,m.st,m.hp,characterMaxHp(rm0,i,m.c,m.st))));const nut={};if(rm.team)rm.team.forEach((t,i)=>{const k=t.findIndex(m=>m.c==='nut'&&!m.dead&&m.hp>0);if(k>=0)nut[i]={k,hp:t[k].hp}});
+  const fsfuHit=(source,target,member,dealt,before,after,kind,profile)=>{
+    if(!(dealt>0)||kind==='burn'||!Number.isInteger(source)||!enemies(source).includes(target)||envSilent(rm))return;
+    const c=profile?.c||rm.chars[source],s=profile?.s||st[source];
+    if(c!=='fsfu'||s.sealT>0)return;
+    if(fsfuAmmo(s)>0){
+      s.fsfuAmmo=fsfuAmmo(s)-1;
+      if(!s.fsfuAmmo)s.fsfuShellReady=true;
+      log.push(`${nm(source)} 的【彈藥】命中消耗1發（剩${s.fsfuAmmo}發）${s.fsfuAmmo?'':'，高速粉碎彈已就緒'}`);
+    }
+    if(s.fsfuReloaded&&before>0&&after<=0)fsfuKills.set(`${target}:${member}`,{source,sourceMember:profile?.member??rm.act?.[source]??-1,target,targetMember:member});
+  };
+  const fsfuCover=(arr,target,character,state,hp,v,source)=>{
+    if(!isFullStopHongLu(character)||!tcl||!Number.isInteger(source)||!enemies(source).includes(target)||!(hp>0)||nut[target]?.hp>0||envSilent(rm))return false;
+    if(damageAmount(v)-damageAmount(state.shield||0)<hp)return false;
+    const team=tcl[target],act=rm.act[target];
+    const index=team.findIndex((m,k)=>{
+      if(m.c!=='fsfu')return false;
+      const s=k===act?st[target]:m.st;
+      return (k===act?arr[target]>0:!m.dead&&(rres[target]?.[k]??m.hp)>0)&&s.fsfuCoverArmed&&!s.fsfuCoverUsed&&!s.sealT&&!s.stun;
+    });
+    if(index<0)return false;
+    const preview=JSON.parse(JSON.stringify(state)),after=damagedHp(hp,characterMaxHp(rm0,target,character,preview),v-(preview.shield||0),character,preview,[],nm(target),true);
+    if(protectLife(character,preview,after,nm(target),[])>0)return false;
+    const s=index===act?st[target]:team[index].st;
+    s.fsfuCoverUsed=true;s.fsfuCoverArmed=false;
+    if(index!==act)fsfuCoverSwaps[target]=index;
+    log.push(`${nm(target)} 的浮士德發動【我來掩護】，替句點事務所鴻璐抵擋了這次致命傷害。`);
+    return true;
+  };
   const nutTake=(i,v)=>{const n=nut[i];if(!n||n.hp<=0||v<=0)return null;const b=n.hp;n.hp=Math.max(0,b-v);
     addDamageFx(damage,rm0,i,b-n.hp,n.k);
     log.push(`${nm(i)} 受到的傷害由高堅果承受 ${v} 點（高堅果剩 ${n.hp}）`+(n.hp<=0?'，高堅果倒下！':''));return b-n.hp};
@@ -3662,6 +3783,8 @@ function resolveBattle(rm0,mv,gs,sk,swaps,extra){if(wardenEndingPending(rm0))ret
     }
     if(!shieldResolveOnly&&v>0&&arr[i]>0&&valDodge(i,rm.chars[i],st[i],by,blackRank)){st[i].rupture=ruptureBefore;return 0}
     if(!shieldResolveOnly&&!soraFixed)v=isoDamage(rm.chars[i],st[i],v,log,nm(i),kind==='teaSpring');if(kind!=='teaSpring'&&!soraFixed){v=wardenEvidenceDamage({...rm,st,team:tcl,hp:arr},source,v,kind);v=wardenMaintenanceDamage(rm,st[i],v,kind);if(v>0&&!execution&&st[i].wardenCondemned)v*=2;if(v>0&&i===1&&st[i].wardenShiftVulnRound===rm.round)v*=2;}
+    const priorHp=arr[i];
+    if(!execution&&fsfuCover(arr,i,rm0.chars[i],st[i],priorHp,v,source)){st[i].rupture=ruptureBefore;return 0}
     const fxStart=damage.length,shield=absorbShield(st[i],v),beforeShield=shield.before,a=shield.absorbed;v=shield.remaining;if(a>0){log.push(`${nm(i)} 的護盾吸收 ${a} 點傷害`+(v>0?`，剩餘 ${v} 點傷害繼續結算`:''));vergBreak(rm.chars[i],st[i],beforeShield,i,'護盾');if(rm.chars[i]==='jia_qiu'&&st[i].shield<=0&&!st[i].egoStanding){st[i].egoStanding=1;autoZilu[i]=1;log.push(`${nm(i)} 的賈丘護盾破裂，獲得【綻放EGO：而立】`) }}
     addDamageFx(damage,rm0,i,a,undefined,true);
     let dealt;const nt=shieldResolveOnly?null:nutTake(i,v);
@@ -3689,7 +3812,7 @@ function resolveBattle(rm0,mv,gs,sk,swaps,extra){if(wardenEndingPending(rm0))ret
         if(CHARS[rm0.chars[i]]?.f==='bus'&&rm0.chars[i]!=='verg'){const before=st[i].san||0;st[i].san=Math.max(sanityMin(rm0,i),before-20);log.push(`${nm(by)} 的淚鋒命中，${nm(i)} 理智 ${st[i].san-before}（${st[i].san}）`)}
         else if(arr[i]>0){const extra=takeOne(arr,i,3,by,undefined,'fixed');log.push(`${nm(by)} 的淚鋒命中，${nm(i)} 沒有可變理智，追加3點固定傷害（實際${extra}）`)}
       }
-    }teaHit(source,i,kind,dealt,profile);soraHit(source,i,dealt,profile);kiraHit(arr,source,i,dealt,st[i],profile);kiraRelayDamage(combat.slice(combatStart));if(!profile)fingerHit(rm.chars[i],st[i],i,by,dealt,kind,arr,false,arr[i]>0);return dealt};
+    }fsfuHit(source,i,rm.act?.[i]??-1,dealt,priorHp,arr[i],kind,profile);teaHit(source,i,kind,dealt,profile);soraHit(source,i,dealt,profile);kiraHit(arr,source,i,dealt,st[i],profile);kiraRelayDamage(combat.slice(combatStart));if(!profile)fingerHit(rm.chars[i],st[i],i,by,dealt,kind,arr,false,arr[i]>0);return dealt};
   const allies=es=>rm.cfg.boss&&es!==1?[0,2]:[es],enemies=es=>rm.cfg.boss?(es===1?[0,2]:[1]):rm.seats.map((_,j)=>j).filter(j=>j!==es);
   const teamAlive=es=>rm.team?rm.team[es].filter((m,k)=>canDeploy(m.c)&&(k===rm.act[es]?hp[es]>0:(rres[es]&&rres[es][k]!==undefined?rres[es][k]>0:!m.dead&&m.hp>0))).length:1;
   const halvedFor=es=>!!rm.team&&allies(es).reduce((n,j)=>n+teamAlive(j),0)>=2;
@@ -3713,7 +3836,9 @@ function resolveBattle(rm0,mv,gs,sk,swaps,extra){if(wardenEndingPending(rm0))ret
     }
     if(v>0&&!envSilent(rm0)&&valDodge(es,m.c,m.st,by,blackRank,k)){m.st.rupture=ruptureBefore;return 0}
     if(!soraFixed)v=isoDamage(m.st.sealT>0||envSilent(rm0)?null:m.c,m.st,v,log,`${nm(es)} 的後備 ${CHARS[m.c].n}`,kind==='teaSpring');
-    if(kind!=='teaSpring'&&!soraFixed){v=wardenEvidenceDamage({...rm,st,team:tcl,hp:arr},by,v,kind);v=wardenMaintenanceDamage(rm,m.st,v,kind);if(v>0&&m.st.wardenCondemned)v*=2;}const fxStart=damage.length,shield=absorbShield(m.st,v),beforeShield=shield.before,sh=shield.absorbed;v=shield.remaining;if(sh>0){log.push(`${nm(es)} 的後備 ${CHARS[m.c].n} 護盾吸收 ${sh} 點傷害`+(v>0?`，剩餘 ${v} 點傷害繼續結算`:''));vergBreak(m.c,m.st,beforeShield,es,'後備護盾')}
+    if(kind!=='teaSpring'&&!soraFixed){v=wardenEvidenceDamage({...rm,st,team:tcl,hp:arr},by,v,kind);v=wardenMaintenanceDamage(rm,m.st,v,kind);if(v>0&&m.st.wardenCondemned)v*=2;}
+    if(fsfuCover(arr,es,m.c,m.st,cur,v,by)){m.st.rupture=ruptureBefore;return 0}
+    const fxStart=damage.length,shield=absorbShield(m.st,v),beforeShield=shield.before,sh=shield.absorbed;v=shield.remaining;if(sh>0){log.push(`${nm(es)} 的後備 ${CHARS[m.c].n} 護盾吸收 ${sh} 點傷害`+(v>0?`，剩餘 ${v} 點傷害繼續結算`:''));vergBreak(m.c,m.st,beforeShield,es,'後備護盾')}
     addDamageFx(damage,rm0,es,sh,k,true);
     let dealt=sh;const redirected=!!(nut[es]&&nut[es].hp>0&&v>0);
     if(v>0){if(nut[es]&&nut[es].hp>0)dealt+=nutTake(es,v)||0;else{rres[es]=rres[es]||{};rres[es][k]=Math.max(0,damagedHp(cur,characterMaxHp(rm0,es,m.c,m.st),v,envSilent(rm0)?null:m.c,m.st,log,`${nm(es)} 的後備 ${CHARS[m.c].n}`,true));const lost=recordHpLoss(m.c,m.st,cur,rres[es][k]);rres[es][k]=protectLife(m.st.sealT>0?'_':m.c,m.st,rres[es][k],`${nm(es)} 的後備 ${CHARS[m.c].n}`,log);addDamageFx(damage,rm0,es,cur-rres[es][k],k);dealt+=lost;log.push(`${nm(es)} 的後備 ${CHARS[m.c].n} 受到${tag||'群體攻擊'} ${v} 點傷害`+(rres[es][k]<=0?'，倒下！':''))}}
@@ -3723,7 +3848,7 @@ function resolveBattle(rm0,mv,gs,sk,swaps,extra){if(wardenEndingPending(rm0))ret
     if(dealt<=0)return 0;
     if(by!==undefined&&by!==null){hits.push(by);cpAdd(by,15);cpAdd(es,10)}
     if(by!==undefined&&rm.chars[by]==='zilu'){m.st.rupture=(m.st.rupture||0)+1;log.push(`${nm(es)} 的後備 ${CHARS[m.c].n} 獲得1層破裂（共${m.st.rupture}層）`)}if(by!==undefined&&rm.chars[by]==='rufo'&&(st[by].rufoWolf||0)>0){m.st.rufoBleed=(m.st.rufoBleed||0)+1;log.push(`${nm(es)} 的後備 ${CHARS[m.c].n} 獲得1層流血（共${m.st.rufoBleed}層）`)}if(by!==undefined&&rm.chars[by]==='verg'&&st[by].vergSword&&P[by]&&'SC'.includes(P[by].s)){const n=Math.ceil(P[by].r*.3);m.st.burn=(m.st.burn||0)+n;log.push(`${nm(es)} 的後備 ${CHARS[m.c].n} 被【超高溫羅馬短劍】附加 ${n} 層炎傷（共${m.st.burn}）`)}
-    teaHit(by,es,kind,dealt);soraHit(by,es,dealt);kiraHit(arr,by,es,dealt,m.st);kiraRelayDamage(combat.slice(combatStart));fingerHit(m.c,m.st,es,by,redirected?sh:dealt,kind,arr,true,(rres[es]?.[k]??m.hp)>0,k);return dealt};
+    fsfuHit(by,es,k,dealt,cur,rres[es]?.[k]??cur,kind);teaHit(by,es,kind,dealt);soraHit(by,es,dealt);kiraHit(arr,by,es,dealt,m.st);kiraRelayDamage(combat.slice(combatStart));fingerHit(m.c,m.st,es,by,redirected?sh:dealt,kind,arr,true,(rres[es]?.[k]??m.hp)>0,k);return dealt};
   const take=(arr,i,v,by,fm,kind,blackRank)=>{
     const dealt=takeOne(arr,i,v,by,fm,kind,blackRank);
     if(v>0&&by!==undefined&&by!==null&&by!==i&&rm.chars[by]==='heathcliff'&&st[by].dullahan&&enemies(by).includes(i)){
@@ -3922,6 +4047,20 @@ const fxStart=damage.length,combatStart=combat.length,n=nut[t];const finish=()=>
     guard();const state=settleResolved({hp,st,cp,team:tcl,rres,nut,spk,autoZilu,log,passChars:rm.chars,instant:true}),next={...rm0,...state};
     settleInstantBattle(next,log,true);return{...next,instantResult:{log,hits:[...new Set(hits)],damage,combat,healing,charactersSettled:true}};
   }
+  if(extra?.fsfuSnipe){
+    const {source,target}=extra.fsfuSnipe,selected=fsfuSnipeTarget(rm0,source,target);
+    if(selected){
+      const {i,k,c}=selected;
+      combat.push({kind:'fsfuSnipe',source,sourceMember:rm.act?.[source]??-1,seat:i,member:k<0?rm.act?.[i]??-1:k});
+      soundCues.push({seat:source,file:FSFU_SPECIAL_SOUND,replaceAttack:true,fsfuSnipe:true});
+      const dealt=k<0?takeBody(hp,i,20,source,undefined,'skill'):hitRes(i,k,20,undefined,'狙殺',undefined,source,'skill');
+      log.push(`【狙殺】對 ${nm(i)} 的${CHARS[c]?.n||'角色'}造成基礎20點傷害（實際${dealt}）。`);
+    }
+    guard();
+    const next={...rm0,...settleResolved({instant:true})};
+    settleInstantBattle(next,log,true);
+    return {...next,instantResult:{log,hits:[...new Set(hits)],damage,combat,healing,soundCues,charactersSettled:true}};
+  }
   if(Number.isInteger(extra?.firefuUltimate)){
     const a=extra.firefuUltimate;st[a].firefu25=1;log.push('【最大感應-[劣化侵蝕]】全體存活角色含自己及後備，逐一結算基礎20點傷害。');
     rm.seats.forEach((_,i)=>{if(hp[i]>0)take(hp,i,20,a,undefined,'skill');
@@ -4100,7 +4239,15 @@ const fxStart=damage.length,combatStart=combat.length,n=nut[t];const finish=()=>
       if(dealt>0)hits.push(i);log.push(`　【爆裂呈現】第${k+1}擊 → ${target||'沒有存活的敵方目標'}：${v} 點傷害${target?`（實際 ${dealt}）`:''}`);
     }guard();
   });
-  rm.pair.forEach(i=>{if(!P[i]||P[i].none)return;P[i].r=effRank(rm.chars[i],commandRankState(i),mv[i],multOf(i,P[i].s),(leiU[i]?.bonus||0)+(P[i].spiderBonus||0)+(extra?.wardenJointBonus?.[i]||0)+(i===1?extra?.wardenSaveBonus||0:0));
+  rm.pair.forEach(i=>{if(!P[i]||P[i].none)return;
+    const shell=sk?.[i]===true&&!P[i].corrosion&&fsfuShellAvailable(rm,i)&&st[i].fsfuShellReady;
+    if(shell){st[i].fsfuShellReady=false;st[i].fsfuShellForCard=true}
+    P[i].r=effRank(rm.chars[i],commandRankState(i),mv[i],multOf(i,P[i].s),(leiU[i]?.bonus||0)+(P[i].spiderBonus||0)+(extra?.wardenJointBonus?.[i]||0)+(i===1?extra?.wardenSaveBonus||0:0));
+    if(shell){
+      delete st[i].fsfuShellForCard;st[i].fsfuWeak=(st[i].fsfuWeak||0)+2;
+      if(tcl)fsfuBonusSwaps[i]=(fsfuBonusSwaps[i]||0)+1;
+      log.push(`${nm(i)} 發動【高速粉碎彈】：本張牌點數＋10，獲得2層虛弱${tcl?'及一次額外換人':''}。`);
+    }
     if(rm.chars[i]==='card_ish'){if(mv[i][0]===st[i].ishSet||(st[i].dualColor&&mv[i][0]===st[i].ishExtra)){st[i].light=Math.min(5,(st[i].light||0)+1);log.push(`${nm(i)} 打出組札花色，獲得1層光（共${st[i].light}/5）`)}else{st[i].ishSet=mv[i][0];log.push(`${nm(i)} 打出其他花色，組札改為【${SU[st[i].ishSet]}】`) }if(sk&&sk[i]&&st[i].light>=5){st[i].light-=5;st[i].ishSlashPending=true;log.push(`${nm(i)} 發動【光斬】，消耗5層光，回合結束連擊5次，每擊基礎傷害4點`)}}
     if(sk&&sk[i]&&rm.chars[i]==='sinclair'&&(st[i].endlessHunger||0)>=40&&!st[i].laCastrationUsed){P[i].laCastration=1;st[i].laCastrationUsed=1;log.push(`${nm(i)} 將本場唯一一次【La Castration】設為啟動`);return}
     if(rm.team&&st[i].urgentHunger&&hp[i]>=mx(i)*.3){const cost=Math.ceil(hp[i]*.1),owner=rm.cfg.boss&&i!==1?[0,2].find(j=>rm.team[j].some(m=>m.c==='sinclair')):i,oi=owner===undefined?-1:rm.team[owner].findIndex(m=>m.c==='sinclair');if(oi>=0){const before=hp[i];hp[i]=damagedHp(before,mx(i),cost,rm.chars[i],st[i],log,nm(i),true);addDamageFx(damage,rm0,i,recordHpLoss(rm0.chars[i],st[i],before,hp[i]));const os=oi===rm.act[owner]?st[owner]:tcl[owner][oi].st;os.endlessHunger=(os.endlessHunger||0)+cost;P[i].r+=cost+1;log.push(`${nm(i)} 的迫切飢餓消耗 ${cost} 點生命，點數 +${cost+1}；辛克萊無盡的飢餓×${os.endlessHunger}`);if(os.endlessHunger>=20&&!os.noble){os.noble=1;os.resolve=1;os.asuraStrong=(os.asuraStrong||0)+3;log.push(`${nm(owner)} 的辛克萊獲得【高貴的品格】：毅力×1、永久強壯×3`)}}}
@@ -4461,6 +4608,10 @@ function allowTimeMove(path,data,owner){
   if(wardenPaused()&&String(path).startsWith(`rooms/${code}/moves/`))return false;
   if(wardenJudgmentArmed()&&String(path).startsWith(`rooms/${code}/moves/`)){const allowed=String(path).match(/\/moves\/(v?)(\d+)_(\d+)$/);if(!allowed||+allowed[2]!==room.round||allowed[1]!==('reveal'===room.phase?'v':'')||owner!==undefined&&room.seats[+allowed[3]]?.id!==owner||data&&(data.redraw||data.rep||data.bomb))return false}
   if(owner!==undefined&&envActive(room,'cheer')&&/\/moves\/g\d+_\d+$/.test(String(path)))return false;
+  if(data?.fsfuCover){
+    const match=String(path).match(/\/moves\/s(\d+)_(\d+)$/),seat=Number(match?.[2]);
+    if(!match||Number(match[1])!==room?.round||owner!==undefined&&room.seats[seat]?.id!==owner||!fsfuCoverAvailable(room,seat))return false;
+  }
   if(data?.soraSkill||data?.renSkill||data?.teaWater){
     const match=String(path).match(/\/moves\/s(\d+)_(\d+)$/),i=Number(match?.[2]);
     if(!match||+match[1]!==room?.round||owner!==undefined&&room.seats[i]?.id!==owner||!(data.teaWater?teaWaterAvailable(room,i):data.renSkill?renActive(room,i,data.renSkill,data.choice):soraActive(room,i,data.soraSkill)))return false;
@@ -4510,7 +4661,7 @@ function handlePrivateRequest(cn,req){if(req?.type==='wardenPreview'){acceptWard
   if(req.type==='playSun'){
     if(!timeActionOpen(room,seat))return;
     const card=(hostSunCards[seat]||[]).find(x=>x.id===req.id);if(!card||card.card!==req.card){if(cn)try{cn.send({privateData:{sunError:true,dropSun:req.id}})}catch(e){}return}if(cardPlayBlocked(room,seat,card.card,true)){if(cn)sendPrivateTo(req.uid,{sunError:true});return}hostPrivateMoves[req.round+'_'+seat]={...req};db.doc(`rooms/${code}/moves/${req.round}_${seat}`).set({hidden:true})}}
-function cleanup(){renMarkDelay=1;drunkHeartOn=false;stopWardenEndingFx();Object.keys(wardenEndingLocalSeq).forEach(k=>delete wardenEndingLocalSeq[k]);stopWardenBeams();stopWardenFinalCues();clearTimeout(wardenRewriteTimer);wardenRewriteTimer=null;document.body?.classList.toggle('warden-rewriting',false);clearWardenCuePreloads();stopWardenContinueFx();activeSfx.forEach((file,a)=>{if(file.startsWith('assets/audio/sfx/warden/')){a.pause();activeSfx.delete(a)}});stopWardenJoint();if(hpAnim.raf)cancelAnimationFrame(hpAnim.raf);hpAnim.raf=0;combatFx.firefuFlights.forEach(flight=>flight.finish());stopWardenJudgmentFx();stopWardenFinalFx();wardenImagePreloads.clear();stopWardenShiftFx(true);stopWardenIntroFx(true);battleObservationKey='';battleConfirm=null;resetBgm();damageFx.pending.length=0;combatFx.pending.length=0;combatFx.recoils.length=0;healingFx.pending.length=0;['damageFxLayer','combatFxLayer','healingFxLayer'].forEach(id=>document.getElementById(id)?.remove());Object.keys(hpAnim).forEach(k=>{if(k!=='raf')delete hpAnim[k]});lastR=0;lastInstantFxKey='';teaSelId=null;unsubs.forEach(u=>u());unsubs=[];room=null;joins=[];moves={};sel=null;wardenSelections=[];wardenLane=0;wardenHeartTarget=null;wardenCandleTarget=null;wardenSaveSpend=0;sunCardSel=null;privateSunCards=[];privateDrunkSight=null;hostWardenPreviews={};localWardenPreview=null;sunPending=false;hostSunCards={};hostSunRequests={};hostZiluWaits={};hostEnvironmentChoices={};busy='';hostClockOffset=0;[d25ClickSeq,d25ClickWindows].forEach(o=>Object.keys(o).forEach(k=>delete o[k]));lastSeenD25Round=-1;lastSeenD25Key='';d25BannerSeq=0;hideSlots=[];selUp=null;d25BannerDismissed=false;}
+function cleanup(){renMarkDelay=1;drunkHeartOn=false;stopWardenEndingFx();Object.keys(wardenEndingLocalSeq).forEach(k=>delete wardenEndingLocalSeq[k]);stopWardenBeams();stopWardenFinalCues();clearTimeout(wardenRewriteTimer);wardenRewriteTimer=null;document.body?.classList.toggle('warden-rewriting',false);clearWardenCuePreloads();stopWardenContinueFx();activeSfx.forEach((file,a)=>{if(file.startsWith('assets/audio/sfx/warden/')){a.pause();activeSfx.delete(a)}});stopWardenJoint();if(hpAnim.raf)cancelAnimationFrame(hpAnim.raf);hpAnim.raf=0;combatFx.firefuFlights.forEach(flight=>flight.finish());fsfuSnipeVisuals.forEach(visual=>visual.finish());stopWardenJudgmentFx();stopWardenFinalFx();wardenImagePreloads.clear();stopWardenShiftFx(true);stopWardenIntroFx(true);battleObservationKey='';battleConfirm=null;resetBgm();damageFx.pending.length=0;combatFx.pending.length=0;combatFx.recoils.length=0;healingFx.pending.length=0;['damageFxLayer','combatFxLayer','healingFxLayer'].forEach(id=>document.getElementById(id)?.remove());Object.keys(hpAnim).forEach(k=>{if(k!=='raf')delete hpAnim[k]});lastR=0;lastInstantFxKey='';teaSelId=null;unsubs.forEach(u=>u());unsubs=[];room=null;joins=[];moves={};sel=null;wardenSelections=[];wardenLane=0;wardenHeartTarget=null;wardenCandleTarget=null;wardenSaveSpend=0;sunCardSel=null;privateSunCards=[];privateDrunkSight=null;hostWardenPreviews={};localWardenPreview=null;sunPending=false;hostSunCards={};hostSunRequests={};hostZiluWaits={};hostEnvironmentChoices={};busy='';hostClockOffset=0;[d25ClickSeq,d25ClickWindows].forEach(o=>Object.keys(o).forEach(k=>delete o[k]));lastSeenD25Round=-1;lastSeenD25Key='';d25BannerSeq=0;hideSlots=[];selUp=null;d25BannerDismissed=false;}
 function enter(c){cleanup();code=c;const base='rooms/'+c;
   unsubs.push(db.doc(base).onSnapshot(s=>{const incoming=s.exists?s.data():null,consoleChanged=room&&incoming&&incoming.round===room.round&&incoming.roundBase===room.roundBase&&JSON.stringify(incoming.wardenConsole)!==JSON.stringify(room.wardenConsole),chosen=consoleChanged?{sel,selUp,teaSelId,sunCardSel,wardenSelections,wardenLane,wardenHeartTarget,wardenCandleTarget,wardenSaveSpend}:null;room=incoming;teaSelId=null;sel=null;wardenSelections=[];wardenLane=0;wardenHeartTarget=null;wardenCandleTarget=null;wardenSaveSpend=0;sunCardSel=null;hideSel=[];hideSlots=[];selUp=null;if(chosen){sel=chosen.sel;selUp=chosen.selUp;teaSelId=chosen.teaSelId;sunCardSel=chosen.sunCardSel;wardenSelections=chosen.wardenSelections;wardenLane=chosen.wardenLane;wardenHeartTarget=chosen.wardenHeartTarget;wardenCandleTarget=chosen.wardenCandleTarget;wardenSaveSpend=chosen.wardenSaveSpend}else if(room?.cfg.warden)publishWardenPreview(null);if(room)privateSunCards=privateSunCards.filter(x=>x.expires>=room.round);if(room&&room.last&&room.last.round!==lastR){lastR=room.last.round;sunPending=false;drunkHeartOn=false;privateSunCards=privateSunCards.filter(x=>!(room.last.consumedSun||[]).includes(x.id));(room.last.plays||[]).forEach(p=>{if(p.sunId)privateSunCards=privateSunCards.filter(x=>x.id!==p.sunId)});playFx(room.last)}syncInstantFx();tick();render()}));
   unsubs.push(db.collection(base+'/joins').onSnapshot(s=>{joins=s.docs.map(d=>({id:d.id,...d.data()}));render()}));
@@ -4575,8 +4726,10 @@ function tick(){ // 房主負責結算、輪盤與逾時
   const key=room.phase+room.round;if(busy===key)return;
   const late=room.deadline&&Date.now()>room.deadline;
   if(room.phase==='play'){const mv={};
-    const d25Seat=envSilent(room)?-1:room.seats.findIndex((_,i)=>{const m=moves['u25_'+room.round+'_'+i],d=room.d25&&room.d25[i];return m&&m.skill&&d25SkillAvailable(room,i,m.skill)&&d&&d.ready&&!d.used&&!(room.st[i].stun>0)&&room.hp[i]>0});
-    if(d25Seat>=0){const k2='u25_'+room.round+'_'+d25Seat;if(busy===k2)return;busy=k2;useD25(d25Seat,moves[k2].skill);return}
+    const d25Seat=envSilent(room)?-1:room.seats.findIndex((_,i)=>{const m=moves['u25_'+room.round+'_'+i],d=room.d25&&room.d25[i];return m&&m.skill&&d25SkillAvailable(room,i,m.skill)&&(room.chars[i]!=='fsfu'||m.skill!==1||!!fsfuSnipeTarget(room,i,m.target))&&d&&d.ready&&!d.used&&!(room.st[i].stun>0)&&room.hp[i]>0});
+    if(d25Seat>=0){const k2='u25_'+room.round+'_'+d25Seat;if(busy===k2)return;busy=k2;useD25(d25Seat,moves[k2].skill,moves[k2].target);return}
+    const coverSeat=room.pair.find(i=>moves['s'+room.round+'_'+i]?.fsfuCover&&fsfuCoverAvailable(room,i));
+    if(coverSeat!==undefined){armFsfuCover(coverSeat);return}
     const sq=envSilent(room)?undefined:room.pair.find(i=>{
       const action=moves['s'+room.round+'_'+i];
       return action?.s&&(action.teaWater?teaWaterAvailable(room,i):action.renSkill?renActive(room,i,action.renSkill,action.choice):action.soraSkill?soraActive(room,i,action.soraSkill):sAvail(i));
@@ -4679,7 +4832,7 @@ function specView(s){const gm=moves['g'+room.round+'_'+s]||(room.env?.support?.r
   return`<div><b>你是旁觀者：猜誰出的數字較大？</b><div class="mut">猜中可選擇回 1 血，或對較大者造成 1 點傷害；雙方點數相同則自損 5 點；不猜無事發生。</div>
   <div class="row"><label>猜中獎勵 <select id="rw"><option value="heal">我回復 1 血</option><option value="dmg">對較大者 1 點傷害</option></select></label></div>
   <div class="row">${room.pair.map(i=>`<button onclick="guess(${i})">猜 ${nm[i]} 較大</button>`).join('')}<button onclick="guess(-1)">不猜</button></div></div>`}
-function applyD25Effect(r,i,skillId,forced=false){
+function applyD25Effect(r,i,skillId,forced=false,target){
   armXichn(r);
   if(!d25SkillAvailable(r,i,skillId))return {log:['隊伍需有存活馬蒂亞斯才可發動此技能。'],hits:[],damage:[],combat:[],healing:[],soundCues:[]};
   const d=r.d25[i];
@@ -4702,7 +4855,8 @@ function applyD25Effect(r,i,skillId,forced=false){
   let charactersSettled=false;
 
   if(skObj&&typeof skObj.instantFx==='function'){
-    const msg=skObj.instantFx(r,i,o);
+    if(c==='fsfu'&&skillId===1&&forced&&!target){const m=fsfuSnipeTargets(r,i).find(m=>m.i===o&&m.k<0);if(m)target={seat:m.i,member:m.k}}
+    const msg=skObj.instantFx(r,i,c==='fsfu'&&skillId===1?target:o);
     if(msg&&typeof msg==='object'){L.push(...(msg.log||[]));attackHits.push(...(msg.hits||[]));attackDamage.push(...(msg.damage||[]));attackCombat.push(...(msg.combat||[]));attackHealing.push(...(msg.healing||[]));soundCues.push(...(msg.soundCues||[]));charactersSettled=!!msg.charactersSettled}else if(msg)L.push(msg);
   }else if(skillId===1){
     const dmg=envAttack(r,15),shieldBefore=o!==undefined?r.st[o].shield||0:0;
@@ -4780,13 +4934,13 @@ function activateFrenzy(r,log){
   r.instantFx={id:(r.instantFx?.id||0)+1,seat:caster,chars,weapons,hits:[...new Set(hits)],damage,combat,healing,soundCues,log:[...log]};
   beginQueuedIsoUltimate(r,log);return caster;
 }
-function useD25(i,skillId){
+function useD25(i,skillId,target){
   if(battleObservationActive())return;
   if(isoPending()||valorantShopPending()||mirrorPending()||envSilent(room)||d25DrawPending()||environmentTradePending()||!timeActionOpen(room,i))return;
-  const r=JSON.parse(JSON.stringify(room)),d=r.d25?.[i];if(!d||!d.ready||d.used||!d25SkillAvailable(r,i,skillId))return;
+  const r=JSON.parse(JSON.stringify(room)),d=r.d25?.[i];if(!d||!d.ready||d.used||!d25SkillAvailable(r,i,skillId)||r.chars[i]==='fsfu'&&skillId===1&&!fsfuSnipeTarget(r,i,target))return;
   const lock=`u25_${r.round}_${i}`;busy=lock;
   try{
-    d.ready=false;d.used=true;const pair=[...r.pair],result=applyD25Effect(r,i,skillId);
+    d.ready=false;d.used=true;const pair=[...r.pair],result=applyD25Effect(r,i,skillId,false,target);
     if(isoPending(r)){save(r);return}
     returnBattleMoves(r,i,result.log,pair);r.sLog=result.log;
     r.instantFx={id:(r.instantFx?.id||0)+1,seat:i,...result};
@@ -4806,6 +4960,21 @@ function useS(i,key,renKey,choice,teaWater){const active=key?soraActive(room,i,k
     }else if(!ren&&!teaWater&&S.fx){const m=S.fx(r,i,o);if(m)L.push(m)}
     returnBattleMoves(r,(r.act?.[i]??-1)!==originalMember||r.chars[i]!==originalChar?-1:i,L,active?originalPair:r.pair);r.sLog=renKey==='detonate'?[...(r.sLog||[]),...L]:L;syncEnvironmentTeam(r);if(r.cfg.time)r.deadline=Date.now()+r.cfg.time*1000;db.doc(`rooms/${code}/moves/s${r.round}_${i}`).set(null);save(r);
   }finally{if(busy===lock)busy=''}tick();
+}
+function playFsfuCover(){
+  const i=rd();
+  if(!fsfuCoverAvailable(room,i)||battleObservationActive()||!timeActionOpen(room,i))return;
+  db.doc(`rooms/${code}/moves/s${room.round}_${i}`).set({fsfuCover:true});
+}
+function armFsfuCover(i){
+  const r=JSON.parse(JSON.stringify(room)),m=fsfuCoverMember(r,i);
+  if(!m||m.st.fsfuCoverArmed)return;
+  const key='instant_fsfuCover'+r.round+'_'+i;busy=key;
+  m.st.fsfuCoverArmed=true;
+  syncEnvironmentTeam(r);
+  r.sLog=[...(r.sLog||[]),`${r.seats[i].name} 預備【我來掩護】。`];
+  db.doc(`rooms/${code}/moves/s${r.round}_${i}`).set(null);
+  save(r).finally(()=>{if(busy===key)busy='';tick()});
 }
 const sAvail=s=>{const C=CHARS[room.chars[s]],S=C&&C.ss;return !envSilent(room)&&S&&cpOf(s)>=S.cost&&(S.repeat||room.st[s].sRound!==room.round)&&!(room.st[s].sealT>0)&&!(room.st[s].stun>0)&&(!S.can||S.can(room,s))};
 function playTeaWater(){
@@ -4932,7 +5101,7 @@ function handSelectionUI(s){
 function playHandUI(s,mine,up,names){if(room.cfg.warden&&s===1)return wardenHandUI(s,mine,up);
   const cards=[...mine];
   const supply=room.env?.supply[s]||0;
-  const skills=wardenJudgmentArmed()?'':`<div class="skill-controls">${room.st[s].bombs?.length?`<button type="button" class="bomb-pass-btn ${room.st[s].bombs[0].left<=2?'imminent':''}" onclick="passBomb()">💣 傳遞炸彈・取代出牌（剩${room.st[s].bombs[0].left}次出戰）</button>`:''}${supply?`<span class="mut">📦 補給折抵×${supply}（下次換牌-5血）</span>`:''}${skillLabel(s)?`<label><input type="checkbox" ${skOn?'checked':''} onchange="skOn=this.checked;render()"> ${esc(skillLabel(s))}</label>`:''}${drunkActive(room,s)?`<label><input type="checkbox" ${drunkHeartOn?'checked':''} onchange="drunkHeartOn=this.checked;render()"> 紅心飲酒（實際回血時）</label>`:''}${artSel(s)}${leiSel(s)}${spiderSel(s)}${soraActiveUI(s)}${renActiveUI(s)}${teaWaterAvailable(room,s)?'<button type="button" onclick="playTeaWater()">水流花謝 · 3落英</button>':''}${repOk(s)?'<button onclick="playRep()">Furioso-Replica</button>':''}${sAvail(s)?`<button onclick="playS()">${esc(CHARS[room.chars[s]].ss.n)}${CHARS[room.chars[s]].ss.cost?'· '+CHARS[room.chars[s]].ss.cost+'CP':''}</button>`:''}<button class="redraw-button ${supply?'supply-ready':''}" ${wardenForcedExit(room)?'disabled':''} onclick="playRedraw()">${supply?'<span class="supply-button-mark" aria-hidden="true">📦</span>':''}我牌太爛啦！（${redrawLabel(room,s)}）</button></div>`;
+  const skills=wardenJudgmentArmed()?'':`<div class="skill-controls">${room.st[s].bombs?.length?`<button type="button" class="bomb-pass-btn ${room.st[s].bombs[0].left<=2?'imminent':''}" onclick="passBomb()">💣 傳遞炸彈・取代出牌（剩${room.st[s].bombs[0].left}次出戰）</button>`:''}${supply?`<span class="mut">📦 補給折抵×${supply}（下次換牌-5血）</span>`:''}${skillLabel(s)?`<label><input type="checkbox" ${skOn?'checked':''} onchange="skOn=this.checked;render()"> ${esc(skillLabel(s))}</label>`:''}${drunkActive(room,s)?`<label><input type="checkbox" ${drunkHeartOn?'checked':''} onchange="drunkHeartOn=this.checked;render()"> 紅心飲酒（實際回血時）</label>`:''}${artSel(s)}${leiSel(s)}${spiderSel(s)}${soraActiveUI(s)}${renActiveUI(s)}${fsfuCoverAvailable(room,s)?'<button type="button" onclick="playFsfuCover()">準備我來掩護</button>':''}${teaWaterAvailable(room,s)?'<button type="button" onclick="playTeaWater()">水流花謝 · 3落英</button>':''}${repOk(s)?'<button onclick="playRep()">Furioso-Replica</button>':''}${sAvail(s)?`<button onclick="playS()">${esc(CHARS[room.chars[s]].ss.n)}${CHARS[room.chars[s]].ss.cost?'· '+CHARS[room.chars[s]].ss.cost+'CP':''}</button>`:''}<button class="redraw-button ${supply?'supply-ready':''}" ${wardenForcedExit(room)?'disabled':''} onclick="playRedraw()">${supply?'<span class="supply-button-mark" aria-hidden="true">📦</span>':''}我牌太爛啦！（${redrawLabel(room,s)}）</button></div>`;
   return`<div class="hand-workspace"><div class="hand-cards"><div class="hand-heading"><h3>你的手牌</h3><span>${mine.length+privateSunCards.length} 張 · 對手 ${esc(names[battleOpponent(room,s)])}</span></div><div class="hand">${up.map((c,k)=>cardBtn(c,'pick',true,s,k)).join('')}${subtractCards(cards,up).map((c,k)=>cardBtn(c,'pick',false,s,k)).join('')}${tempSunButtons(s)}</div></div><div class="selection-row">${skills}<div class="hand-extra-actions">${wardenJudgmentArmed()?'':askUI(s)+dihuiUI(s)+plantsUI(s)+mosesBreathUI(s)+isoSkillsUI(s)}</div>${wardenReviveUI(s)}${wardenPurifyUI(s)}${wardenHeartUI(s)}${wardenCandleTargetUI(s)}${handSelectionUI(s)}<button class="pri commit-card" ${sel?'':'disabled'} onclick="play()">出牌 →</button></div></div>`;
 }
 function lobbyUI(){return`<main class="lobby-shell" id="lobbyShell" data-view="${lobbyView}" aria-labelledby="lobbyTitle">
