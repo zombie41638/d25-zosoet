@@ -2170,7 +2170,7 @@ const MAT_COMBAT_ART={
     [720,306,205],[800,395,208],[1040,460,207],[1440,460,212],[1800,476,200],
     [2000,546,189],[2200,615,174],[2500,642,191],[3080,672,211]
   ]},
-  matLaevateinn:{file:'laevateinn',duration:8920,origin:[65,205],blade:[
+  matLaevateinn:{file:'laevateinn',duration:8920,origin:[65,205],spriteHeight:86,fadeAt:7320,blade:[
     [1200,274,195],[1600,274,214],[2000,273,207],[2960,271,205],[3480,365,204],
     [4000,403,205],[4400,499,200],[4800,541,194],[5200,528,202],
     [5600,596,185],[6400,625,185],[6800,713,167],[7320,755,140],[8920,755,140]
@@ -2413,11 +2413,12 @@ function queueMatCombatArt(event,source,target){
   scene.timer=setTimeout(()=>startMatCombatArt(event,scene,source,target),event.delay);
 }
 function startMatCombatArt(event,scene,source,target){
-  const effect=MAT_COMBAT_ART[event.kind], [contact,xHit,yHit]=effect.blade[0], direction=target.x<source.x?-1:1;
-  const isCounter=event.kind==='matCounter',space=direction>0?innerWidth-target.x:target.x;
+  const effect=MAT_COMBAT_ART[event.kind], [,xHit,yHit]=effect.blade[0], direction=target.x<source.x?-1:1;
+  const space=direction>0?innerWidth-target.x:target.x;
   const bladeTravel=effect.blade.at(-1)[1]-xHit;
-  const scale=isCounter?source.height/effect.spriteHeight:Math.max(.55,Math.min(1.15,Math.max(64,space+target.width/2)/bladeTravel));
-  const travelScale=isCounter?Math.min(scale,Math.max(0,space-target.width/2)/bladeTravel):scale;
+  const scale=source.height/effect.spriteHeight;
+  const travelScale=Math.min(scale,Math.max(0,space-target.width/2)/bladeTravel);
+  const travel=x=>(x-xHit)*travelScale*direction;
   const flip=direction<0?' scaleX(-1)':'';
   const canvasAt=(point,x,y)=>{
     const localX=direction>0?point[0]:720-point[0];
@@ -2431,22 +2432,21 @@ function startMatCombatArt(event,scene,source,target){
   swing.style.cssText=`width:${720*scale}px;height:${405*scale}px`;
   enemy.style.cssText=`left:${target.x-target.width/2}px;top:${target.y-target.height/2}px;width:${target.width}px;height:${target.height}px`;
   enemy.src=target.url;
-  const strike=canvasAt([xHit,yHit],target.x,target.y);
   swing.onload=()=>{
     if(matCombatScenes.get(event.sceneId)!==scene)return;
     clearTimeout(scene.timer);
     layer.append(enemy,swing);document.body.appendChild(layer);scene.layer=layer;scene.playing=true;syncMatCombatArt();
     const options={duration:effect.duration,fill:'both'};
     // 放大人物後沿斬擊平移畫面，讓敵人的水平位移留在戰場可見範圍。
-    const swingFrames=isCounter?effect.blade.map(([at,x])=>({
-      transform:canvasAt([x,yHit],target.x+(x-xHit)*travelScale*direction,target.y),
+    const swingFrames=effect.blade.map(([at,x,y])=>({
+      transform:canvasAt([x,event.kind==='matLaevateinn'?y:yHit],target.x+travel(x),target.y),
       offset:at/effect.duration,
-    })):[{transform:strike,offset:contact/effect.duration},{transform:strike}];
+    }));
     swing.animate([{transform:canvasAt(effect.origin,source.x,source.y),offset:0},...swingFrames],options);
-    enemy.animate([{transform:'none',offset:0},...effect.blade.map(([at,x,y],i)=>({
+    enemy.animate([{transform:'none',offset:0},...effect.blade.map(([at,x])=>({
       offset:at/effect.duration,
-      transform:`translate(${(x-xHit)*travelScale*direction}px,${isCounter?0:(y-yHit)*scale}px) rotate(${!isCounter&&i?direction*Math.min(i*5,60):0}deg)`,
-      opacity:!isCounter&&at>=7320?0:1,
+      transform:`translateX(${travel(x)}px)`,
+      opacity:at>=(effect.fadeAt??Infinity)?0:1,
     }))],options);
     scene.timer=setTimeout(scene.finish,effect.duration);
   };
