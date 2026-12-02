@@ -1365,7 +1365,10 @@ const draftLastReserved=(D,i)=>D.lastSeat===i&&D.picks.some((_,j)=>j!==i&&!dfull
 const draftCanPick=(D,c,i)=>draftCharVisible(c,room)&&singleSlotDraftAllowed(room,c)&&!(room.bans||[]).includes(c)&&(!room||!room.cfg||!room.cfg.factions||room.cfg.factions[CHARS[c].f]!==false)&&!D.picks.flat().includes(c)&&!dfull(D,i)&&dwtSum(D,i)+dwt(c)<=3&&(!draftLastReserved(D,i)||dwtSum(D,i)+dwt(c)<3)&&(!isPvz(c)||D.picks[i].filter(isPvz).length<2);
 const draftWaitsForLast=(D,i)=>draftLastReserved(D,i)&&!Object.keys(CHARS).some(c=>draftCanPick(D,c,i));
 function matTarget(rm,m,hp){if(rm.cfg.warden&&[0,2].includes(m))return hp[1]>0?1:-1;let best=-1,bn=0;const rv=Object.fromEntries(rm.seats.map((_,i)=>[i,environmentEnemies(rm,m).includes(i)?revengeStacks(rm,m,rm.st[i]):0]));
-  Object.keys(rv).forEach(k=>{const j=+k,n=rv[k];if(hp[j]>0&&n>bn){best=j;bn=n}});return best}
+  Object.keys(rv).forEach(k=>{const j=+k,n=rv[k];if(hp[j]>0&&n>bn){best=j;bn=n}});
+  if(best>=0)return best;
+  return rm.pair.find(j=>j!==m&&hp[j]>0&&testDummyAt(rm,j))??-1;
+}
 const cmdCard=(c,owner)=>room&&!envSilent(room)&&room.status==='playing'&&room.chars&&room.chars.some((k,i)=>(owner===undefined||i===owner)&&commandUser(k)&&room.st[i].cmd===c&&(!room.st[i].cmdAddict||rd()===i));
 const handCount=i=>(room.hands[i]||[]).length+(i===rd()?privateSunCards.length:(isHost?(hostSunCards[i]||[]).length:0));
 const repOk=s=>!envSilent(room)&&room.chars[s]==='rien'&&(room.st[s].grace||0)>=9&&!room.st[s].repUsed&&!(room.st[s].sealT>0);
@@ -2163,7 +2166,7 @@ function addCounterGuard(list,rm,source,seat){list.push({source,sourceMember:rm.
 const RIEN_REPLICA_ART_MS=3000;
 // 刀刃路徑以 GIF 原始像素與時間標記，左右出場共用同一條路徑。
 const MAT_COMBAT_ART={
-  matCounter:{file:'counter',duration:3080,origin:[198,205],blade:[
+  matCounter:{file:'counter',duration:3080,origin:[198,205],spriteHeight:101,blade:[
     [720,306,205],[800,395,208],[1040,460,207],[1440,460,212],[1800,476,200],
     [2000,546,189],[2200,615,174],[2500,642,191],[3080,672,211]
   ]},
@@ -2411,8 +2414,10 @@ function queueMatCombatArt(event,source,target){
 }
 function startMatCombatArt(event,scene,source,target){
   const effect=MAT_COMBAT_ART[event.kind], [contact,xHit,yHit]=effect.blade[0], direction=target.x<source.x?-1:1;
-  const space=direction>0?innerWidth-target.x:target.x;
-  const scale=Math.max(.55,Math.min(1.15,Math.max(64,space+target.width/2)/(effect.blade.at(-1)[1]-xHit)));
+  const isCounter=event.kind==='matCounter',space=direction>0?innerWidth-target.x:target.x;
+  const bladeTravel=effect.blade.at(-1)[1]-xHit;
+  const scale=isCounter?source.height/effect.spriteHeight:Math.max(.55,Math.min(1.15,Math.max(64,space+target.width/2)/bladeTravel));
+  const travelScale=isCounter?Math.min(scale,Math.max(0,space-target.width/2)/bladeTravel):scale;
   const flip=direction<0?' scaleX(-1)':'';
   const canvasAt=(point,x,y)=>{
     const localX=direction>0?point[0]:720-point[0];
@@ -2432,12 +2437,16 @@ function startMatCombatArt(event,scene,source,target){
     clearTimeout(scene.timer);
     layer.append(enemy,swing);document.body.appendChild(layer);scene.layer=layer;scene.playing=true;syncMatCombatArt();
     const options={duration:effect.duration,fill:'both'};
-    swing.animate([{transform:canvasAt(effect.origin,source.x,source.y),offset:0},
-      {transform:strike,offset:contact/effect.duration},{transform:strike}],options);
+    // 放大人物後沿斬擊平移畫面，讓敵人的水平位移留在戰場可見範圍。
+    const swingFrames=isCounter?effect.blade.map(([at,x])=>({
+      transform:canvasAt([x,yHit],target.x+(x-xHit)*travelScale*direction,target.y),
+      offset:at/effect.duration,
+    })):[{transform:strike,offset:contact/effect.duration},{transform:strike}];
+    swing.animate([{transform:canvasAt(effect.origin,source.x,source.y),offset:0},...swingFrames],options);
     enemy.animate([{transform:'none',offset:0},...effect.blade.map(([at,x,y],i)=>({
       offset:at/effect.duration,
-      transform:`translate(${(x-xHit)*scale*direction}px,${(y-yHit)*scale}px) rotate(${i?direction*Math.min(i*5,60):0}deg)`,
-      opacity:event.kind==='matLaevateinn'&&at>=7320?0:1,
+      transform:`translate(${(x-xHit)*travelScale*direction}px,${isCounter?0:(y-yHit)*scale}px) rotate(${!isCounter&&i?direction*Math.min(i*5,60):0}deg)`,
+      opacity:!isCounter&&at>=7320?0:1,
     }))],options);
     scene.timer=setTimeout(scene.finish,effect.duration);
   };
@@ -5994,7 +6003,7 @@ function handSelectionUI(s){
 function playHandUI(s,mine,up,names){if(room.cfg.warden&&s===1)return wardenHandUI(s,mine,up);
   const cards=[...mine];
   const supply=room.env?.supply[s]||0;
-  const skills=wardenJudgmentArmed()?'':`<div class="skill-controls">${room.st[s].bombs?.length?`<button type="button" class="bomb-pass-btn ${room.st[s].bombs[0].left<=2?'imminent':''}" onclick="passBomb()">💣 傳遞炸彈・取代出牌（剩${room.st[s].bombs[0].left}次出戰）</button>`:''}${supply?`<span class="mut">📦 補給折抵×${supply}（下次換牌-5血）</span>`:''}${skillLabel(s)?`<label><input type="checkbox" ${skOn?'checked':''} onchange="skOn=this.checked;render()"> ${esc(skillLabel(s))}</label>`:''}${drunkActive(room,s)?`<label><input type="checkbox" ${drunkHeartOn?'checked':''} onchange="drunkHeartOn=this.checked;render()"> 紅心飲酒（實際回血時）</label>`:''}${artSel(s)}${leiSel(s)}${spiderSel(s)}${fsluSel(s)}${soraActiveUI(s)}${renActiveUI(s)}${albinaImmersionUI(s)}${fsfuCoverAvailable(room,s)?'<button type="button" onclick="playFsfuCover()">準備我來掩護</button>':''}${teaWaterAvailable(room,s)?'<button type="button" onclick="playTeaWater()">水流花謝 · 3落英</button>':''}${repOk(s)?'<button onclick="playRep()">Furioso-Replica</button>':''}${sAvail(s)?`<button onclick="playS()">${esc(CHARS[room.chars[s]].ss.n)}${CHARS[room.chars[s]].ss.cost?'· '+CHARS[room.chars[s]].ss.cost+'CP':''}</button>`:''}<button class="redraw-button ${supply?'supply-ready':''}" ${wardenForcedExit(room)?'disabled':''} onclick="playRedraw()">${supply?'<span class="supply-button-mark" aria-hidden="true">📦</span>':''}我牌太爛啦！（${redrawLabel(room,s)}）</button></div>`;
+  const skills=wardenJudgmentArmed()?'':`<div class="skill-controls">${room.st[s].bombs?.length?`<button type="button" class="bomb-pass-btn ${room.st[s].bombs[0].left<=2?'imminent':''}" onclick="passBomb()">💣 傳遞炸彈・取代出牌（剩${room.st[s].bombs[0].left}次出戰）</button>`:''}${supply?`<span class="mut">📦 補給折抵×${supply}（下次換牌-5血）</span>`:''}${skillLabel(s)?`<label><input type="checkbox" ${skOn?'checked':''} onchange="skOn=this.checked;render()"> ${esc(skillLabel(s))}</label>`:room.chars[s]==='mat'&&room.st[s].wrap>=3&&!envSilent(room)&&!room.st[s].sealT&&matTarget(room,s,room.hp)<0?'<span class="mut">萊萬汀需有存活的復仇目標</span>':''}${drunkActive(room,s)?`<label><input type="checkbox" ${drunkHeartOn?'checked':''} onchange="drunkHeartOn=this.checked;render()"> 紅心飲酒（實際回血時）</label>`:''}${artSel(s)}${leiSel(s)}${spiderSel(s)}${fsluSel(s)}${soraActiveUI(s)}${renActiveUI(s)}${albinaImmersionUI(s)}${fsfuCoverAvailable(room,s)?'<button type="button" onclick="playFsfuCover()">準備我來掩護</button>':''}${teaWaterAvailable(room,s)?'<button type="button" onclick="playTeaWater()">水流花謝 · 3落英</button>':''}${repOk(s)?'<button onclick="playRep()">Furioso-Replica</button>':''}${sAvail(s)?`<button onclick="playS()">${esc(CHARS[room.chars[s]].ss.n)}${CHARS[room.chars[s]].ss.cost?'· '+CHARS[room.chars[s]].ss.cost+'CP':''}</button>`:''}<button class="redraw-button ${supply?'supply-ready':''}" ${wardenForcedExit(room)?'disabled':''} onclick="playRedraw()">${supply?'<span class="supply-button-mark" aria-hidden="true">📦</span>':''}我牌太爛啦！（${redrawLabel(room,s)}）</button></div>`;
   return`<div class="hand-workspace"><div class="hand-cards"><div class="hand-heading"><h3>你的手牌</h3><span>${mine.length+privateSunCards.length} 張 · 對手 ${esc(names[battleOpponent(room,s)])}</span></div><div class="hand">${up.map((c,k)=>cardBtn(c,'pick',true,s,k)).join('')}${subtractCards(cards,up).map((c,k)=>cardBtn(c,'pick',false,s,k)).join('')}${tempSunButtons(s)}</div></div><div class="selection-row">${skills}<div class="hand-extra-actions">${wardenJudgmentArmed()?'':askUI(s)+dihuiUI(s)+plantsUI(s)+mosesBreathUI(s)+isoSkillsUI(s)}</div>${wardenReviveUI(s)}${wardenPurifyUI(s)}${wardenHeartUI(s)}${wardenCandleTargetUI(s)}${handSelectionUI(s)}<button class="pri commit-card" ${sel?'':'disabled'} onclick="play()">出牌 →</button></div></div>`;
 }
 function lobbyUI(){return`<main class="lobby-shell" id="lobbyShell" data-view="${lobbyView}" aria-labelledby="lobbyTitle">
