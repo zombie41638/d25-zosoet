@@ -2436,8 +2436,9 @@ function stTxt(i){if(!room.st)return'';if(envSilent(room))return environmentStat
 const characterMaxHp=(r,i,c,s0)=>r.silentMax?r.silentMax[i]:Math.max(1,(c===TEST_DUMMY&&soloTestRoom(r)?100:c==='leoc'?5:c==='warden'?Math.ceil(r.cfg.hp*(s0?.wardenFactor||WARDEN_STAGES[Math.min(3,Math.max(1,s0?.wardenStage||1))].factor)):(c==='xichn'?Math.ceil(r.cfg.hp*(70+10*xichnStages(s0||{})[3])/100*(bossHealthFactor(r.cfg,i))):Math.round(r.cfg.hp*(c==='san'||c==='nut'?1.2:1)*(bossHealthFactor(r.cfg,i))*(c==='lucio'&&s0?.lucioDespair?0.8:1))))-((s0&&s0.mdec)||0)+(c==='ring'&&s0&&s0.ringAesthetic?(s0.lm||0):0));
 const maxHp=i=>characterMaxHp(room,i,room.chars&&room.chars[i],room.st&&room.st[i]);
 const AUDIO_VOLUME_KEY='d25-audio-volumes';
+const DEFAULT_AUDIO_VOLUME=65;
 const validAudioLevel=(value,fallback)=>typeof value==='number'&&Number.isFinite(value)?Math.min(100,Math.max(0,value)):fallback;
-function loadAudioVolumes(){try{const saved=JSON.parse(localStorage.getItem(AUDIO_VOLUME_KEY)||'{}');return{bgm:validAudioLevel(saved?.bgm,65),sfx:validAudioLevel(saved?.sfx,80)}}catch(e){return{bgm:65,sfx:80}}}
+function loadAudioVolumes(){try{const saved=JSON.parse(localStorage.getItem(AUDIO_VOLUME_KEY)||'{}');return{bgm:validAudioLevel(saved?.bgm,DEFAULT_AUDIO_VOLUME),sfx:validAudioLevel(saved?.sfx,DEFAULT_AUDIO_VOLUME)}}catch(e){return{bgm:DEFAULT_AUDIO_VOLUME,sfx:DEFAULT_AUDIO_VOLUME}}}
 const savedAudioVolumes=loadAudioVolumes();
 let teaSelId=null,skOn=false,drunkHeartOn=false,bgm=null,bgmOn=false,sfxOn=true,bgmVol=savedAudioVolumes.bgm/100,sfxVol=savedAudioVolumes.sfx/100,lastR=0,lastInstantFxKey='',bgmSrc=null,d25Bgm=null,bgmMatchKey=null;
 const wardenAudioLocked=()=>!!(room?.cfg.warden&&['wardenIntro','wardenShift','wardenJudgment','wardenContinue','wardenEnding','playing','over'].includes(room.status));
@@ -2445,7 +2446,7 @@ let wardenAudioState=null;
 function syncWardenAudio(){
   if(wardenAudioLocked()){
     if(!wardenAudioState)wardenAudioState={bgmOn,sfxOn};
-    bgmOn=true;sfxOn=true;if(bgmVol<=0)bgmVol=.65;if(sfxVol<=0)sfxVol=.8;
+    bgmOn=true;sfxOn=true;if(bgmVol<=0)bgmVol=DEFAULT_AUDIO_VOLUME/100;if(sfxVol<=0)sfxVol=DEFAULT_AUDIO_VOLUME/100;
   }else if(wardenAudioState){
     ({bgmOn,sfxOn}=wardenAudioState);wardenAudioState=null;
     if(!bgmOn){if(bgm)bgm.pause();if(d25Bgm)d25Bgm.audio.pause()}
@@ -2456,12 +2457,134 @@ function syncWardenAudio(){
 const BATTLE_BGM=["assets/audio/bgm/battle/random/bgm.mp3","assets/audio/bgm/battle/random/仙侶宮 哪吒令 龍遊淺水 (Xian Lv Gong Ne Zha Ling Long You Qi) - tamhowai 000.mp3","assets/audio/bgm/battle/random/活俠傳原聲帶 09 赦召乾坤英雄令 Gathering of the Brave    OST BGM 配樂 - 前忍豆風雲.mp3","assets/audio/bgm/battle/random/活俠傳原聲帶 11 傳說之下 Unsung Below    OST BGM 配樂 - 前忍豆風雲.mp3","assets/audio/bgm/battle/random/活俠傳原聲帶 12 最崎嶇的路 The Most Treacherous Path    OST BGM 配樂 - 前忍豆風雲.mp3","assets/audio/bgm/battle/random/活俠傳原聲帶 13 千里不留行 Ever Onward    OST BGM 配樂 - 前忍豆風雲.mp3"];
 const D25_BGM=Object.fromEntries(Object.entries(CHARS).filter(([k,c])=>c.d25Skills&&c.d25Skills.length).map(([k,c])=>[k,{src:`assets/audio/bgm/ultimate/${c.d25BgmFile||((c.d25Bgm||c.img||k)+'ex.mp3')}`,priority:2,loop:false}]));
 const D25_BGM_DONE=new Set();
-/* 校正值預先量測，從第一次播放即生效；保留原始素材。 */
+/* 素材以 -18 LUFS 校正，音量滑桿再乘上各檔案的校正值。 */
 /* AUDIO_LEVELS_START */
-const AUDIO_LEVELS={"assets/audio/sfx/characters/attack_bamboo.mp3":{"gain":0.444324},"assets/audio/sfx/characters/attack_card_ish.mp3":{"gain":0.403506},"assets/audio/sfx/characters/attack_dihui.mp3":{"gain":0.567022},"assets/audio/sfx/characters/attack_estelle.mp3":{"gain":0.848203},"assets/audio/sfx/weapons/attack_gun_classic.mp3":{"gain":0.987416,"src":"assets/audio/normalized/attack_gun_classic.mp3"},"assets/audio/sfx/weapons/attack_gun_ghost.mp3":{"gain":0.985372,"src":"assets/audio/normalized/attack_gun_ghost.mp3"},"assets/audio/sfx/weapons/attack_gun_guardian.mp3":{"gain":0.990946,"src":"assets/audio/normalized/attack_gun_guardian.mp3"},"assets/audio/sfx/weapons/attack_gun_judge.mp3":{"gain":0.787227},"assets/audio/sfx/weapons/attack_gun_marshal.mp3":{"gain":0.990604,"src":"assets/audio/normalized/attack_gun_marshal.mp3"},"assets/audio/sfx/weapons/attack_gun_odin.mp3":{"gain":0.744561},"assets/audio/sfx/weapons/attack_gun_operator.mp3":{"gain":0.898566},"assets/audio/sfx/weapons/attack_gun_phantom.mp3":{"gain":0.92619},"assets/audio/sfx/weapons/attack_gun_sheriff.mp3":{"gain":0.989806,"src":"assets/audio/normalized/attack_gun_sheriff.mp3"},"assets/audio/sfx/weapons/attack_gun_shorty.mp3":{"gain":0.980731},"assets/audio/sfx/weapons/attack_gun_spectre.mp3":{"gain":0.982992,"src":"assets/audio/normalized/attack_gun_spectre.mp3"},"assets/audio/sfx/weapons/attack_gun_vandal.mp3":{"gain":0.63797},"assets/audio/sfx/characters/attack_heathcliff.mp3":{"gain":0.536661},"assets/audio/sfx/characters/attack_jia_qiu.mp3":{"gain":0.413143},"assets/audio/sfx/characters/attack_lei.mp3":{"gain":0.372177},"assets/audio/sfx/characters/attack_leo.mp3":{"gain":0.704125},"assets/audio/sfx/characters/attack_mat.mp3":{"gain":0.990604,"src":"assets/audio/normalized/attack_mat.mp3"},"assets/audio/sfx/characters/attack_moses.mp3":{"gain":0.432514},"assets/audio/sfx/characters/attack_rean.mp3":{"gain":0.412667},"assets/audio/sfx/characters/attack_rien.mp3":{"gain":0.424326},"assets/audio/sfx/characters/attack_ring.mp3":{"gain":0.403831},"assets/audio/sfx/characters/attack_rufo.mp3":{"gain":0.582908},"assets/audio/sfx/characters/attack_san.mp3":{"gain":0.993116},"assets/audio/sfx/characters/attack_shi_faust.mp3":{"gain":0.439896},"assets/audio/sfx/characters/attack_tkt.mp3":{"gain":0.39414},"assets/audio/sfx/characters/attack_umb.mp3":{"gain":0.988325,"src":"assets/audio/normalized/attack_umb.mp3"},"assets/audio/sfx/characters/attack_val.mp3":{"gain":0.787771},"assets/audio/sfx/characters/attack_verg.mp3":{"gain":0.603045},"assets/audio/sfx/characters/attack_yisang.mp3":{"gain":0.625317},"assets/audio/sfx/characters/attack_yoshi.mp3":{"gain":0.429833},"assets/audio/sfx/characters/attack_zilu.mp3":{"gain":0.470869},"assets/audio/bgm/ultimate/bambooex.mp3":{"gain":0.323221},"assets/audio/bgm/ultimate/bugex.mp3":{"gain":0.595114},"assets/audio/bgm/ultimate/cardex.mp3":{"gain":0.659781},"assets/audio/bgm/ultimate/dihuiex.mp3":{"gain":0.626542},"assets/audio/bgm/battle/enforcer.mp3":{"gain":0.700084},"assets/audio/bgm/ultimate/estelleex.mp3":{"gain":0.5392},"assets/audio/bgm/ultimate/heathcliffex.mp3":{"gain":0.518621},"assets/audio/bgm/battle/jia_qiu.mp3":{"gain":0.361576},"assets/audio/bgm/ultimate/leiex.mp3":{"gain":0.711377},"assets/audio/bgm/ultimate/matex.mp3":{"gain":0.655466},"assets/audio/bgm/ultimate/mosesex.mp3":{"gain":0.655466},"assets/audio/bgm/ultimate/reanex.mp3":{"gain":0.490174},"assets/audio/bgm/battle/red_god.mp3":{"gain":0.340957},"assets/audio/bgm/ultimate/rienex.mp3":{"gain":0.566435},"assets/audio/bgm/ultimate/ringex.mp3":{"gain":0.646696},"assets/audio/bgm/ultimate/rufoex.mp3":{"gain":0.282651},"assets/audio/bgm/ultimate/sanex.mp3":{"gain":0.754484},"assets/audio/bgm/ultimate/shi_faustex.mp3":{"gain":0.88369},"assets/audio/bgm/battle/silverwill.mp3":{"gain":0.549351},"assets/audio/bgm/ultimate/tktex.mp3":{"gain":0.306126},"assets/audio/bgm/ultimate/umbex.mp3":{"gain":0.842073},"assets/audio/bgm/battle/verg.mp3":{"gain":0.381681},"assets/audio/bgm/battle/verg2.mp3":{"gain":0.356739},"assets/audio/bgm/ultimate/yisangex.mp3":{"gain":0.625749},"assets/audio/bgm/ultimate/yoshiex.mp3":{"gain":0.678969},"assets/audio/sfx/characters/attack_firefu.mp3":{"gain":0.563248},"assets/audio/sfx/characters/attack_fire2.mp3":{"gain":0.67811},"assets/audio/sfx/characters/attack_firefu3.mp3":{"gain":0.353102},"assets/audio/sfx/characters/attack_lucio.mp3":{"gain":0.594155},"assets/audio/bgm/ultimate/bgm.mp3":{"gain":0.643132},"assets/audio/bgm/battle/random/bgm.mp3":{"gain":0.409921},"assets/audio/bgm/battle/random/\u4ed9\u4fb6\u5bae \u54ea\u5412\u4ee4 \u9f8d\u904a\u6dfa\u6c34 (Xian Lv Gong Ne Zha Ling Long You Qi) - tamhowai 000.mp3":{"gain":0.448023},"assets/audio/bgm/battle/random/\u6d3b\u4fe0\u50b3\u539f\u8072\u5e36 09 \u8d66\u53ec\u4e7e\u5764\u82f1\u96c4\u4ee4 Gathering of the Brave    OST BGM \u914d\u6a02 - \u524d\u5fcd\u8c46\u98a8\u96f2.mp3":{"gain":0.320848},"assets/audio/bgm/battle/random/\u6d3b\u4fe0\u50b3\u539f\u8072\u5e36 11 \u50b3\u8aaa\u4e4b\u4e0b Unsung Below    OST BGM \u914d\u6a02 - \u524d\u5fcd\u8c46\u98a8\u96f2.mp3":{"gain":0.397375},"assets/audio/bgm/battle/random/\u6d3b\u4fe0\u50b3\u539f\u8072\u5e36 12 \u6700\u5d0e\u5d87\u7684\u8def The Most Treacherous Path    OST BGM \u914d\u6a02 - \u524d\u5fcd\u8c46\u98a8\u96f2.mp3":{"gain":0.490851},"assets/audio/bgm/battle/random/\u6d3b\u4fe0\u50b3\u539f\u8072\u5e36 13 \u5343\u91cc\u4e0d\u7559\u884c Ever Onward    OST BGM \u914d\u6a02 - \u524d\u5fcd\u8c46\u98a8\u96f2.mp3":{"gain":0.382957},"assets/audio/sfx/characters/attack_sad1.mp3.mp3":{"gain":0.541128},"assets/audio/sfx/characters/attack_sad2.mp3.mp3":{"gain":0.568984},"assets/audio/sfx/characters/attack_sad3.mp3.mp3":{"gain":0.332162},"assets/audio/sfx/characters/attack_sad4.mp3.mp3":{"gain":0.331589},"assets/audio/sfx/characters/attack_lkd1.MP3":{"gain":0.370126},"assets/audio/sfx/characters/attack_lkd2.MP3":{"gain":0.397786},"assets/audio/sfx/characters/attack_lkd3.MP3":{"gain":0.547205},"assets/audio/sfx/characters/attack_lkd4.MP3":{"gain":0.37424},"assets/audio/bgm/ultimate/lkdex.mp3":{"gain":0.303005},"assets/audio/sfx/characters/attack_kira1.mp3.MP3":{"gain":0.469732},"assets/audio/sfx/characters/attack_kira2.mp3.MP3":{"gain":0.540319},"assets/audio/sfx/characters/attack_kira3.mp3.MP3":{"gain":0.443149},"assets/audio/sfx/characters/attack_kira4.mp3.MP3":{"gain":0.416869},"assets/audio/bgm/ultimate/kiraex.mp3":{"gain":0.330941},"assets/audio/sfx/characters/attack_xichun.mp3":{"gain":0.578895},"assets/audio/sfx/characters/attack_drunk.mp3":{"gain":0.949074},"assets/audio/sfx/characters/drink_drunk.mp3":{"gain":0.987643,"src":"assets/audio/normalized/drink_drunk.mp3"},"assets/audio/bgm/warden/1.mp3":{"gain":0.343202},"assets/audio/bgm/warden/2.mp3":{"gain":0.308958},"assets/audio/bgm/warden/3.mp3":{"gain":0.294408},"assets/audio/sfx/warden/S1003V-169.ogg":{"gain":0.496249},"assets/audio/sfx/warden/\u666e\u901a\u653b\u64ca.mp3":{"gain":0.408272},"assets/audio/sfx/warden/\u770b\u5b88\u968e\u6bb5\u4f7f\u7528\u7279\u6b8a\u653b\u64ca.mp3":{"gain":0.506874},"assets/audio/sfx/warden/\u8840\u91cf\u66b4\u589e\u8f49\u5834.mp3":{"gain":0.501707},"assets/audio/sfx/warden/\u7121\u6578\u91d8\u5b50\u964d\u843d.mp3":{"gain":0.440859},"assets/audio/sfx/warden/FateLost.mp3":{"gain":0.384548},"assets/audio/sfx/warden/\u5fa9\u6d3b.mp3":{"gain":0.675694},"assets/audio/sfx/warden/tiphereth.mp3":{"gain":0.990376,"src":"assets/audio/normalized/tiphereth.mp3"},"assets/audio/sfx/warden/skill.mp3":{"gain":1.0,"src":"assets/audio/normalized/skill.mp3"},"assets/audio/sfx/characters/attack_spider1.mp3":{"gain":0.987416,"src":"assets/audio/normalized/attack_spider1.mp3"},"assets/audio/sfx/characters/attack_spider2.mp3":{"gain":0.99049,"src":"assets/audio/normalized/attack_spider2.mp3"},"assets/audio/sfx/characters/attack_spider3.mp3":{"gain":0.990148,"src":"assets/audio/normalized/attack_spider3.mp3"},"assets/audio/sfx/characters/attack_spider4.mp3":{"gain":0.988439,"src":"assets/audio/normalized/attack_spider4.mp3"},"assets/audio/sfx/characters/attack_teaflower.mp3":{"gain":0.50136},"assets/audio/bgm/ultimate/teaflowerex.mp3":{"gain":0.356533},"assets/audio/sfx/warden/\u7b2c\u4e09\u968e\u6bb5\u51fa\u724c\u968e\u6bb5\u958b\u59cb.mp3":{"gain":0.359253},"assets/audio/sfx/warden/\u4f7f\u7528shift+delete.mp3":{"gain":0.369488},"assets/audio/sfx/warden/\u4f7f\u7528\u5f37\u5236\u9000\u5834\u6642.mp3":{"gain":0.392238},"assets/audio/sfx/warden/\u9ede\u5230\u88abconsole\u6a19\u8a18\u7684\u724c.mp3":{"gain":0.336202}};
+const AUDIO_LEVELS={
+  "assets/audio/bgm/battle/enforcer.mp3":{"gain":0.699842},
+  "assets/audio/bgm/battle/jia_qiu.mp3":{"gain":0.363078},
+  "assets/audio/bgm/battle/random/bgm.mp3":{"gain":0.412098},
+  "assets/audio/bgm/battle/random/仙侶宮 哪吒令 龍遊淺水 (Xian Lv Gong Ne Zha Ling Long You Qi) - tamhowai 000.mp3":{"gain":0.446684},
+  "assets/audio/bgm/battle/random/活俠傳原聲帶 09 赦召乾坤英雄令 Gathering of the Brave    OST BGM 配樂 - 前忍豆風雲.mp3":{"gain":0.31989},
+  "assets/audio/bgm/battle/random/活俠傳原聲帶 11 傳說之下 Unsung Below    OST BGM 配樂 - 前忍豆風雲.mp3":{"gain":0.398107},
+  "assets/audio/bgm/battle/random/活俠傳原聲帶 12 最崎嶇的路 The Most Treacherous Path    OST BGM 配樂 - 前忍豆風雲.mp3":{"gain":0.489779},
+  "assets/audio/bgm/battle/random/活俠傳原聲帶 13 千里不留行 Ever Onward    OST BGM 配樂 - 前忍豆風雲.mp3":{"gain":0.384592},
+  "assets/audio/bgm/battle/red_god.mp3":{"gain":0.342768},
+  "assets/audio/bgm/battle/silverwill.mp3":{"gain":0.549541},
+  "assets/audio/bgm/battle/verg.mp3":{"gain":0.380189},
+  "assets/audio/bgm/battle/verg2.mp3":{"gain":0.354813},
+  "assets/audio/bgm/ultimate/bambooex.mp3":{"gain":0.323594},
+  "assets/audio/bgm/ultimate/bgm.mp3":{"gain":0.645654},
+  "assets/audio/bgm/ultimate/bugex.mp3":{"gain":0.595662},
+  "assets/audio/bgm/ultimate/cardex.mp3":{"gain":0.660693},
+  "assets/audio/bgm/ultimate/dihuiex.mp3":{"gain":0.623735},
+  "assets/audio/bgm/ultimate/drunkex.mp3":{"gain":0.358922},
+  "assets/audio/bgm/ultimate/estelleex.mp3":{"gain":0.537032},
+  "assets/audio/bgm/ultimate/firefuex.mp3":{"gain":0.630957},
+  "assets/audio/bgm/ultimate/fsfuex.mp3":{"gain":0.436516},
+  "assets/audio/bgm/ultimate/heathcliffex.mp3":{"gain":0.5188},
+  "assets/audio/bgm/ultimate/kiraex.mp3":{"gain":0.331131},
+  "assets/audio/bgm/ultimate/leiex.mp3":{"gain":0.707946},
+  "assets/audio/bgm/ultimate/lkdex.mp3":{"gain":0.301995},
+  "assets/audio/bgm/ultimate/matex.mp3":{"gain":0.653131},
+  "assets/audio/bgm/ultimate/mosesex.mp3":{"gain":0.653131},
+  "assets/audio/bgm/ultimate/reanex.mp3":{"gain":0.489779},
+  "assets/audio/bgm/ultimate/renex.mp3":{"gain":0.367282},
+  "assets/audio/bgm/ultimate/rienex.mp3":{"gain":0.568853},
+  "assets/audio/bgm/ultimate/ringex.mp3":{"gain":0.645654},
+  "assets/audio/bgm/ultimate/rufoex.mp3":{"gain":0.281838},
+  "assets/audio/bgm/ultimate/sadex.mp3":{"gain":0.841395},
+  "assets/audio/bgm/ultimate/sanex.mp3":{"gain":0.758578},
+  "assets/audio/bgm/ultimate/shi_faustex.mp3":{"gain":0.881049},
+  "assets/audio/bgm/ultimate/soraex.mp3":{"gain":0.363078},
+  "assets/audio/bgm/ultimate/spiderex.mp3":{"gain":0.358922},
+  "assets/audio/bgm/ultimate/teaflowerex.mp3":{"gain":0.354813},
+  "assets/audio/bgm/ultimate/tktex.mp3":{"gain":0.305492},
+  "assets/audio/bgm/ultimate/umbex.mp3":{"gain":0.841395},
+  "assets/audio/bgm/ultimate/yisangex.mp3":{"gain":0.623735},
+  "assets/audio/bgm/ultimate/yoshiex.mp3":{"gain":0.676083},
+  "assets/audio/bgm/warden/1.mp3":{"gain":0.342768},
+  "assets/audio/bgm/warden/2.mp3":{"gain":0.30903},
+  "assets/audio/bgm/warden/3.mp3":{"gain":0.295121},
+  "assets/audio/sfx/characters/attack_bamboo.mp3":{"gain":0.446684},
+  "assets/audio/sfx/characters/attack_card_ish.mp3":{"gain":0.402717},
+  "assets/audio/sfx/characters/attack_dihui.mp3":{"gain":0.568853},
+  "assets/audio/sfx/characters/attack_drunk.mp3":{"gain":1.0,"src":"assets/audio/normalized/attack_drunk.mp3"},
+  "assets/audio/sfx/characters/attack_estelle.mp3":{"gain":0.851138},
+  "assets/audio/sfx/characters/attack_fire2.mp3":{"gain":0.676083},
+  "assets/audio/sfx/characters/attack_firefu.mp3":{"gain":0.562341},
+  "assets/audio/sfx/characters/attack_firefu3.mp3":{"gain":0.354813},
+  "assets/audio/sfx/characters/attack_fsfu1.mp3":{"gain":0.831764},
+  "assets/audio/sfx/characters/attack_fsfu2.mp3":{"gain":0.616595},
+  "assets/audio/sfx/characters/attack_heathcliff.mp3":{"gain":0.537032},
+  "assets/audio/sfx/characters/attack_jia_qiu.mp3":{"gain":0.412098},
+  "assets/audio/sfx/characters/attack_kira1.mp3.MP3":{"gain":0.467735},
+  "assets/audio/sfx/characters/attack_kira2.mp3.MP3":{"gain":0.54325},
+  "assets/audio/sfx/characters/attack_kira3.mp3.MP3":{"gain":0.44157},
+  "assets/audio/sfx/characters/attack_kira4.mp3.MP3":{"gain":0.416869},
+  "assets/audio/sfx/characters/attack_lei.mp3":{"gain":0.371535},
+  "assets/audio/sfx/characters/attack_leo.mp3":{"gain":0.707946},
+  "assets/audio/sfx/characters/attack_lkd1.MP3":{"gain":0.371535},
+  "assets/audio/sfx/characters/attack_lkd2.MP3":{"gain":0.398107},
+  "assets/audio/sfx/characters/attack_lkd3.MP3":{"gain":0.549541},
+  "assets/audio/sfx/characters/attack_lkd4.MP3":{"gain":0.375837},
+  "assets/audio/sfx/characters/attack_lucio.mp3":{"gain":0.595662},
+  "assets/audio/sfx/characters/attack_mat.mp3":{"gain":0.988553,"src":"assets/audio/normalized/attack_mat.mp3"},
+  "assets/audio/sfx/characters/attack_moses.mp3":{"gain":0.431519},
+  "assets/audio/sfx/characters/attack_rean.mp3":{"gain":0.412098},
+  "assets/audio/sfx/characters/attack_ren.mp3":{"gain":0.473151},
+  "assets/audio/sfx/characters/attack_rien.mp3":{"gain":0.42658},
+  "assets/audio/sfx/characters/attack_ring.mp3":{"gain":0.402717},
+  "assets/audio/sfx/characters/attack_rufo.mp3":{"gain":0.582103},
+  "assets/audio/sfx/characters/attack_sad1.mp3.mp3":{"gain":0.54325},
+  "assets/audio/sfx/characters/attack_sad2.mp3.mp3":{"gain":0.568853},
+  "assets/audio/sfx/characters/attack_sad3.mp3.mp3":{"gain":0.331131},
+  "assets/audio/sfx/characters/attack_sad4.mp3.mp3":{"gain":0.331131},
+  "assets/audio/sfx/characters/attack_san.mp3":{"gain":0.988553},
+  "assets/audio/sfx/characters/attack_shi_faust.mp3":{"gain":0.44157},
+  "assets/audio/sfx/characters/attack_sora.mp3":{"gain":0.467735},
+  "assets/audio/sfx/characters/attack_sora2.mp3":{"gain":0.384592},
+  "assets/audio/sfx/characters/attack_spider1.mp3":{"gain":0.988553,"src":"assets/audio/normalized/attack_spider1.mp3"},
+  "assets/audio/sfx/characters/attack_spider2.mp3":{"gain":0.988553,"src":"assets/audio/normalized/attack_spider2.mp3"},
+  "assets/audio/sfx/characters/attack_spider3.mp3":{"gain":0.988553,"src":"assets/audio/normalized/attack_spider3.mp3"},
+  "assets/audio/sfx/characters/attack_spider4.mp3":{"gain":0.988553,"src":"assets/audio/normalized/attack_spider4.mp3"},
+  "assets/audio/sfx/characters/attack_teaflower.mp3":{"gain":0.501187},
+  "assets/audio/sfx/characters/attack_tkt.mp3":{"gain":0.39355},
+  "assets/audio/sfx/characters/attack_umb.mp3":{"gain":0.988553,"src":"assets/audio/normalized/attack_umb.mp3"},
+  "assets/audio/sfx/characters/attack_val.mp3":{"gain":0.785236},
+  "assets/audio/sfx/characters/attack_verg.mp3":{"gain":0.60256},
+  "assets/audio/sfx/characters/attack_xichun.mp3":{"gain":0.582103},
+  "assets/audio/sfx/characters/attack_yisang.mp3":{"gain":0.623735},
+  "assets/audio/sfx/characters/attack_yoshi.mp3":{"gain":0.431519},
+  "assets/audio/sfx/characters/attack_zilu.mp3":{"gain":0.473151},
+  "assets/audio/sfx/characters/drink_drunk.mp3":{"gain":0.988553,"src":"assets/audio/normalized/drink_drunk.mp3"},
+  "assets/audio/sfx/warden/FateLost.mp3":{"gain":0.384592},
+  "assets/audio/sfx/warden/S1003V-169.ogg":{"gain":0.49545},
+  "assets/audio/sfx/warden/skill.mp3":{"gain":1.0,"src":"assets/audio/normalized/skill.mp3"},
+  "assets/audio/sfx/warden/tiphereth.mp3":{"gain":0.988553,"src":"assets/audio/normalized/tiphereth.mp3"},
+  "assets/audio/sfx/warden/使用shift+delete.mp3":{"gain":0.367282},
+  "assets/audio/sfx/warden/使用強制退場時.mp3":{"gain":0.389045},
+  "assets/audio/sfx/warden/復活.mp3":{"gain":0.676083},
+  "assets/audio/sfx/warden/普通攻擊.mp3":{"gain":0.40738},
+  "assets/audio/sfx/warden/無數釘子降落.mp3":{"gain":0.44157},
+  "assets/audio/sfx/warden/看守階段使用特殊攻擊.mp3":{"gain":0.506991},
+  "assets/audio/sfx/warden/第三階段出牌階段開始.mp3":{"gain":0.358922},
+  "assets/audio/sfx/warden/血量暴增轉場.mp3":{"gain":0.501187},
+  "assets/audio/sfx/warden/點到被console標記的牌.mp3":{"gain":0.334965},
+  "assets/audio/sfx/weapons/attack_gun_classic.mp3":{"gain":0.988553,"src":"assets/audio/normalized/attack_gun_classic.mp3"},
+  "assets/audio/sfx/weapons/attack_gun_ghost.mp3":{"gain":0.988553,"src":"assets/audio/normalized/attack_gun_ghost.mp3"},
+  "assets/audio/sfx/weapons/attack_gun_guardian.mp3":{"gain":0.988553,"src":"assets/audio/normalized/attack_gun_guardian.mp3"},
+  "assets/audio/sfx/weapons/attack_gun_judge.mp3":{"gain":0.785236},
+  "assets/audio/sfx/weapons/attack_gun_marshal.mp3":{"gain":0.988553,"src":"assets/audio/normalized/attack_gun_marshal.mp3"},
+  "assets/audio/sfx/weapons/attack_gun_odin.mp3":{"gain":0.74131},
+  "assets/audio/sfx/weapons/attack_gun_operator.mp3":{"gain":0.901571},
+  "assets/audio/sfx/weapons/attack_gun_phantom.mp3":{"gain":0.922571},
+  "assets/audio/sfx/weapons/attack_gun_sheriff.mp3":{"gain":0.988553,"src":"assets/audio/normalized/attack_gun_sheriff.mp3"},
+  "assets/audio/sfx/weapons/attack_gun_shorty.mp3":{"gain":0.977237},
+  "assets/audio/sfx/weapons/attack_gun_spectre.mp3":{"gain":0.988553,"src":"assets/audio/normalized/attack_gun_spectre.mp3"},
+  "assets/audio/sfx/weapons/attack_gun_vandal.mp3":{"gain":0.638263}
+};
 /* AUDIO_LEVELS_END */
-const LOUD={g:Object.fromEntries(Object.entries(AUDIO_LEVELS).map(([u,x])=>[u,x.gain]))};
-const audGain=u=>Number.isFinite(LOUD.g[u])?Math.min(1,Math.max(0,LOUD.g[u])):1;
+const audGain=u=>AUDIO_LEVELS[u]?.gain??1;
 const audioSource=u=>AUDIO_LEVELS[u]?.src||u;
 const activeSfx=new Map(),activeSynth=new Set(),wardenCuePreloads=new Map();
 function preloadWardenCue(file){if(wardenCuePreloads.has(file))return;try{const a=new Audio(audioSource(file));a.preload='auto';a.load();wardenCuePreloads.set(file,a)}catch(e){}}
@@ -2517,10 +2640,25 @@ function wardenContinueUI(){const C=room.wardenContinue,age=Math.max(0,d25Now()-
 function drawWardenContinueFx(fx){if(wardenContinueFx!==fx||!wardenContinuePending())return;const C=room.wardenContinue,key=`${C.phase}:${Math.max(0,d25Now()-C.startedAt)>=WARDEN_CONTINUE.crackMs}:${rd()}:${[0,2].map(i=>moves[wardenContinueMoveKey(room,i)]?.yes).join(',')}`;if(fx.view!==key){fx.view=key;fx.layer.innerHTML=wardenContinueUI()}fx.raf=requestAnimationFrame(()=>drawWardenContinueFx(fx))}
 function syncWardenContinueFx(){if(!wardenContinuePending()){stopWardenContinueFx();return}const C=room.wardenContinue,key=`${code}:${C.id}:${C.phase}`;if(test||isHost)scheduleWardenContinueTick(room);if(wardenContinueFx?.key===key){wardenContinueFx.layer.innerHTML=wardenContinueUI();return}stopWardenContinueFx();const layer=document.createElement('div');layer.id='wardenContinueLayer';layer.className='warden-continue-layer';document.body.appendChild(layer);const fx={key,layer,raf:null};wardenContinueFx=fx;queueWardenCue(fx,C.phase==='revive'?WARDEN_SOUND.revive:WARDEN_SOUND.fate,C.startedAt,C.phase==='revive'?WARDEN_CONTINUE.reviveMs:WARDEN_CONTINUE.introMs);drawWardenContinueFx(fx);if(test||isHost)scheduleWardenContinueTick(room)}
 function sfx(n){playSfxAudio('assets/audio/sfx/system/sfx_'+n+'.mp3')}
-function applySynthVolume(s){const now=s.ctx.currentTime,left=s.end-now;s.gain.gain.cancelScheduledValues(now);if(!sfxOn||sfxVol<=0||left<=0){s.gain.gain.setValueAtTime(0,now);return}const peak=sfxVol*s.base;if(s.steady){s.gain.gain.setValueAtTime(peak*Math.min(1,left/.06),now);if(left>.06)s.gain.gain.setValueAtTime(peak,s.end-.06);s.gain.gain.linearRampToValueAtTime(0,s.end);return}const elapsed=Math.max(0,now-s.start)/(s.end-s.start);s.gain.gain.setValueAtTime(Math.max(1e-5,peak*Math.pow(1e-4,elapsed)),now);s.gain.gain.exponentialRampToValueAtTime(Math.max(1e-5,peak*1e-4),s.end)}
+function applySynthVolume(s){const now=s.ctx.currentTime,left=s.end-now;s.gain.gain.cancelScheduledValues(now);if(!sfxOn||sfxVol<=0||left<=0){s.gain.gain.setValueAtTime(0,now);return}const peak=sfxVol*s.base;if(s.steady){s.gain.gain.setValueAtTime(peak*Math.min(1,left/.06),now);if(left>.06)s.gain.gain.setValueAtTime(peak,s.end-.06);s.gain.gain.linearRampToValueAtTime(0,s.end);return}const elapsed=Math.max(0,now-s.start)/(s.end-s.start);s.gain.gain.setValueAtTime(Math.max(1e-5,peak*Math.pow(.01,elapsed)),now);s.gain.gain.exponentialRampToValueAtTime(Math.max(1e-5,peak*.01),s.end)}
 function updateSfxVolume(){activeSfx.forEach((file,a)=>{a.volume=sfxOn?sfxVol*audGain(file)*(a.wardenScale??1):0});activeSynth.forEach(applySynthVolume)}
+// 各音色依序為起始頻率、波形、秒數、校正後的振幅。
+const ATTACK_SYNTH={
+  yoshi:[180,'sawtooth',.18,.836],
+  umb:[75,'square',.28,.606],
+  val:[620,'triangle',.16,.695],
+  san:[330,'sine',.22,.592],
+  mat:[240,'square',.2,.481],
+  rien:[520,'triangle',.18,.711],
+  ring:[150,'sawtooth',.24,.855],
+  nut:[110,'square',.2,.540],
+  rean:[700,'sawtooth',.14,.736],
+  shi_faust:[560,'triangle',.15,.695],
+  heathcliff:[95,'sawtooth',.3,.917],
+  default:[440,'triangle',.15,.703],
+};
 function attackSfx(charId,weapon,customFile){if(!sfxOn)return;const val=isValorant(charId),id=val?weapon||'default':(charId&&CHARS[charId]&&CHARS[charId].sfx)||charId||'default',file=customFile||(charId==='warden'&&room?.cfg.warden?WARDEN_SOUND.attack:null)||(charId==='kira'?kiraSoundFile(1):null)||(charId==='lkd'?lkdSoundFile(1):null)||(charId==='sad'?sadSoundFile(1):null)||(charId==='firefu'?firefuAttackFile(room?.st?.[room.chars?.indexOf('firefu')]):null)||(charId==='sora'?soraAttackFile(room?.st?.[room.chars?.indexOf('sora')]):null)||(val?VALORANT_GUNS[weapon]?.sfx:'assets/audio/sfx/characters/attack_'+id+'.mp3');
-  const synth=()=>{if(!sfxOn||sfxVol<=0)return;try{const AC=window.AudioContext||window.webkitAudioContext;if(!AC)return;const ctx=new AC(),cfg={yoshi:[180,'sawtooth',.18],umb:[75,'square',.28],val:[620,'triangle',.16],san:[330,'sine',.22],mat:[240,'square',.2],rien:[520,'triangle',.18],ring:[150,'sawtooth',.24],nut:[110,'square',.2],rean:[700,'sawtooth',.14],shi_faust:[560,'triangle',.15],heathcliff:[95,'sawtooth',.3],default:[440,'triangle',.15]}[id]||[440,'triangle',.15],osc=ctx.createOscillator(),gain=ctx.createGain(),now=ctx.currentTime,voice={ctx,gain,start:now,end:now+cfg[2],base:.28};osc.type=cfg[1];osc.frequency.setValueAtTime(cfg[0],now);osc.frequency.exponentialRampToValueAtTime(Math.max(40,cfg[0]*.42),now+cfg[2]);osc.connect(gain);gain.connect(ctx.destination);activeSynth.add(voice);applySynthVolume(voice);osc.start(now);osc.stop(now+cfg[2]);osc.onended=()=>{activeSynth.delete(voice);ctx.close()}}catch(e){}};
+  const synth=()=>{if(!sfxOn||sfxVol<=0)return;try{const AC=window.AudioContext||window.webkitAudioContext;if(!AC)return;const ctx=new AC(),cfg=ATTACK_SYNTH[id]||ATTACK_SYNTH.default,osc=ctx.createOscillator(),gain=ctx.createGain(),now=ctx.currentTime,voice={ctx,gain,start:now,end:now+cfg[2],base:cfg[3]};osc.type=cfg[1];osc.frequency.setValueAtTime(cfg[0],now);osc.frequency.exponentialRampToValueAtTime(Math.max(40,cfg[0]*.42),now+cfg[2]);osc.connect(gain);gain.connect(ctx.destination);activeSynth.add(voice);applySynthVolume(voice);osc.start(now);osc.stop(now+cfg[2]);osc.onended=()=>{activeSynth.delete(voice);ctx.close()}}catch(e){}};
   if(file)playSfxAudio(file,synth);else synth()}
 function updAud(){const locked=wardenAudioLocked(),music=document.getElementById('b1'),effects=document.getElementById('b2');music.textContent='🎵 BGM：'+(bgmOn?'開':'關');effects.textContent='🔊 音效：'+(sfxOn?'開':'關');music.disabled=locked;effects.disabled=locked;[['bgm',bgmVol],['sfx',sfxVol]].forEach(([kind,v])=>{const input=document.getElementById(kind+'Volume'),output=document.getElementById(kind+'VolumeValue');if(input){input.min=locked?'1':'0';input.value=Math.round(v*100)}if(output)output.textContent=Math.round(v*100)+'%'})}
 function toggleBgm(){bgmOn=wardenAudioLocked()?true:!bgmOn;if(!bgmOn){if(bgm)bgm.pause();if(d25Bgm)d25Bgm.audio.pause()}else syncBgm();updAud()}
@@ -2708,7 +2846,7 @@ function wardenIntroSound(intro){
     // 同步脈衝白雜訊：短暫斷續、低頻電流底噪，結尾收音後黑屏。
     for(let i=0;i<samples.length;i++){const t=i/ctx.sampleRate+elapsed/1000,pulse=t%.23<.14?1:.12;samples[i]=((noise()*2-1)*.72+Math.sin(t*2*Math.PI*90)*.18)*pulse}
     source.buffer=buffer;filter.type='bandpass';filter.frequency.setValueAtTime(1800,now);filter.Q.setValueAtTime(.65,now);source.connect(filter);filter.connect(gain);gain.connect(ctx.destination);
-    let disposed=false;voice={ctx,gain,start:now,end:now+duration,base:.22,steady:true,dispose(){if(disposed)return;disposed=true;activeSynth.delete(voice);source.onended=null;try{source.stop()}catch(e){}try{ctx.close()?.catch(()=>{})}catch(e){}}};
+    let disposed=false;voice={ctx,gain,start:now,end:now+duration,base:.72,steady:true,dispose(){if(disposed)return;disposed=true;activeSynth.delete(voice);source.onended=null;try{source.stop()}catch(e){}try{ctx.close()?.catch(()=>{})}catch(e){}}};
     activeSynth.add(voice);applySynthVolume(voice);source.onended=()=>voice.dispose();source.start(now);source.stop(voice.end);
     if(ctx.state==='suspended')ctx.resume().catch(()=>voice.dispose());return voice;
   }catch(e){if(voice)voice.dispose();else if(ctx)try{ctx.close()?.catch(()=>{})}catch(ignore){}return null}
