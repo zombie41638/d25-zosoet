@@ -1990,10 +1990,10 @@ body[data-warden-ending-quake="on"] #app{animation:wardenBeamQuake 110ms steps(1
   .combat-shell .rchip{width:34px;min-height:0;padding:0;margin:0}
   .combat-shell .rchip img{width:28px;height:21px}
   .combat-shell .rchip span{padding:0 1px;font-size:8px;line-height:1.1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-  .combat-shell .art-wrap.v3.left{padding-left:29px}
-  .combat-shell .art-wrap.v3.right{padding-right:29px}
-  .combat-shell .art-wrap.v3.left>.d25-aura{left:29px}
-  .combat-shell .art-wrap.v3.right>.d25-aura{right:29px}
+  .combat-shell .art-wrap.v3.left{padding-left:24px}
+  .combat-shell .art-wrap.v3.right{padding-right:24px}
+  .combat-shell .art-wrap.v3.left>.d25-aura{left:24px}
+  .combat-shell .art-wrap.v3.right>.d25-aura{right:24px}
 
   .combat-shell:not(.warden-shell) .battle-core{display:contents}
   .combat-shell:not(.warden-shell) .battlefield>.fighter{grid-row:3}
@@ -2004,8 +2004,8 @@ body[data-warden-ending-quake="on"] #app{animation:wardenBeamQuake 110ms steps(1
     grid-column:1/-1;grid-row:3;align-self:start;justify-self:center;
     margin-block-start:var(--mobile-clash-offset,30px)!important;gap:4px;z-index:2;pointer-events:none;
   }
-  .combat-shell:not(.warden-shell) .battlefield>.fighter .art-wrap.left{padding-inline-end:22px}
-  .combat-shell:not(.warden-shell) .battlefield>.fighter .art-wrap.right{padding-inline-start:22px}
+  .combat-shell:not(.warden-shell) .battlefield>.fighter .art-wrap.left{padding-inline-end:12px}
+  .combat-shell:not(.warden-shell) .battlefield>.fighter .art-wrap.right{padding-inline-start:12px}
   .combat-shell .battlefield .pc,.warden-shell .pc{width:34px;height:46px;min-width:0}
   .combat-shell .battlefield .versus,.warden-shell .versus{font-size:12px}
   .combat-shell .pc.empty{padding:0}
@@ -2113,8 +2113,8 @@ body[data-warden-ending-quake="on"] #app{animation:wardenBeamQuake 110ms steps(1
     --mobile-card-width:clamp(46px,14vw,64px);--mobile-card-height:clamp(63px,19vw,86px);
     --mobile-clash-offset:clamp(26px,11vw,49px);
   }
-  .combat-shell:not(.warden-shell) .art-wrap{height:clamp(118px,39vw,205px)}
-  .warden-shell .warden-fighter .art-wrap{height:clamp(100px,30vw,168px)}
+  .combat-shell:not(.warden-shell) .art-wrap{height:clamp(140px,46vw,238px)}
+  .warden-shell .warden-fighter .art-wrap{height:clamp(112px,35vw,192px)}
   .combat-shell .combat-actions:has(.hand-workspace){
     bottom:env(safe-area-inset-bottom);max-height:44dvh;
   }
@@ -2138,7 +2138,7 @@ body[data-warden-ending-quake="on"] #app{animation:wardenBeamQuake 110ms steps(1
   }
   .combat-shell{
     --mobile-card-width:clamp(46px,6vw,58px);--mobile-card-height:clamp(62px,19svh,80px);
-    --mobile-controls-width:clamp(168px,34%,340px);
+    --mobile-controls-width:clamp(168px,32%,340px);
     --mobile-clash-offset:clamp(34px,10svh,52px);
   }
   .combat-shell:not(.warden-shell){
@@ -2154,7 +2154,7 @@ body[data-warden-ending-quake="on"] #app{animation:wardenBeamQuake 110ms steps(1
   .combat-shell .battle-core .battle-mid{grid-row:2}
   .combat-shell:not(.warden-shell) .combat-actions{border:1px solid #51594a;border-radius:8px}
   .combat-shell .table-record{grid-column:1/-1;margin:0}
-  .combat-shell:not(.warden-shell) .art-wrap{height:clamp(116px,48svh,212px)}
+  .combat-shell:not(.warden-shell) .art-wrap{height:clamp(140px,57svh,252px)}
   .combat-shell:not(.warden-shell) .fighter-art.left{object-position:left bottom}
   .combat-shell:not(.warden-shell) .fighter-art.right{object-position:right bottom}
   .combat-shell:not(.warden-shell) .fighter-info{padding-top:2px}
@@ -2171,7 +2171,7 @@ body[data-warden-ending-quake="on"] #app{animation:wardenBeamQuake 110ms steps(1
   .combat-shell .selection-row .skill-controls label{min-height:30px}
   .combat-shell .selection-preview p{max-height:3.9em}
   .warden-shell{grid-template-columns:minmax(0,1fr) var(--mobile-controls-width);gap:8px}
-  .warden-shell .warden-fighter .art-wrap{height:clamp(106px,43svh,188px)}
+  .warden-shell .warden-fighter .art-wrap{height:clamp(122px,50svh,218px)}
   .combat-shell .combat-actions:has(.hand-workspace){
     top:max(6px,env(safe-area-inset-top));max-height:calc(100dvh - 18px);
   }
