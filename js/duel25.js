@@ -2502,7 +2502,7 @@ function setBgmVol(v){bgmVol=Math.max(wardenAudioLocked()?1:0,validAudioLevel(Nu
 function setSfxVol(v){sfxVol=Math.max(wardenAudioLocked()?1:0,validAudioLevel(Number(v),sfxVol*100))/100;updateSfxVolume();saveAudioVolumes();updAud()}
 /* BGM 優先度：看守戰固定0最高；一般角色最高1。25絕技為2，播放一次後恢復戰鬥BGM。 */
 const BGM_PRIORITY={'assets/audio/bgm/battle/silverwill.mp3':1,'assets/audio/bgm/battle/verg2.mp3':1,'assets/audio/bgm/battle/jia_qiu.mp3':1,'assets/audio/bgm/battle/red_god.mp3':2,'assets/audio/bgm/battle/enforcer.mp3':2,'assets/audio/bgm/battle/verg.mp3':2,...Object.fromEntries(Object.values(WARDEN_STAGES).map(s=>[s.bgm,0])),...Object.fromEntries(BATTLE_BGM.map(src=>[src,3])),...Object.fromEntries(Object.values(D25_BGM).map(x=>[x.src,x.priority]))};
-const BGM_FAILED={};
+const BGM_FAILED=new Set();
 const bgmPri=u=>BGM_PRIORITY[u]??(u&&u.includes('ex.mp3')?2:3);
 function bgmTrack(){if(!room||!['playing','wardenShift','wardenJudgment','wardenContinue','wardenEnding'].includes(room.status)||!room.chars||!room.st)return null;if(room.cfg.warden){if(wardenJudgmentPending()&&wardenJudgmentStep(d25Now()-room.wardenJudgment.startedAt)==='speech')return null;return WARDEN_STAGES[wardenVisualStage(room)].bgm}let t=BATTLE_BGM.includes(room.battleBgm)?room.battleBgm:BATTLE_BGM[0],p=3;const offer=(u,n)=>{if(n<=p){t=u;p=n}};
   room.chars.forEach((c,i)=>{if(c!=='leo'&&c!=='leoc')return;const lm=c==='leo'?null:(room.team&&room.team[i]&&room.team[i].find(m=>m.c==='leo')),
@@ -2514,7 +2514,7 @@ function bgmTrack(){if(!room||!['playing','wardenShift','wardenJudgment','warden
 function crisisBgmEvent(){
   if(room?.cfg.warden)return null;
   const crisisSeat=Number.isInteger(room?.env?.frenzyBgmSeat)?room.env.frenzyBgmSeat:(room?.d25||[]).findIndex(d=>d.used&&d.aura?.crisis);
-  if(['playing','over'].includes(room?.status)&&crisisSeat>=0){const aura=room.d25[crisisSeat].aura,track=D25_BGM[aura.char];if(track)return{...track,crisis:true,key:`${code}:${room.roundBase||1}:${crisisSeat}:crisis:${aura.start}`}}return null;
+  if(['playing','over'].includes(room?.status)&&crisisSeat>=0){const aura=room.d25?.[crisisSeat]?.aura,track=D25_BGM[aura?.char];if(track)return{...track,crisis:true,key:`${code}:${room.roundBase||1}:${crisisSeat}:crisis:${aura.start}`}}return null;
 }
 function d25BgmEvent(){
   if(room?.cfg.warden)return null;
@@ -2525,29 +2525,56 @@ function d25BgmEvent(){
   const track=D25_BGM[room.chars&&room.chars[seat]];
   return track?{...track,key:`${code}:${room.roundBase||1}:${seat}`}:null;
 }
+function clearBattleBgm(){
+  if(bgm){bgm.onerror=null;bgm.pause()}
+  bgm=null;bgmSrc=null;
+}
 function resetBgm(){
-  if(bgm)try{bgm.pause()}catch(e){}
+  clearBattleBgm();
   if(d25Bgm){d25Bgm.audio.onended=null;d25Bgm.audio.onerror=null;try{d25Bgm.audio.pause()}catch(e){}}
-  bgm=null;bgmSrc=null;d25Bgm=null;bgmMatchKey=null;D25_BGM_DONE.clear();
+  d25Bgm=null;bgmMatchKey=null;D25_BGM_DONE.clear();BGM_FAILED.clear();
 }
 function finishD25Bgm(playback,failed=false,resume=true){
   if(d25Bgm!==playback)return;
-  if(failed)BGM_FAILED[playback.src]=true;
+  if(failed)BGM_FAILED.add(playback.src);
   playback.audio.onended=null;playback.audio.onerror=null;try{playback.audio.pause()}catch(e){}
   d25Bgm=null;if(resume)syncBgm();
+}
+function recoverBattleBgm(audio){
+  if(bgm!==audio)return;
+  BGM_FAILED.add(bgmSrc);
+  clearBattleBgm();
+  syncBgm();
 }
 function playBgmAudio(){
   updateBgmVolume();const audio=d25Bgm?d25Bgm.audio:bgm;
   if(!bgmOn||!audio||!audio.paused)return;
-  audio.play().catch(e=>{if(e&&e.name==='NotSupportedError'&&d25Bgm&&d25Bgm.audio===audio)finishD25Bgm(d25Bgm,true)});
+  audio.play().catch(e=>{
+    if(e?.name!=='NotSupportedError')return;
+    if(d25Bgm?.audio===audio)finishD25Bgm(d25Bgm,true);
+    else recoverBattleBgm(audio);
+  });
 }
+function resumeBattleAudio(){
+  if(bgmOn&&document.visibilityState!=='hidden')syncBgm();
+}
+globalThis.document?.addEventListener?.('visibilitychange',resumeBattleAudio);
+window.addEventListener?.('pageshow',resumeBattleAudio);
+window.addEventListener?.('focus',resumeBattleAudio);
+// 手機瀏覽器可能擋下自動續播，下一次操作時再嘗試。
+globalThis.document?.addEventListener?.('click',()=>{if((d25Bgm?.audio||bgm)?.paused)resumeBattleAudio()},true);
 function syncBgm(){
-  const t=bgmTrack();if(!t&&!crisisBgmEvent()){resetBgm();return}
+  const preferred=bgmTrack();
+  if(!preferred&&!crisisBgmEvent()){resetBgm();return}
   const matchKey=`${code}:${room.roundBase||1}`;
   if(bgmMatchKey!==matchKey){resetBgm();bgmMatchKey=matchKey}
-  if(t&&t!==bgmSrc&&(!bgmSrc||bgmPri(t)<=bgmPri(bgmSrc))){
-    if(bgm)try{bgm.pause()}catch(e){}
-    bgmSrc=t;bgm=new Audio(audioSource(t));bgm.loop=true;
+  const t=preferred&&[preferred,BATTLE_BGM.includes(room.battleBgm)?room.battleBgm:null,...BATTLE_BGM].find(src=>src&&!BGM_FAILED.has(src));
+  if(t&&t!==bgmSrc){
+    clearBattleBgm();
+    const audio=new Audio(audioSource(t));
+    bgmSrc=t;bgm=audio;
+    audio.loop=true;
+    audio.onerror=()=>recoverBattleBgm(audio);
   }
   if(!t&&bgm)bgm.pause();
   if(d25Bgm&&bgmPri(bgmSrc)<d25Bgm.priority)finishD25Bgm(d25Bgm,false,false);
@@ -2557,12 +2584,12 @@ function syncBgm(){
   }
   if(!d25Bgm&&event&&!D25_BGM_DONE.has(event.key)){
     D25_BGM_DONE.add(event.key);
-    if(!BGM_FAILED[event.src]&&bgmPri(bgmSrc)>=event.priority){
+    if(!BGM_FAILED.has(event.src)&&bgmPri(bgmSrc)>=event.priority){
       try{
         const audio=new Audio(audioSource(event.src)),playback={...event,audio};
         audio.loop=event.loop;audio.onended=()=>finishD25Bgm(playback);audio.onerror=()=>finishD25Bgm(playback,true);
         if(bgm)bgm.pause();d25Bgm=playback;
-      }catch(e){BGM_FAILED[event.src]=true}
+      }catch(e){BGM_FAILED.add(event.src)}
     }
   }
   if(t||d25Bgm)playBgmAudio();
