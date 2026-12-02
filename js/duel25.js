@@ -195,6 +195,7 @@ const livingMaterials=(c,s)=>Math.min(materialCap(c,s),s.lm||0);
 const ringMelodyName='以人體奏響的旋律';
 const ringMelodyPartner={ring:'albina',albina:'ring'};
 const albinaFascia=s=>!!s.albinaFascia||livingMaterials('albina',s)>=5;
+const ALBINA_CHANGE_SOUND='assets/audio/sfx/characters/change_albina.mp3';
 const materialName=m=>CHARS[m.c].n;
 function addLivingMaterials(c,s,amount){
   const before=livingMaterials(c,s);
@@ -283,7 +284,7 @@ function albinaImmersionTargets(r,i){
     s.sealT>0||s.stun>0||kiraCardLocked(r,i)||moves[r.round+'_'+i]||envSilent(r)||!timeActionOpen(r,i))return [];
   return alliedSeats(r,i).filter(j=>r.hp[j]>0&&RING_MATERIAL_CAPS[r.chars[j]]);
 }
-function applyAlbinaImmersion(r,i,j){
+function applyAlbinaImmersion(r,i,j,soundCues=[]){
   const own=r.st[i],target=r.st[j],c=r.chars[j],self=i===j,limit=self?3:2;
   own.albinaFascia=true;
   own.lm=livingMaterials('albina',own)-1;
@@ -294,7 +295,10 @@ function applyAlbinaImmersion(r,i,j){
     r.hp[j]=healedHp(r.hp[j],characterMaxHp(r,j,c,target),envHeal(r,healingGain(target,gain)),c,target);
   }
   const log=[`${r.seats[i].name} 發動【${ALBINA_IMMERSION}】消耗1層活體材料，${r.seats[j].name} 的活體材料上限＋${limit}，獲得${gain}層`];
-  if(!hadWork&&ringWorks[c](target))log.push(`${r.seats[j].name} 獲得〔作品名-${c==='ring'?'提比婭':'法西婭'}〕`);
+  if(!hadWork&&ringWorks[c](target)){
+    log.push(`${r.seats[j].name} 獲得〔作品名-${c==='ring'?'提比婭':'法西婭'}〕`);
+    if(c==='albina')soundCues.push({seat:j,file:ALBINA_CHANGE_SOUND});
+  }
   return log;
 }
 function albinaImmersionUI(i){
@@ -767,6 +771,7 @@ function gainSoraPressure(s){
   return s.soraPressure>before;
 }
 const soraAttackFile=s=>`assets/audio/sfx/characters/attack_sora${s?.soraEgo?'2':''}.mp3`;
+const SORA_CHANGE_SOUND='assets/audio/sfx/characters/change_sora.mp3';
 const soraPressureName=s=>soraStrongPressure(s)?'強烈的壓迫感':'壓迫感';
 const SORA_ULTIMATE='聆聽一切 希冀一切 用這雙手完成一切';
 const SORA_ERASE='代行：抹殺-本望';
@@ -775,11 +780,12 @@ const soraStanceThreshold=(hp,max)=>hp>0&&hp<=max*.4;
 function recordSoraStanceHealth(s,hp,max){
   if(s?.soraStanceUnlocked===false&&soraStanceThreshold(hp,max))s.soraStanceUnlocked=true;
 }
-function unlockSoraEgo(s,round,name,log){
+function unlockSoraEgo(s,r,i,log,soundCues){
   if(s.soraEgo||commandLevel(s)<2)return;
   s.soraEgo=1;
-  s.soraPressureRound=round;
-  log.push(`${name} 達到指令解放二階，自動解放【綻放E.G.O.::代行】`);
+  s.soraPressureRound=r.round;
+  log.push(`${r.seats[i].name} 達到指令解放二階，自動解放【綻放E.G.O.::代行】`);
+  soundCues.push({seat:i,file:SORA_CHANGE_SOUND});
 }
 const SORA_ACTIVES={
   erase:{n:SORA_ERASE,can:(r,i,s)=>s.soraEgo&&soraPressureCount(s)>=SORA_PRESSURE_CAP,fx:(r,i)=>runSoraStrike(r,i,false)},
@@ -3937,7 +3943,7 @@ function mirrorChoiceUI(){if(!mirrorPending())return'';const Q=room.mirrorChoice
   return presentBattlePopup(`<div id="mirrorModal" class="perfect-duel-modal mirror-modal" tabindex="-1" onkeydown="d25DialogKey(event)" role="dialog" aria-modal="true" aria-labelledby="mirrorTitle"><div class="mirror-content"><div class="mirror-heading"><img src="${charArtSrc('yisang','left')}" data-k="yisang" data-p="left" data-s="0" onerror="imgFb(this)" alt="李箱"><div><small>李箱 · 第${shownRound()}回合</small><h2 id="mirrorTitle">${title}</h2><p>${mine?Q.search?'從完整可用事件清單選擇一個鏡世界。':'從四個鏡世界中選擇一個額外事件。':`等待 ${esc(room.seats[Q.seat].name)} 選擇鏡世界…`}</p></div></div><div class="mirror-options">${Q.options.map(id=>`<button type="button" class="mirror-option" ${mine?'':'disabled'} onclick="chooseMirror('${id}')"><b>${ENV_EVENTS[id].icon} ${esc(ENV_EVENTS[id].n)}</b><span>${esc(ENV_EVENTS[id].d)}</span></button>`).join('')}</div><p class="mirror-note">選擇期間全員行動與倒數暫停。選定事件與原場地並存。</p></div></div>`,'mirror');
 }
 function beginRound(rm){initTeaflower(rm);if(rm.kiraRelays)rm={...rm,kiraRelays:rm.kiraRelays.filter(x=>x.round===rm.round),kiraNoPlay:Object.fromEntries(Object.entries(rm.kiraNoPlay||{}).filter(([i,round])=>round===rm.round))};if(isoPending(rm))return rm;rm=prepareValorantShop(rm);if(valorantShopPending(rm))return rm;return initTeaflower(refreshTimeClocks(syncDrunkHands(beginDrunkTurn(syncBattleHealth(beginWardenTurn(beginRoundState(rm)))))))}
-function beginRoundState(rm){if(valorantShopPending(rm)||mirrorPending(rm))return rm;rm=beginEnvironment(rm);if(rm.status!=='playing'||isoPending(rm))return rm;
+function beginRoundState(rm){if(valorantShopPending(rm)||mirrorPending(rm))return rm;const previousInstantFxId=rm.instantFx?.id;rm=beginEnvironment(rm);if(rm.status!=='playing'||isoPending(rm))return rm;
   // 延遲烈日可能殺死剛選好的輪值玩家，即使舊配對仍存活也須先更新輪值。
   if(!(rm.hp[rm.turn]>0)){let turn=rm.turn;
     if(rm.cfg.boss)turn=rm.hp[0]>0?0:2;
@@ -3953,7 +3959,7 @@ function beginRoundState(rm){if(valorantShopPending(rm)||mirrorPending(rm))retur
   if(rm.chars?.some(commandUser)){st=rm.st.map(x=>({...x,cmd:null}));
     pair.forEach(t=>{if(commandUser(rm.chars[t])&&rm.hp[t]>0&&!(rm.st[t].sealT>0)){const pool=rm.cfg.open>0?rm.up[t]:rm.hands[t];if(pool&&pool.length)st[t].cmd=rnd(pool)}})}
   if(rm.chars&&rm.chars.includes('lei')){st=st.map(x=>({...x}));pair.forEach(t=>{if(rm.chars[t]==='lei'&&rm.hp[t]>0&&!(st[t].sealT>0)&&!st[t].leiInit){st[t].hu=8;st[t].leiInit=1}})}
-  const dhLog=[];let team=rm.team;
+  const dhLog=[],soundCues=[];let team=rm.team;
   beginRenTurn({...rm,st,pair},dhLog);
   if(rm.chars?.includes('moses')){st=JSON.parse(JSON.stringify(st));rm.seats.forEach((_,i)=>{const s=st[i];if(rm.chars[i]!=='moses'||rm.hp[i]<=0||s.sealT>0||s.smokeRound===rm.round)return;s.smokeRound=rm.round;(s.smokeCrimson?['crimson']:['red','purple','white']).forEach(color=>addMosesSmoke(s,color,1,dhLog,rm.seats[i].name,'回合開始'))})}
   if(rm.team){team=JSON.parse(JSON.stringify(rm.team));team.forEach((t,i)=>{const m=t.find(x=>x.c==='sunflower'&&!x.dead);if(!m)return;const gain=1+Math.floor(Math.random()*3);m.st.sun=(m.st.sun||0)+gain;dhLog.push(`${rm.seats[i].name} 的向日葵獲得 ${gain} 點陽光（共 ${m.st.sun}）`)})}
@@ -3964,11 +3970,15 @@ function beginRoundState(rm){if(valorantShopPending(rm)||mirrorPending(rm))retur
     }
     if(c!=='sora')return;
     if(s.soraPressure>SORA_PRESSURE_CAP)s.soraPressure=soraPressureCount(s);
-    unlockSoraEgo(s,rm.round,rm.seats[i].name,dhLog);
+    unlockSoraEgo(s,rm,i,dhLog,soundCues);
     if(s.sealT>0||!soraStrongPressure(s)||rm.round-(s.soraPressureRound??rm.round)<2)return;
     s.soraPressureRound=rm.round;
     if(gainSoraPressure(s))dhLog.push(`${rm.seats[i].name} 的空自動獲得1層強烈的壓迫感（共${s.soraPressure}層）`);
   });
+  if(soundCues.length){
+    const current=rm.instantFx,roundFx=current?.id!==previousInstantFxId?current:null;
+    rm={...rm,instantFx:{...roundFx,id:roundFx?.id??((current?.id||0)+1),soundCues:[...(roundFx?.soundCues||[]),...soundCues]}};
+  }
   if(rm.chars&&rm.chars.includes('heathcliff')){st=st.map(x=>({...x}));pair.forEach(i=>{if(rm.chars[i]!=='heathcliff'||rm.hp[i]<=0||(st[i].sealT||0)>0)return;st[i].shieldSuit=rnd(['S','C','D','H']);dhLog.push(`${rm.seats[i].name} 獲得隨機花色盾：${SU[st[i].shieldSuit]}`)})}
   if(rm.chars&&rm.chars.includes('card_ish')&&rm.round===rm.roundBase){st=st.map(x=>({...x}));pair.forEach(i=>{if(rm.chars[i]!=='card_ish'||st[i].ishSet)return;const counts={S:0,C:0,H:0,D:0};(rm.hands[i]||[]).forEach(c=>counts[c[0]]++);const top=Math.max(...Object.values(counts)),choices=Object.keys(counts).filter(s=>counts[s]===top);st[i].ishSet=rnd(choices);dhLog.push(`${rm.seats[i].name} 依手牌最多的花色獲得【組札－${SU[st[i].ishSet]}】`)})}
   if(rm.chars&&rm.chars.includes('card_ish')){st=st.map(x=>({...x}));rm.seats.forEach((_,i)=>{if(rm.chars[i]!=='card_ish'||rm.hp[i]<=0||st[i].sealT>0||!st[i].dualColor||st[i].ishExtraRound===rm.round)return;rollIshExtra(st[i],rm.round);dhLog.push(`${rm.seats[i].name} 的【雙色】本回合額外組札為${SU[st[i].ishExtra]}`)})}
@@ -4255,7 +4265,10 @@ function resolveBattle(rm0,mv,gs,sk,swaps,extra){if(wardenEndingPending(rm0))ret
     const receive=(m,count)=>{
       const hadWork=ringWorks[m.c](m.st),gain=addLivingMaterials(m.c,m.st,count);
       if(gain>0)log.push(`${materialName(m)} 獲得 ${gain} 層活體材料`);
-      if(!hadWork&&ringWorks[m.c](m.st))log.push(`${materialName(m)} 獲得〔作品名-${m.c==='ring'?'提比婭':'法西婭'}〕`);
+      if(!hadWork&&ringWorks[m.c](m.st)){
+        log.push(`${materialName(m)} 獲得〔作品名-${m.c==='ring'?'提比婭':'法西婭'}〕`);
+        if(m.c==='albina')soundCues.push({seat:m.i,file:ALBINA_CHANGE_SOUND});
+      }
       if(m.c==='ring'&&m.st.ringAesthetic&&gain>0&&m.hp>0){
         const heal=envHeal(rm,healingGain(m.st,gain)),cap=characterMaxHp(rm0,m.i,m.c,m.st),after=healedHp(m.hp,cap,heal,m.c,m.st,log,materialName(m));
         setRingHp(arr,m,after);
@@ -4589,7 +4602,7 @@ const fxStart=damage.length,combatStart=combat.length,n=nut[t];const finish=()=>
     if(group){
       s.grace=Math.min(9,(s.grace||0)+3);
       log.push(`${nm(a)} 的指令解放升至${commandLevel(s)}階`);
-      unlockSoraEgo(s,rm.round,nm(a),log);
+      unlockSoraEgo(s,rm,a,log,soundCues);
     }else{
       s.soraPressure=0;
       s.karma=0;
@@ -5114,7 +5127,7 @@ const fxStart=damage.length,combatStart=combat.length,n=nut[t];const finish=()=>
         st[i].grace=Math.min(9,(st[i].grace||0)+g);
         if(ok&&c==='sora'&&soraRienAllies({...rm0,st,hp,team:tcl},i).some(ally=>ally.hp>0))addSan(i,5);
         log.push(`${nm(i)} 使用指令牌（${ok?'成功':'失敗'}），獲得 ${g} 層指令加護（共 ${st[i].grace}）`);
-        if(c==='sora')unlockSoraEgo(st[i],rm.round,nm(i),log)}
+        if(c==='sora')unlockSoraEgo(st[i],rm,i,log,soundCues)}
       else if(!st[i].noKarma){st[i].karma=(st[i].karma||0)+1;log.push(`${nm(i)} 未使用指令牌，業【福爾圖娜】+1（共 ${st[i].karma}）`)}}
     if(c==='val'){
       if(P[i]&&rm.st[i].heat>0){st[i].heat--;if(!st[i].heat){st[i].eye=6;log.push(`${nm(i)} 過熱結束，恢復 6 層預知眼`)}}
@@ -5672,7 +5685,8 @@ function useD25(i,skillId,target){
 }
 function useS(i,key,renKey,choice,teaWater,immersion){const active=key?soraActive(room,i,key):null,ren=renKey&&renActive(room,i,renKey,choice);if(wardenJudgmentArmed()||wardenPaused()||isoPending()||valorantShopPending()||mirrorPending()||envSilent(room)||environmentTradePending()||(immersion!==undefined?!albinaImmersionTargets(room,i).includes(immersion):teaWater?!teaWaterAvailable(room,i):renKey?!ren:key?!active:!sAvail(i))||!timeActionOpen(room,i))return;const S=active||CHARS[room.chars[i]].ss,r=JSON.parse(JSON.stringify(room)),o=battleOpponent(r,i),nm=n=>r.seats[n].name,lock=`instant_${r.round}_${i}`;busy=lock;
   try{const originalMember=r.act?.[i]??-1,originalChar=r.chars[i],originalPair=[...r.pair];if(!active&&!ren&&!teaWater&&immersion===undefined){r.cp=[...(r.cp||r.seats.map(()=>0))];r.cp[i]-=S.cost;r.st[i].sRound=r.round;}
-    const L=immersion!==undefined?applyAlbinaImmersion(r,i,immersion):teaWater?applyTeaWater(r,i):ren?applyRenActive(r,i,renKey,choice):[`${nm(i)} 發動【${S.n}】${S.cost?`（-${S.cost} CP）`:''}`];
+    const soundCues=[],L=immersion!==undefined?applyAlbinaImmersion(r,i,immersion,soundCues):teaWater?applyTeaWater(r,i):ren?applyRenActive(r,i,renKey,choice):[`${nm(i)} 發動【${S.n}】${S.cost?`（-${S.cost} CP）`:''}`];
+    if(soundCues.length)r.instantFx={id:(r.instantFx?.id||0)+1,seat:i,soundCues};
     if(active){
       const chars=[...r.chars],result=S.fx(r,i,r.st[i]);
       if(result){
