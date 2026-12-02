@@ -2050,10 +2050,14 @@ function flushFsfuSnipeArt(e,source){
   const rect=portrait.getBoundingClientRect();
   if(!rect.width||!rect.height||rect.bottom<=0||rect.top>=window.innerHeight){playSfxAudio(FSFU_SPECIAL_SOUND);return}
   const key=`${e.source}:${e.sourceMember}`,pos=portrait.dataset.p==='right'?'right':'left';
-  const art=document.createElement('img'),scale=Math.min(rect.width/879,rect.height/868)*863/128;
+  const art=document.createElement('img'),portraitScale=Math.min(rect.width/879,rect.height/868);
+  // 以立繪的人物位置為基準，蹲姿高度約為站姿的四分之三。
+  const scale=portraitScale*863*.75/128;
   const actorX=pos==='left'?75:442;
+  const standingX=rect.left+rect.width/2+(pos==='left'?-210:210)*portraitScale;
+  const feetY=rect.bottom-4*portraitScale;
   art.className='fsfu-snipe-art';art.alt='';art.setAttribute('aria-hidden','true');
-  art.style.cssText=`left:${rect.left+rect.width/2-actorX*scale}px;top:${rect.bottom-267*scale}px;width:${517*scale}px;height:${300*scale}px`;
+  art.style.cssText=`left:${standingX-actorX*scale}px;top:${feetY-267*scale}px;width:${517*scale}px;height:${300*scale}px`;
   fsfuSnipeVisuals.get(key)?.finish();
   const finish=()=>{
     if(fsfuSnipeVisuals.get(key)!==visual)return;
