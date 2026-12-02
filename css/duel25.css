@@ -728,8 +728,24 @@ details.box > summary + div { padding: 0 21px 21px; }
 .draft-badge{padding:2px 6px;border-radius:999px;background:color-mix(in srgb,var(--acc) 16%,var(--card));color:var(--fg);font-size:10px;font-weight:700}
 .draft-desc{display:-webkit-box;min-height:3.9em;margin-top:7px;overflow:hidden;color:var(--mut);font-size:11px;line-height:1.3;-webkit-box-orient:vertical;-webkit-line-clamp:3}
 .draft-picked-label{position:absolute;top:8px;right:8px;padding:4px 7px;border-radius:999px;background:#161b21e8;color:#fff;font-size:11px;font-weight:800}
-@media(max-width:700px){.draft-teams,.draft-teams:has(>.draft-team:nth-child(3)){grid-template-columns:1fr}.draft-team-slots{grid-template-columns:repeat(3,minmax(0,1fr))}.draft-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.draft-art{height:clamp(104px,32vw,145px)}.draft-card-info{padding:8px}.draft-card-name{font-size:14px}.draft-desc{font-size:10px;min-height:3.9em}}
-@media(max-width:380px){.draft-grid{grid-template-columns:1fr}.draft-option{display:grid;grid-template-columns:94px minmax(0,1fr);align-items:stretch}.draft-art{height:100%;min-height:125px}.draft-card-info{align-self:center}.draft-desc{min-height:0}}
+@media(max-width:700px){
+  .draft-teams,.draft-teams:has(>.draft-team:nth-child(3)){grid-template-columns:1fr}
+  .draft-grid{grid-template-columns:repeat(2,minmax(0,1fr));grid-auto-rows:1fr;gap:8px}
+  .draft-art{flex:none;height:clamp(104px,32vw,145px)}
+  .draft-card-info{min-width:0;padding:8px}
+  .draft-card-name{font-size:14px;overflow-wrap:anywhere}
+  .draft-desc{font-size:10px}
+  .draft-pick{height:110px;flex-direction:column;gap:4px;text-align:center}
+  .draft-pick img{width:100%;height:44px;flex:0 0 44px}
+  .draft-pick-name{width:100%}
+}
+@media(max-width:380px){
+  .draft-grid{grid-template-columns:minmax(0,1fr)}
+  .draft-option{display:grid;grid-template-columns:94px minmax(0,1fr);align-items:stretch}
+  .draft-art{position:relative;height:auto;min-height:125px}
+  .draft-art img{position:absolute;inset:0}
+  .draft-card-info{align-self:center}
+}
 
 /* ========================================================
    二十五之刻 垂直計量表 & 完美決鬥 / 25絕技 UI

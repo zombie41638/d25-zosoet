@@ -635,7 +635,7 @@ const renMarkName=mark=>mark.c4?'落星一轟-C4':'落星一殺-劍痕';
 const alliedSeats=(r,i)=>r.cfg.boss&&i!==1?[0,2]:[i];
 
 CHARS.ren={n:'蓮',t:'',f:'bus',
-  d:'【整劍-靜念】參戰回合結束時，未受傷及未造成傷害各得1層月下青刀，兩項皆達成額外再得1層，上限10。【精神一到】持有至少5層時，每次參戰回合開始獲得青刀層數÷3向下取整的護盾，青刀護盾上限3。至少5層可用【無名斬】，本回合強壯2，冷卻1回合。滿10層可用【落星一殺】，花5層標記目前對手，指定對手接下來第1、2或3次參戰結算。對手打出可格擋的方塊可擋下，否則受到基礎5點單方面攻擊並獲得1層易損。【為繼承星名之修行】無名斬當回合的出牌可替同隊地彗星累積順行或逆行。友軍地彗星倒下時，蓮獲得〔傳承〕，提供強壯1。',
+  d:'【整劍-靜念】參戰回合結束時，未受傷及未造成傷害各得1層月下青刀，兩項皆達成額外再得1層，上限10。【精神一到】持有至少5層時，每次參戰回合開始獲得青刀層數÷3向下取整的護盾。至少5層可消耗1層發動【無名斬】，本回合強壯2，冷卻1回合。滿10層可用【落星一殺】，花5層標記目前對手，指定對手接下來第1、2或3次參戰結算。對手打出可格擋的方塊可擋下，否則受到基礎5點單方面攻擊並獲得1層易損。【為繼承星名之修行】無名斬當回合的出牌可替同隊地彗星累積順行或逆行。友軍地彗星倒下時，蓮獲得〔傳承〕，提供強壯1。',
   d25Skills:[
     {id:1,name:REN_SPACE,type:'進攻型',desc:'對所有存活敵人含後備造成5次基礎2點的單方面攻擊，並施加1層易損。',instantFx:(r,i)=>{
       const next=resolve(r,{},null,null,null,{renSpace:i}),result=next.instantResult;
@@ -643,7 +643,7 @@ CHARS.ren={n:'蓮',t:'',f:'bus',
       Object.assign(r,next);
       return result;
     }},
-    {id:2,name:'現代劍術-C4炸藥：「媽，這比刀好用多了」',type:'輔助型',desc:'將落星一殺改為落星一轟。消耗3層月下青刀，施加不會自然消失的C4標記。雙方出牌前可指定在本回合引爆，基礎傷害15，觸發後移除標記。',instantFx:(r,i)=>{
+    {id:2,name:'現代劍術-C4炸藥：「媽，這比刀好用多了」',type:'輔助型',desc:'將落星一殺改為落星一轟。消耗3層月下青刀，施加永久保留的C4標記，直到蓮手動引爆。雙方出牌前可指定在本回合引爆，基礎傷害15，觸發後移除標記。',instantFx:(r,i)=>{
       r.st[i].renC4=1;
       return '【落星一殺】升級為【落星一轟】。';
     }}
@@ -652,11 +652,11 @@ CHARS.ren={n:'蓮',t:'',f:'bus',
 function grantRenShield(s,name,log){
   if(s.sealT>0||renBlue(s)<5)return;
   normalizeShield(s);
-  const gain=Math.min(3-(s.renShield||0),Math.floor(renBlue(s)/3));
+  const gain=Math.min(3-s.shield,Math.floor(renBlue(s)/3));
   if(gain<=0)return;
   addShield(s,gain,true);
   s.renShield=(s.renShield||0)+gain;
-  log.push(`${name} 的蓮【精神一到】獲得${gain}點護盾（此效果共${s.renShield}/3）`);
+  log.push(`${name} 的蓮【精神一到】獲得${gain}點護盾`);
 }
 
 function beginRenTurn(r,log){
@@ -730,10 +730,10 @@ function renActiveUI(i){
   if(room.chars[i]!=='ren')return '';
   const s=room.st[i],target=battleOpponent(room,i);
   const delayId='ren-mark-delay';
-  const nameless=renActive(room,i,'nameless')?'<button type="button" onclick="playRen(\'nameless\')">無名斬</button>':'';
+  const nameless=renActive(room,i,'nameless')?'<button type="button" title="消耗1層月下青刀" onclick="playRen(\'nameless\')">無名斬</button>':'';
   const mark=renActive(room,i,'mark',1)?(s.renC4?
     '<button type="button" onclick="playRen(\'mark\',0)">落星一轟</button>':
-    `<label for="${delayId}">劍痕結算<select id="${delayId}" onchange="renMarkDelay=Number(this.value)">${[1,2,3].map(n=>`<option value="${n}" ${n===renMarkDelay?'selected':''}>對手第${n}次參戰</option>`).join('')}</select></label><button type="button" onclick="playRen('mark',renMarkDelay)">${REN_SLASH}</button>`):'';
+    `<label for="${delayId}">劍痕結算<select id="${delayId}" onchange="renMarkDelay=Number(this.value)">${[1,2,3].map(n=>`<option value="${n}" ${n===renMarkDelay?'selected':''}>下${n}回合</option>`).join('')}</select></label><button type="button" onclick="playRen('mark',renMarkDelay)">${REN_SLASH}</button>`):'';
   const detonate=(room.st[target]?.renMarks||[]).filter(m=>renActive(room,i,'detonate',m.id)).map((m,k)=>
     `<button type="button" onclick="playRen('detonate',${m.id})">引爆C4${k?' #'+(k+1):''}</button>`).join('');
   return nameless+mark+detonate;
@@ -748,24 +748,24 @@ function playRen(key,choice){
 function applyRenActive(r,i,key,choice){
   const s=r.st[i],name=r.seats[i].name,log=[];
   if(key==='nameless'){
+    s.renBlue-=1;
     s.renNamelessCd=2;
     s.renNamelessRound=r.round;
     s.fx.push({k:'s',n:2,t:1,source:'renNameless'});
-    log.push(`${name} 發動【無名斬】，本回合獲得強壯2`);
+    log.push(`${name} 消耗1層月下青刀發動【無名斬】，本回合獲得強壯2`);
     return log;
   }
   const target=battleOpponent(r,i),enemy=r.st[target];
   if(key==='detonate'){
     enemy.renMarks.find(m=>m.id===choice).armed=r.round;
-    log.push(`${name} 指定 ${r.seats[target].name} 的〔落星一轟-C4〕本回合結算`);
     return log;
   }
   const c4=!!s.renC4,cost=c4?3:5;
   s.renBlue-=cost;
   r.renMarkSeq=(r.renMarkSeq||0)+1;
-  const mark={id:r.renMarkSeq,by:i,member:r.act?.[i]??-1,placed:r.round,c4,remaining:c4?0:choice};
+  const mark={id:r.renMarkSeq,by:i,member:r.act?.[i]??-1,c4,...(c4?{}:{placed:r.round,remaining:choice})};
   (enemy.renMarks||(enemy.renMarks=[])).push(mark);
-  log.push(`${name} 發動【${c4?REN_C4:REN_SLASH}】，消耗${cost}層月下青刀，對 ${r.seats[target].name} 施加〔${renMarkName(mark)}〕${c4?'':`，於目標接下來第${choice}次參戰結算`}`);
+  log.push(`${name} 發動【${c4?REN_C4:REN_SLASH}】，消耗${cost}層月下青刀，對 ${r.seats[target].name} 施加〔${renMarkName(mark)}〕`);
   return log;
 }
 CHARS.xichn={n:'賈惜春',t:'',f:'bus',img:'xichun',sfx:'xichun',d:'【Limbus陣營】【余桓】有存活且可上場的後備時，受到非斬殺傷害後生命低於目前最大生命50%，本次生命固定為50%（向上取整），立即隨機換上後備，不耗換人次數，每場一次；連擊後續打到接替角色。【始動】3v3中，玩家參與戰鬥的回合結束時，後備惜春獲得1層待，上限5。登場消耗全部待，對目前對手發動一次min(待,3)點固定傷害單方面攻擊，不受威力增減影響；5層改攻擊全體敵人含後備，只剩一名敵人時沿用群攻翻倍。【切磋琢春】初始虛弱3、易損3、自身紅心治療衰減5，生命上限為基礎血量0.7倍。場上黑牌整次實際傷害總和>5、紅心成功回血、成功反擊整次傷害>5、成功斷補，分別推進威力、紅心治療、防護、生命路線。防護效果依序為易損3＞易損2＞易損1＞無效果＞守護1＞守護2＞守護3。每條路線每回合他人達成最多1階，自己達成共2階，後備也能成長；各路最高6階。生命倍率依序0.7／0.8／0.9／1／1.1／1.2／1.3，向上取整，增加上限時同步增加目前生命差額。25絕技：【醉睡浪浪春】（對目前對手造成基礎15點傷害，施加1回合麻痺）、【智 勇 仁】（四條成長路線各前進3階）。',
@@ -2230,13 +2230,13 @@ function stTxt(i){if(!room.st)return'';if(envSilent(room))return environmentStat
   if(commandUser(c)){const g=st.grace||0,lv=commandLevel(st),hidden=st.cmdAddict&&rd()!==i;o.push(tip('✨',`加護×${g}${lv?`（解放${lv}）`:''}`,'指令牌成功獲得3層、失敗獲得1層；3/6/9層分別解放，提供強壯與守護。')+'　'+tip('☯',`業×${st.karma||0}${st.noKarma?'（停止累積）':''}`,'未使用指令牌時累積；每2層增加1易損，每3層增加1虛弱。')+(st.repUsed?tip('⚡','Replica已使用','Furioso-Replica 每場遊戲只能發動一次。'):'')+(st.cmd?`　${tip('🔷',hidden?'指令牌已隱藏':`指令牌 ${cs(st.cmd)}`,hidden?'指令成癮：指令牌僅持有者可見。':'使用這張牌會依效果成功或失敗累積指令加護。')}`:''))}
   if(c==='ren'){
     o.push(tip('⚔',`月下青刀 ${renBlue(st)}/${REN_BLUE_CAP}`,'參戰回合未受傷及未造成傷害各加1層，兩項皆達成共加3層。扣到護盾也算傷害。'));
-    if(st.renShield)o.push(tip('🛡',`精神一到 ${st.renShield}/3`,'由精神一到提供的剩餘護盾。'));
+    if(st.renShield)o.push(tip('🛡',`精神一到 ${st.renShield}`,'由精神一到提供的剩餘護盾。'));
     if(st.renNamelessCd>0)o.push(tip('⚔','無名斬','冷卻期間暫不可用。'));
     if(st.renInheritance)o.push(tip('✦','傳承','同隊地彗星倒下後取得，永久強壯1。'));
   }
   for(const mark of st.renMarks||[]){
-    const detail=mark.c4?(mark.armed===room.round?'本回合引爆':'等待蓮指定引爆'):`剩${mark.remaining}次參戰`;
-    o.push(tip('✦',`${renMarkName(mark)}（${detail}）`,'結算時可用有效的方塊牌格擋。觸發後移除。'));
+    const detail=mark.by===rd()?(mark.c4?(mark.armed===room.round?'本回合引爆':'等待蓮指定引爆'):`剩${mark.remaining}回合`):'';
+    o.push(tip('✦',renMarkName(mark)+(detail?`（${detail}）`:''),'只計被標記角色的參戰回合。結算時可用有效的方塊牌格擋，觸發後移除。'));
   }
   if(c==='sora'){
     if(st.soraEgo)o.push(tip('✦',`${soraPressureName(st)}×${soraPressureCount(st)}`,`造成傷害時獲得1層，上限${SORA_PRESSURE_CAP}層。達${SORA_PRESSURE_CAP}層可發動代行：抹殺-本望。`+(soraStrongPressure(st)?'每層給予2層強壯，每隔一回合自動獲得1層。':'')));
@@ -4777,7 +4777,7 @@ function useS(i,key,renKey,choice,teaWater){const active=key?soraActive(room,i,k
         r.instantFx={id:(r.instantFx?.id||0)+1,seat:i,chars,...result};
       }
     }else if(!ren&&!teaWater&&S.fx){const m=S.fx(r,i,o);if(m)L.push(m)}
-    returnBattleMoves(r,(r.act?.[i]??-1)!==originalMember||r.chars[i]!==originalChar?-1:i,L,active?originalPair:r.pair);r.sLog=L;syncEnvironmentTeam(r);if(r.cfg.time)r.deadline=Date.now()+r.cfg.time*1000;db.doc(`rooms/${code}/moves/s${r.round}_${i}`).set(null);save(r);
+    returnBattleMoves(r,(r.act?.[i]??-1)!==originalMember||r.chars[i]!==originalChar?-1:i,L,active?originalPair:r.pair);r.sLog=renKey==='detonate'?[...(r.sLog||[]),...L]:L;syncEnvironmentTeam(r);if(r.cfg.time)r.deadline=Date.now()+r.cfg.time*1000;db.doc(`rooms/${code}/moves/s${r.round}_${i}`).set(null);save(r);
   }finally{if(busy===lock)busy=''}tick();
 }
 const sAvail=s=>{const C=CHARS[room.chars[s]],S=C&&C.ss;return !envSilent(room)&&S&&cpOf(s)>=S.cost&&(S.repeat||room.st[s].sRound!==room.round)&&!(room.st[s].sealT>0)&&!(room.st[s].stun>0)&&(!S.can||S.can(room,s))};
@@ -5025,8 +5025,23 @@ const snapCol=p=>({docs:Object.keys(store).filter(k=>direct(k,p)).map(k=>({id:k.
 function notify(path){subs.slice().forEach(x=>{if(x.t==='d'?x.p===path:direct(path,x.p))x.fn(x.t==='d'?snapDoc(x.p):snapCol(x.p))})}
 // 向日葵的牌面只透過既有私有訊息傳送；公開開花資料僅保留識別碼與層數。
 function teaPublicState(r){if(!r?.teaflower)return r;const next={...r,teaflower:JSON.parse(JSON.stringify(r.teaflower))};next.teaflower.cards.forEach((cards,i)=>cards.forEach(c=>{if(c.sunId&&!(r.env?.publicSun?.[i]||[]).some(x=>x.id===c.sunId))delete c.card}));next.teaflower.blooms.forEach((marks,i)=>marks.forEach(m=>{if(m.privateCard&&!next.teaflower.cards[i].some(c=>c.id===m.id&&c.card))delete m.card}));return next}
-const teaPublicPacket=m=>m.full?{...m,full:Object.fromEntries(Object.entries(m.full).map(([p,d])=>[p,teaPublicState(d)]))}:m.d?.teaflower?{...m,d:teaPublicState(m.d)}:m;
-const bcast=m=>conns.forEach(c=>{try{c.send(teaPublicPacket(m))}catch(e){}});
+// 房主保留原始倒數，只有施加標記的玩家會收到完整標記。
+function peerRoomState(data,viewerId){
+  if(data?.renSkill==='detonate')return null;
+  if(data?.renSkill==='mark'&&Object.hasOwn(data,'choice')){
+    const {choice,...publicMove}=data;
+    return publicMove;
+  }
+  const r=teaPublicState(data);
+  if(!r?.renMarkSeq||!r.st)return r;
+  const viewer=viewerId?r.seats.findIndex(seat=>seat.id===viewerId):-1;
+  const mask=s=>s.renMarks?.length?{...s,renMarks:s.renMarks.map(m=>m.by===viewer?m:{id:m.id,c4:m.c4})}:s;
+  return {...r,st:r.st.map(mask),...(r.team?{team:r.team.map(team=>team.map(m=>({...m,st:mask(m.st)})))}:{})};
+}
+const peerPacket=(m,viewerId)=>m.full
+  ?{...m,full:Object.fromEntries(Object.entries(m.full).map(([p,d])=>[p,peerRoomState(d,viewerId)]))}
+  :{...m,d:peerRoomState(m.d,viewerId)};
+const bcast=m=>conns.forEach(c=>{try{c.send(peerPacket(m,c.uid))}catch(e){}});
 function send(p,d){if(wardenPaused()&&!wardenContinuePending()&&!wardenJudgmentChoicePending()&&typeof p==='string'&&p.startsWith(`rooms/${code}/moves/`))return;if(((isoPending()&&d!==null)||valorantShopPending()||mirrorPending())&&typeof p==='string'&&p.startsWith(`rooms/${code}/moves/`))return;d=JSON.parse(JSON.stringify(d));
   // 訂閱回呼可能立即推進階段，只傳送仍為最新狀態的一次寫入。
   if(isHost){if(!allowTimeMove(p,d)){setTimeout(tick,0);return}store[p]=d;notify(p);if(store[p]===d)bcast({p,d,hostTime:Date.now()})}else if(hostConn)hostConn.send({w:1,p,d})}
@@ -5036,7 +5051,7 @@ function netClose(){try{peer&&peer.destroy()}catch(e){}peer=null;conns=[];hostCo
 function netHost(c){return new Promise((res,rej)=>{isHost=true;peer=new Peer('d25-'+c);
   peer.on('open',()=>res());peer.on('error',rej);
   peer.on('connection',cn=>{
-    cn.on('open',()=>{conns.push(cn);cn.send(teaPublicPacket({full:store,hostTime:Date.now()}))});
+    cn.on('open',()=>{conns.push(cn);cn.send(peerPacket({full:store,hostTime:Date.now()},cn.uid))});
     cn.on('data',m=>{if(m&&m.privateRequest){handlePrivateRequest(cn,m.privateRequest);return}if(m&&m.w){if(((isoPending()&&m.d!==null)||valorantShopPending()||mirrorPending()||environmentTradePending())&&typeof m.p==='string'&&m.p.startsWith(`rooms/${c}/moves/`))return;const prefix=`rooms/${c}/joins/`;if(typeof m.p==='string'&&m.p.startsWith(prefix)){const joining=m.p.slice(prefix.length);if(cn.uid&&cn.uid!==joining)return;cn.uid=joining}if((wardenContinuePending()||wardenJudgmentChoicePending())&&!cn.uid&&typeof m.p==='string'&&m.p.startsWith(`rooms/${c}/moves/`))return;if(!cn.uid&&(m.d?.bomb||moves[String(m.p).split('/moves/')[1]]?.bomb))return;if(envActive(room,'cheer')&&/\/moves\/g\d+_\d+$/.test(String(m.p)))return;if(!allowTimeMove(m.p,m.d,cn.uid)){setTimeout(tick,0);return}store[m.p]=m.d;notify(m.p);if(store[m.p]===m.d)bcast({p:m.p,d:m.d,hostTime:Date.now()})}});
     cn.on('close',()=>{conns=conns.filter(x=>x!==cn);if(room?.cfg.warden){const i=room.seats.findIndex(s=>s.id===cn.uid);delete hostWardenPreviews[i];syncDrunkSight(room);render()}})})})}
 function netJoin(c){return new Promise((res,rej)=>{isHost=false;peer=new Peer();peer.on('error',rej);
