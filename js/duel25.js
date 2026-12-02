@@ -1343,10 +1343,10 @@ function valorantShopUI(i){
 }
 const bambooCanSkin=(st,card)=>!!(card&&'SC'.includes(card[0])&&(st.bambooAny||+card.slice(1)>=10));
 const baseImgK=k=>k==='heathcliff'&&room&&((room.chars&&room.st&&room.chars.some((c,i)=>c==='heathcliff'&&room.st[i].dullahan))||(room.team&&room.team.some(t=>t.some(m=>m.c==='heathcliff'&&m.st&&m.st.dullahan))))?'heathcliff2':(k==='rufo'&&room&&room.chars&&room.st&&room.chars.some((c,i)=>c==='rufo'&&room.st[i]&&(room.st[i].rufoWolf||0)>0)?'rufo2':(k==='verg'&&room&&((room.chars&&room.st&&room.chars.some((c,i)=>c==='verg'&&room.st[i].vergEgo))||(room.team&&room.team.some(t=>t.some(m=>m.c==='verg'&&m.st&&m.st.vergEgo))))?'verg2':(k==='sinclair'&&room&&room.team&&room.team.some(t=>t.some(m=>m.c==='sinclair'&&m.st&&m.st.noble))?'rouge2':(k&&CHARS[k]&&CHARS[k].img)||k||'default')));
-const imgK=(k,s)=>k==='albina'?albinaFascia(s||room?.st?.[room.chars?.indexOf('albina')]||{})?'albina2':'albina':k==='sora'?(s||room?.st?.[room.chars?.indexOf('sora')])?.soraEgo?'sora2':'sora':k==='spider'?spiderArt(s||room?.st?.[room.chars?.indexOf('spider')]):k==='warden'?((s||room?.st?.[1])?.wardenStage>=2?'warden2':'warden'):k==='kira'?kiraArt(s||room?.st?.[room.chars?.indexOf('kira')]):k==='firefu'?firefuArt(s||room?.st?.[room.chars?.indexOf('firefu')]):k==='lucio'?(s||room?.st?.[room.chars?.indexOf('lucio')])?.lucio25?'lucio2':'lucio':baseImgK(k);
+const imgK=(k,s)=>k==='rien'?(s||room?.st?.[room.chars?.indexOf('rien')])?.repUsed?'rien3':'rien':k==='albina'?albinaFascia(s||room?.st?.[room.chars?.indexOf('albina')]||{})?'albina2':'albina':k==='sora'?(s||room?.st?.[room.chars?.indexOf('sora')])?.soraEgo?'sora2':'sora':k==='spider'?spiderArt(s||room?.st?.[room.chars?.indexOf('spider')]):k==='warden'?((s||room?.st?.[1])?.wardenStage>=2?'warden2':'warden'):k==='kira'?kiraArt(s||room?.st?.[room.chars?.indexOf('kira')]):k==='firefu'?firefuArt(s||room?.st?.[room.chars?.indexOf('firefu')]):k==='lucio'?(s||room?.st?.[room.chars?.indexOf('lucio')])?.lucio25?'lucio2':'lucio':baseImgK(k);
 function rollIshExtra(s0,round){s0.ishExtra=rnd(['S','C','H','D'].filter(s=>s!==s0.ishSet));s0.ishExtraRound=round}
 const charArtDir=k=>`assets/images/characters/${({spider1:'spider',spider2:'spider',spider3:'spider',warden2:'warden',kira1:'kira',kira3:'kira',heathcliff2:'heathcliff',rouge2:'rouge',rufo2:'rufo',verg2:'verg',firefu1:'firefu',firefu2:'firefu',firefu3:'firefu',lucio2:'lucio',sora2:'sora',albina2:'albina'})[k]||k}`;
-const charArtSrc=(k,pos)=>k==='fsfu'||k==='fslu'?`assets/images/characters/${k}/char_${k}_${pos||'left'}1.gif`:['ren','xichun','drunk','lucio','sora','sora2','teaflower','mat','card_ish','val','tkt'].includes(k)?`${charArtDir(k)}/char_${k}_${pos||'left'}.gif${k==='sora2'?'?v=animated':''}`:['albina','albina2'].includes(k)?`${charArtDir(k)}/char_${k}_${pos||'left'}.png`:/^spider[123]?$/.test(k)?`${charArtDir(k)}/char_spider_${pos||'left'}${k==='spider3'?3:k==='spider2'?2:1}.${k==='spider3'?'gif':'png'}`:k==='warden2'?'assets/images/characters/warden/2.gif':k==='warden'?'assets/images/characters/warden/The_Warden_Idle_Animation.gif':/^kira[13]?$/.test(k)?`${charArtDir(k)}/char_kira_${pos||'left'}${k==='kira3'?'3.png':'1.gif'}`:k==='lkd'?`${charArtDir(k)}/char_lkd_${pos||'left'}1.gif`:k==='sad'?`${charArtDir(k)}/char_sad_${pos||'left'}1.gif`:k==='firefu1'?`${charArtDir(k)}/char_firefu1_${pos||'left'}.gif`:`${charArtDir(k)}/char_${k}${pos&&k!=='test'&&k!==TEST_DUMMY?'_'+pos:''}.png`;
+const charArtSrc=(k,pos)=>['rien','rien2','rien3'].includes(k)?`assets/images/characters/rien/char_rien_${pos||'left'}${k==='rien'?1:k.at(-1)}.gif`:k==='fsfu'||k==='fslu'?`assets/images/characters/${k}/char_${k}_${pos||'left'}1.gif`:['ren','xichun','drunk','lucio','sora','sora2','teaflower','mat','card_ish','val','tkt'].includes(k)?`${charArtDir(k)}/char_${k}_${pos||'left'}.gif${k==='sora2'?'?v=animated':''}`:['albina','albina2'].includes(k)?`${charArtDir(k)}/char_${k}_${pos||'left'}.png`:/^spider[123]?$/.test(k)?`${charArtDir(k)}/char_spider_${pos||'left'}${k==='spider3'?3:k==='spider2'?2:1}.${k==='spider3'?'gif':'png'}`:k==='warden2'?'assets/images/characters/warden/2.gif':k==='warden'?'assets/images/characters/warden/The_Warden_Idle_Animation.gif':/^kira[13]?$/.test(k)?`${charArtDir(k)}/char_kira_${pos||'left'}${k==='kira3'?'3.png':'1.gif'}`:k==='lkd'?`${charArtDir(k)}/char_lkd_${pos||'left'}1.gif`:k==='sad'?`${charArtDir(k)}/char_sad_${pos||'left'}1.gif`:k==='firefu1'?`${charArtDir(k)}/char_firefu1_${pos||'left'}.gif`:`${charArtDir(k)}/char_${k}${pos&&k!=='test'&&k!==TEST_DUMMY?'_'+pos:''}.png`;
 const isPvz=c=>!!(CHARS[c]&&CHARS[c].f==='pvz');
 const canDeploy=c=>!!CHARS[c]&&!isPvz(c);
 function rufoGroupFactor(r,i){if(!r.team)return 2;const targets=r.cfg.boss?(i===1?[0,2]:[1]):r.seats.map((_,j)=>j).filter(j=>j!==i),alive=targets.reduce((n,j)=>n+r.team[j].filter((m,k)=>canDeploy(m.c)&&(k===r.act[j]?r.hp[j]>0:!m.dead&&m.hp>0)).length,r.cfg.warden&&i!==1?wardenCandleAlive(r).length:0);return alive>=2?1:2}
@@ -2152,6 +2152,7 @@ function addCombatDamage(list,rm,source,damage,start=0,kind='',shieldBefore=0){
   });
 }
 function addCounterGuard(list,rm,source,seat){list.push({source,sourceMember:rm.team?rm.act[source]:-1,seat,member:rm.team?rm.act[seat]:-1,kind:'block',shield:true,amount:0,power:0,broken:false})}
+const RIEN_REPLICA_ART_MS=3000;
 const FSLU_ULTIMATE={duration:1750,shot:1100};
 const FIREFU_FLIGHT={flameStart:1850,flameEnd:3000,dash:3230,impact:3580,returnStart:3920,end:4500};
 const FIREFU_SKILL_GIF='assets/images/characters/firefu/skill3.gif';
@@ -2162,6 +2163,10 @@ function scheduleCombatFx(events,chars=room?.chars,quiet=false){
   for(const e of events||[]){
     if(e.kind==='fsfuSnipe'||e.kind==='fsluUltimate'){
       if(!quiet)out.push({...e,fx:e.kind,delay:0});
+      continue;
+    }
+    if(e.kind==='rienReplica'){
+      if(!quiet&&d25Now()-e.startedAt<RIEN_REPLICA_ART_MS)out.push({...e,fx:e.kind,delay:0});
       continue;
     }
     if(e.kind==='firefuFlight'){
@@ -2202,6 +2207,7 @@ function flushCombatFx(){
   syncFirefuFlightArt();
   syncFsfuSnipeArt();
   syncFsluUltimateArt();
+  syncRienReplicaArt();
   const events=combatFx.pending.splice(0);if(!events.length)return;
   holdWardenNailHp(events);
   const targets=Array.from(document.querySelectorAll('[data-damage-target]')),find=(seat,member)=>targets.find(el=>el.dataset.damageTarget===`${seat}:${member}`)||targets.find(el=>el.dataset.damageTarget===`${seat}:summary`),quiet=!!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
@@ -2209,6 +2215,7 @@ function flushCombatFx(){
   events.forEach(e=>{const target=find(e.seat,e.member),source=find(e.source,e.sourceMember);
     if(e.fx==='fsfuSnipe'){if(!quiet)flushFsfuSnipeArt(e,source);return}
     if(e.fx==='fsluUltimate'){if(!quiet)flushFsluUltimateArt(e,source);return}
+    if(e.fx==='rienReplica'){if(!quiet)startRienReplicaArt(e,source);return}
     if(!target)return;
     const rect=target.getBoundingClientRect(),sr=source?.getBoundingClientRect();if(!rect.width||!rect.height||rect.bottom<0||rect.top>window.innerHeight)return;
     if(!layer){layer=document.createElement('div');layer.id='combatFxLayer';layer.setAttribute('aria-hidden','true');document.body.appendChild(layer)}
@@ -2301,6 +2308,42 @@ function flushFsluUltimateArt(event,source){
   };
   art.onerror=fail;
   art.src=`assets/images/characters/fslu/char_fslu_${pos}2.gif`;
+}
+const rienReplicaVisuals=new Map();
+function syncRienReplicaArt(){
+  document.querySelectorAll('#app img.fighter-art[data-k="rien3"]').forEach(portrait=>{
+    const key=portrait.closest('[data-damage-target]')?.dataset.damageTarget;
+    const visual=rienReplicaVisuals.get(key);
+    portrait.classList.toggle('fsfu-snipe-hidden',!!visual?.ready);
+    const pos=portrait.dataset.p;
+    const src=charArtSrc(visual&&!visual.ready?'rien':'rien3',pos);
+    if(portrait.getAttribute('src')!==src)portrait.src=src;
+    if(visual?.ready&&visual.art.parentNode!==portrait.parentNode)portrait.after(visual.art);
+  });
+}
+function startRienReplicaArt(event,source){
+  const portrait=source?.querySelector('img.fighter-art[data-k="rien3"]');
+  if(!portrait)return;
+  const key=`${event.source}:${event.sourceMember}`;
+  if(rienReplicaVisuals.has(key))return;
+  const art=new Image();
+  art.className='rien-replica-art';art.alt='';art.setAttribute('aria-hidden','true');
+  art.style.cssText='position:absolute;bottom:0;left:50%;transform:translateX(-50%);height:100%;width:auto;max-width:none;pointer-events:none;z-index:2';
+  const finish=()=>{
+    if(rienReplicaVisuals.get(key)!==visual)return;
+    clearTimeout(timer);art.remove();rienReplicaVisuals.delete(key);syncRienReplicaArt();
+  };
+  let timer=setTimeout(finish,RIEN_REPLICA_ART_MS);
+  const visual={art,finish,ready:false};
+  rienReplicaVisuals.set(key,visual);
+  syncRienReplicaArt();
+  art.onload=()=>{
+    if(rienReplicaVisuals.get(key)!==visual)return;
+    clearTimeout(timer);visual.ready=true;syncRienReplicaArt();
+    timer=setTimeout(finish,RIEN_REPLICA_ART_MS);
+  };
+  art.onerror=finish;
+  art.src=charArtSrc('rien2',portrait.dataset.p);
 }
 function syncFirefuFlightArt(){
   document.querySelectorAll('#app [data-damage-target] img[data-k^="firefu"]').forEach(art=>{
@@ -4939,6 +4982,7 @@ const fxStart=damage.length,combatStart=combat.length,n=nut[t];const finish=()=>
   else if(rdwSeat!==undefined){const i=rdwSeat,dmgs=redrawCost(rm0,i);redrawFree=freeWardenRedraw(rm0,i)||freeLkdRedraw(rm0,i);if(freeWardenRedraw(rm0,i)){rm.wardenRedraws=[...rm0.wardenRedraws];rm.wardenRedraws[i]--;log.push(`${nm(i)} 使用階段免費換牌（剩${rm.wardenRedraws[i]}次）`)}else if(redrawFree){rm.lkdRedraws=rm.seats.map((_,j)=>lkdRedrawRemaining(rm0,j));rm.lkdRedraws[i]--;log.push(`${nm(i)} 使用全體集合免費換牌（玩家剩${rm.lkdRedraws[i]}次）`)}if(!redrawFree&&rm.env?.supply[i]>0){rm.env=JSON.parse(JSON.stringify(rm.env));rm.env.supply[i]--;queueEnvironmentFx(rm,'supply','redeem');log.push(`${nm(i)} 消耗一次補給折抵（換牌生命消耗-5）`)}if(dmgs>0&&nutTake(i,dmgs)===null){const before=hp[i];hp[i]=damagedHp(before,mx(i),dmgs,rm.chars[i],st[i],log,nm(i));addDamageFx(damage,rm0,i,recordHpLoss(rm0.chars[i],st[i],before,hp[i]))}guard();redrawDo=i;
     log.push(`${nm(i)} 喊出「我牌太爛啦！」：受到 ${dmgs} 點傷害，重新抽取手牌，本回合直接結束`)}
   else if(rep!==undefined){const d=[...hp];
+    combat.push({kind:'rienReplica',source:rep,sourceMember:rm.act?.[rep]??-1,startedAt:Date.now()});
     log.push(`${nm(rep)} 發動【Furioso-Replica】！本回合直接結束，單方面連續攻擊 9 次`);
     const B0=calcBuffs(rm.chars[rep],st[rep]);
     if(rm.team){const targets=enemies(rep);
@@ -5326,7 +5370,7 @@ function handlePrivateRequest(cn,req){if(req?.type==='wardenPreview'){acceptWard
   if(req.type==='playSun'){
     if(!timeActionOpen(room,seat))return;
     const card=(hostSunCards[seat]||[]).find(x=>x.id===req.id);if(!card||card.card!==req.card){if(cn)try{cn.send({privateData:{sunError:true,dropSun:req.id}})}catch(e){}return}if(cardSelectionBlocked(room,seat,card.card,true)){if(cn)sendPrivateTo(req.uid,{sunError:true});return}hostPrivateMoves[req.round+'_'+seat]={...req};db.doc(`rooms/${code}/moves/${req.round}_${seat}`).set({hidden:true})}}
-function cleanup(){renMarkDelay=1;renC4Selection.clear();drunkHeartOn=false;stopWardenEndingFx();Object.keys(wardenEndingLocalSeq).forEach(k=>delete wardenEndingLocalSeq[k]);stopWardenBeams();stopWardenFinalCues();clearTimeout(wardenRewriteTimer);wardenRewriteTimer=null;document.body?.classList.toggle('warden-rewriting',false);clearWardenCuePreloads();stopWardenContinueFx();activeSfx.forEach((file,a)=>{if(file.startsWith('assets/audio/sfx/warden/')){a.pause();activeSfx.delete(a)}});stopWardenJoint();if(hpAnim.raf)cancelAnimationFrame(hpAnim.raf);hpAnim.raf=0;combatFx.firefuFlights.forEach(flight=>flight.finish());fsfuSnipeVisuals.forEach(visual=>visual.finish());fsluUltimateVisuals.forEach(visual=>visual.finish());stopWardenJudgmentFx();stopWardenFinalFx();wardenImagePreloads.clear();stopWardenShiftFx(true);stopWardenIntroFx(true);battleObservationKey='';battleConfirm=null;resetBgm();damageFx.pending.length=0;combatFx.pending.length=0;combatFx.recoils.length=0;healingFx.pending.length=0;['damageFxLayer','combatFxLayer','healingFxLayer'].forEach(id=>document.getElementById(id)?.remove());Object.keys(hpAnim).forEach(k=>{if(k!=='raf')delete hpAnim[k]});lastR=0;lastInstantFxKey='';teaSelId=null;unsubs.forEach(u=>u());unsubs=[];room=null;joins=[];moves={};sel=null;wardenSelections=[];wardenLane=0;wardenHeartTarget=null;wardenCandleTarget=null;wardenSaveSpend=0;sunCardSel=null;privateSunCards=[];privateDrunkSight=null;hostWardenPreviews={};localWardenPreview=null;sunPending=false;hostSunCards={};hostSunRequests={};hostZiluWaits={};hostEnvironmentChoices={};busy='';hostClockOffset=0;[d25ClickSeq,d25ClickWindows].forEach(o=>Object.keys(o).forEach(k=>delete o[k]));lastSeenD25Round=-1;lastSeenD25Key='';d25BannerSeq=0;hideSlots=[];selUp=null;d25BannerDismissed=false;}
+function cleanup(){renMarkDelay=1;renC4Selection.clear();drunkHeartOn=false;stopWardenEndingFx();Object.keys(wardenEndingLocalSeq).forEach(k=>delete wardenEndingLocalSeq[k]);stopWardenBeams();stopWardenFinalCues();clearTimeout(wardenRewriteTimer);wardenRewriteTimer=null;document.body?.classList.toggle('warden-rewriting',false);clearWardenCuePreloads();stopWardenContinueFx();activeSfx.forEach((file,a)=>{if(file.startsWith('assets/audio/sfx/warden/')){a.pause();activeSfx.delete(a)}});stopWardenJoint();if(hpAnim.raf)cancelAnimationFrame(hpAnim.raf);hpAnim.raf=0;combatFx.firefuFlights.forEach(flight=>flight.finish());fsfuSnipeVisuals.forEach(visual=>visual.finish());fsluUltimateVisuals.forEach(visual=>visual.finish());rienReplicaVisuals.forEach(visual=>visual.finish());stopWardenJudgmentFx();stopWardenFinalFx();wardenImagePreloads.clear();stopWardenShiftFx(true);stopWardenIntroFx(true);battleObservationKey='';battleConfirm=null;resetBgm();damageFx.pending.length=0;combatFx.pending.length=0;combatFx.recoils.length=0;healingFx.pending.length=0;['damageFxLayer','combatFxLayer','healingFxLayer'].forEach(id=>document.getElementById(id)?.remove());Object.keys(hpAnim).forEach(k=>{if(k!=='raf')delete hpAnim[k]});lastR=0;lastInstantFxKey='';teaSelId=null;unsubs.forEach(u=>u());unsubs=[];room=null;joins=[];moves={};sel=null;wardenSelections=[];wardenLane=0;wardenHeartTarget=null;wardenCandleTarget=null;wardenSaveSpend=0;sunCardSel=null;privateSunCards=[];privateDrunkSight=null;hostWardenPreviews={};localWardenPreview=null;sunPending=false;hostSunCards={};hostSunRequests={};hostZiluWaits={};hostEnvironmentChoices={};busy='';hostClockOffset=0;[d25ClickSeq,d25ClickWindows].forEach(o=>Object.keys(o).forEach(k=>delete o[k]));lastSeenD25Round=-1;lastSeenD25Key='';d25BannerSeq=0;hideSlots=[];selUp=null;d25BannerDismissed=false;}
 function enter(c){cleanup();code=c;const base='rooms/'+c;
   unsubs.push(db.doc(base).onSnapshot(s=>{const incoming=s.exists?s.data():null,consoleChanged=room&&incoming&&incoming.round===room.round&&incoming.roundBase===room.roundBase&&JSON.stringify(incoming.wardenConsole)!==JSON.stringify(room.wardenConsole),chosen=consoleChanged?{sel,selUp,teaSelId,sunCardSel,wardenSelections,wardenLane,wardenHeartTarget,wardenCandleTarget,wardenSaveSpend}:null;room=incoming;teaSelId=null;sel=null;wardenSelections=[];wardenLane=0;wardenHeartTarget=null;wardenCandleTarget=null;wardenSaveSpend=0;sunCardSel=null;hideSel=[];hideSlots=[];selUp=null;if(chosen){sel=chosen.sel;selUp=chosen.selUp;teaSelId=chosen.teaSelId;sunCardSel=chosen.sunCardSel;wardenSelections=chosen.wardenSelections;wardenLane=chosen.wardenLane;wardenHeartTarget=chosen.wardenHeartTarget;wardenCandleTarget=chosen.wardenCandleTarget;wardenSaveSpend=chosen.wardenSaveSpend}else if(room?.cfg.warden)publishWardenPreview(null);if(room)privateSunCards=privateSunCards.filter(x=>x.expires>=room.round);if(room&&room.last&&room.last.round!==lastR){lastR=room.last.round;sunPending=false;drunkHeartOn=false;renC4Selection.clear();privateSunCards=privateSunCards.filter(x=>!(room.last.consumedSun||[]).includes(x.id));(room.last.plays||[]).forEach(p=>{if(p.sunId)privateSunCards=privateSunCards.filter(x=>x.id!==p.sunId)});playFx(room.last)}syncInstantFx();tick();render()}));
   unsubs.push(db.collection(base+'/joins').onSnapshot(s=>{joins=s.docs.map(d=>({id:d.id,...d.data()}));render()}));
