@@ -776,7 +776,7 @@ const soraPressureName=s=>soraStrongPressure(s)?'強烈的壓迫感':'壓迫感'
 const SORA_ULTIMATE='聆聽一切 希冀一切 用這雙手完成一切';
 const SORA_ERASE='代行：抹殺-本望';
 const SORA_STANCE_STRONG=3;
-const soraStanceThreshold=(hp,max)=>hp>0&&hp<=max*.4;
+const soraStanceThreshold=(hp,max)=>hp>0&&tidyHp(hp)<=tidyHp(max*2/5);
 function recordSoraStanceHealth(s,hp,max){
   if(s?.soraStanceUnlocked===false&&soraStanceThreshold(hp,max))s.soraStanceUnlocked=true;
 }
@@ -836,7 +836,7 @@ function autoWardenCards(r,targets,extra){
   return targets.map(target=>({target,card:pool.splice(Math.floor(Math.random()*pool.length),1)[0]||null}));
 }
 CHARS.sora={n:'空',t:'食指子輩・代行者',f:'bus',d25Bgm:'sora',
-  d:'【Limbus陣營】沿用里恩的指令牌、指令加護、解放與業【福爾圖娜】。達到解放二階時自動解放E.G.O.，此後每次造成傷害獲得1層壓迫感，上限5層。達5層可發動【代行：抹殺-本望】。生命曾降至最大生命的40%或以下，即可解鎖【抹殺姿態】，回血後仍可手動開啟。持續3個參戰回合並獲得3層強壯。姿態每回合造成的1點固定傷害也會在E.G.O.解放後累積壓迫感。隊伍有存活的里恩時，成功完成指令額外回復5理智；空倒下時，里恩獲得2層指令加護，已滿則獲得1層守護。',
+  d:'【Limbus陣營】沿用里恩的指令牌、指令加護、解放與業【福爾圖娜】。達到解放二階時自動解放E.G.O.，此後每次造成傷害獲得1層壓迫感，上限5層。達5層可發動【代行：抹殺-本望】。生命曾降至最大生命的40%或以下（例如最大生命25時，剩10點即達條件），即可解鎖【抹殺姿態】，回血後仍可手動開啟。持續3個參戰回合並獲得3層強壯。姿態每回合造成的1點固定傷害也會在E.G.O.解放後累積壓迫感。隊伍有存活的里恩時，成功完成指令額外回復5理智；空倒下時，里恩獲得2層指令加護，已滿則獲得1層守護。',
   d25Skills:[
     {id:1,name:SORA_ULTIMATE,type:'進攻型',desc:'對所有敵人造成基礎2點傷害，連擊5次，自身解放前進1階。',instantFx:(r,i)=>runSoraStrike(r,i,true)},
     {id:2,name:'強烈的壓迫感',type:'輔助型',desc:`解放E.G.O.後，〔壓迫感〕變為〔強烈的壓迫感〕，上限${SORA_PRESSURE_CAP}層，每層給予2層強壯。每隔一回合自動獲得1層〔強烈的壓迫感〕。`,instantFx:(r,i)=>{
@@ -2843,9 +2843,52 @@ function clearWardenCuePreloads(){wardenCuePreloads.forEach(a=>a.pause());warden
 function playSfxAudio(file,fallback){
   if(!sfxOn||sfxVol<=0)return;
   try{const a=new Audio(audioSource(file));let failed=false;activeSfx.set(a,file);a.volume=sfxVol*audGain(file);
-    const fail=()=>{if(failed)return;failed=true;activeSfx.delete(a);try{a.pause()}catch(e){}if(fallback&&sfxOn&&sfxVol>0)fallback()};
+    const fail=error=>{if(failed)return;failed=true;activeSfx.delete(a);try{a.pause()}catch(e){}if(fallback&&sfxOn&&sfxVol>0)fallback(error)};
     a.onended=()=>activeSfx.delete(a);a.onerror=fail;a.play().catch(fail);
-  }catch(e){if(fallback&&sfxOn&&sfxVol>0)fallback()}
+  }catch(e){if(fallback&&sfxOn&&sfxVol>0)fallback(e)}
+}
+const formSoundFiles=new Set([SORA_CHANGE_SOUND,ALBINA_CHANGE_SOUND]);
+const formSoundBuffers=new Map(),formSoundRetries=new Set();
+let formSoundContext,formSoundGain,formSoundEpoch=0;
+function unlockFormAudio(){
+  const AudioContextClass=window.AudioContext||window.webkitAudioContext;
+  if(AudioContextClass)try{
+    if(!formSoundContext){
+      const context=new AudioContextClass(),gain=context.createGain();
+      gain.gain.value=sfxOn?sfxVol:0;
+      gain.connect(context.destination);
+      formSoundContext=context;
+      formSoundGain=gain;
+    }
+    if(formSoundContext.state!=='running')formSoundContext.resume().catch(()=>{});
+  }catch(e){}
+  const pending=[...formSoundRetries];
+  formSoundRetries.clear();
+  pending.forEach(playFormSound);
+}
+globalThis.document?.addEventListener?.('click',e=>{if(e.isTrusted&&sfxOn&&sfxVol>0)unlockFormAudio()},true);
+function playFormSound(file){
+  if(!sfxOn||sfxVol<=0)return;
+  const epoch=formSoundEpoch,context=formSoundContext;
+  const fallback=()=>playSfxAudio(file,e=>{
+    if(e?.name==='NotAllowedError'&&epoch===formSoundEpoch)formSoundRetries.add(file);
+  });
+  if(context?.state!=='running'){fallback();return}
+  if(!formSoundBuffers.has(file)){
+    const loading=fetch(audioSource(file)).then(response=>{
+      if(!response.ok)throw new Error('Could not load form sound');
+      return response.arrayBuffer();
+    }).then(bytes=>context.decodeAudioData(bytes)).catch(error=>{formSoundBuffers.delete(file);throw error});
+    formSoundBuffers.set(file,loading);
+  }
+  formSoundBuffers.get(file).then(buffer=>{
+    if(epoch!==formSoundEpoch||!sfxOn||sfxVol<=0)return;
+    if(context.state!=='running'){fallback();return}
+    const source=context.createBufferSource();
+    source.buffer=buffer;
+    source.connect(formSoundGain);
+    source.start();
+  }).catch(()=>{if(epoch===formSoundEpoch)fallback()});
 }
 function playWardenCue(fx,file,offset=0,scale=1){
   if(fx.closed||!sfxOn||sfxVol<=0)return;try{const cached=wardenCuePreloads.get(file),a=cached?.cloneNode?cached.cloneNode(true):new Audio(audioSource(file));a.wardenScale=scale;activeSfx.set(a,file);(fx.voices||(fx.voices=new Set())).add(a);a.volume=sfxVol*audGain(file)*scale;
@@ -2892,7 +2935,7 @@ function drawWardenContinueFx(fx){if(wardenContinueFx!==fx||!wardenContinuePendi
 function syncWardenContinueFx(){if(!wardenContinuePending()){stopWardenContinueFx();return}const C=room.wardenContinue,key=`${code}:${C.id}:${C.phase}`;if(test||isHost)scheduleWardenContinueTick(room);if(wardenContinueFx?.key===key){wardenContinueFx.layer.innerHTML=wardenContinueUI();return}stopWardenContinueFx();const layer=document.createElement('div');layer.id='wardenContinueLayer';layer.className='warden-continue-layer';document.body.appendChild(layer);const fx={key,layer,raf:null};wardenContinueFx=fx;queueWardenCue(fx,C.phase==='revive'?WARDEN_SOUND.revive:WARDEN_SOUND.fate,C.startedAt,C.phase==='revive'?WARDEN_CONTINUE.reviveMs:WARDEN_CONTINUE.introMs);drawWardenContinueFx(fx);if(test||isHost)scheduleWardenContinueTick(room)}
 function sfx(n){playSfxAudio('assets/audio/sfx/system/sfx_'+n+'.mp3')}
 function applySynthVolume(s){const now=s.ctx.currentTime,left=s.end-now;s.gain.gain.cancelScheduledValues(now);if(!sfxOn||sfxVol<=0||left<=0){s.gain.gain.setValueAtTime(0,now);return}const peak=sfxVol*s.base;if(s.steady){s.gain.gain.setValueAtTime(peak*Math.min(1,left/.06),now);if(left>.06)s.gain.gain.setValueAtTime(peak,s.end-.06);s.gain.gain.linearRampToValueAtTime(0,s.end);return}const elapsed=Math.max(0,now-s.start)/(s.end-s.start);s.gain.gain.setValueAtTime(Math.max(1e-5,peak*Math.pow(.01,elapsed)),now);s.gain.gain.exponentialRampToValueAtTime(Math.max(1e-5,peak*.01),s.end)}
-function updateSfxVolume(){activeSfx.forEach((file,a)=>{a.volume=sfxOn?sfxVol*audGain(file)*(a.wardenScale??1):0});activeSynth.forEach(applySynthVolume)}
+function updateSfxVolume(){activeSfx.forEach((file,a)=>{a.volume=sfxOn?sfxVol*audGain(file)*(a.wardenScale??1):0});activeSynth.forEach(applySynthVolume);if(formSoundGain)formSoundGain.gain.value=sfxOn?sfxVol:0;if(!sfxOn||sfxVol<=0)formSoundRetries.clear()}
 // 各音色依序為起始頻率、波形、秒數、校正後的振幅。
 const ATTACK_SYNTH={
   yoshi:[180,'sawtooth',.18,.836],
@@ -3034,7 +3077,7 @@ function playFx(L){
     if(i===1&&room?.cfg.warden&&combat.some(e=>e.attackKind==='wardenExecution')||cues.some(e=>e.seat===i&&(e.replaceAttack||k==='sad'&&e.file!==sadSoundFile(2))))return;
     attackSfx(k||'default',L.weapons?L.weapons[i]:room.st?.[i]?.gun,L.firefuSounds?.[i]);
   });
-  cues.forEach(e=>{if((!e.fsfuSnipe&&!e.fsluUltimate)||quiet)playSfxAudio(e.file)});if((L.log||[]).some(x=>x.includes('發動')))sfx('skill');
+  cues.forEach(e=>{if((!e.fsfuSnipe&&!e.fsluUltimate)||quiet)(formSoundFiles.has(e.file)?playFormSound:playSfxAudio)(e.file)});if((L.log||[]).some(x=>x.includes('發動')))sfx('skill');
 }
 function d25AuraOf(i){
   const d=room&&room.d25&&room.d25[i];if(!d||!d.used)return null;
@@ -5391,7 +5434,7 @@ function handlePrivateRequest(cn,req){if(req?.type==='wardenPreview'){acceptWard
   if(req.type==='playSun'){
     if(!timeActionOpen(room,seat))return;
     const card=(hostSunCards[seat]||[]).find(x=>x.id===req.id);if(!card||card.card!==req.card){if(cn)try{cn.send({privateData:{sunError:true,dropSun:req.id}})}catch(e){}return}if(cardSelectionBlocked(room,seat,card.card,true)){if(cn)sendPrivateTo(req.uid,{sunError:true});return}hostPrivateMoves[req.round+'_'+seat]={...req};db.doc(`rooms/${code}/moves/${req.round}_${seat}`).set({hidden:true})}}
-function cleanup(){renMarkDelay=1;renC4Selection.clear();drunkHeartOn=false;stopWardenEndingFx();Object.keys(wardenEndingLocalSeq).forEach(k=>delete wardenEndingLocalSeq[k]);stopWardenBeams();stopWardenFinalCues();clearTimeout(wardenRewriteTimer);wardenRewriteTimer=null;document.body?.classList.toggle('warden-rewriting',false);clearWardenCuePreloads();stopWardenContinueFx();activeSfx.forEach((file,a)=>{if(file.startsWith('assets/audio/sfx/warden/')){a.pause();activeSfx.delete(a)}});stopWardenJoint();if(hpAnim.raf)cancelAnimationFrame(hpAnim.raf);hpAnim.raf=0;combatFx.firefuFlights.forEach(flight=>flight.finish());fsfuSnipeVisuals.forEach(visual=>visual.finish());fsluUltimateVisuals.forEach(visual=>visual.finish());rienReplicaVisuals.forEach(visual=>visual.finish());stopWardenJudgmentFx();stopWardenFinalFx();wardenImagePreloads.clear();stopWardenShiftFx(true);stopWardenIntroFx(true);battleObservationKey='';battleConfirm=null;resetBgm();damageFx.pending.length=0;combatFx.pending.length=0;combatFx.recoils.length=0;healingFx.pending.length=0;['damageFxLayer','combatFxLayer','healingFxLayer'].forEach(id=>document.getElementById(id)?.remove());Object.keys(hpAnim).forEach(k=>{if(k!=='raf')delete hpAnim[k]});lastR=0;lastInstantFxKey='';teaSelId=null;unsubs.forEach(u=>u());unsubs=[];room=null;joins=[];moves={};sel=null;wardenSelections=[];wardenLane=0;wardenHeartTarget=null;wardenCandleTarget=null;wardenSaveSpend=0;sunCardSel=null;privateSunCards=[];privateDrunkSight=null;hostWardenPreviews={};localWardenPreview=null;sunPending=false;hostSunCards={};hostSunRequests={};hostZiluWaits={};hostEnvironmentChoices={};busy='';hostClockOffset=0;[d25ClickSeq,d25ClickWindows].forEach(o=>Object.keys(o).forEach(k=>delete o[k]));lastSeenD25Round=-1;lastSeenD25Key='';d25BannerSeq=0;hideSlots=[];selUp=null;d25BannerDismissed=false;}
+function cleanup(){formSoundEpoch++;formSoundRetries.clear();renMarkDelay=1;renC4Selection.clear();drunkHeartOn=false;stopWardenEndingFx();Object.keys(wardenEndingLocalSeq).forEach(k=>delete wardenEndingLocalSeq[k]);stopWardenBeams();stopWardenFinalCues();clearTimeout(wardenRewriteTimer);wardenRewriteTimer=null;document.body?.classList.toggle('warden-rewriting',false);clearWardenCuePreloads();stopWardenContinueFx();activeSfx.forEach((file,a)=>{if(file.startsWith('assets/audio/sfx/warden/')){a.pause();activeSfx.delete(a)}});stopWardenJoint();if(hpAnim.raf)cancelAnimationFrame(hpAnim.raf);hpAnim.raf=0;combatFx.firefuFlights.forEach(flight=>flight.finish());fsfuSnipeVisuals.forEach(visual=>visual.finish());fsluUltimateVisuals.forEach(visual=>visual.finish());rienReplicaVisuals.forEach(visual=>visual.finish());stopWardenJudgmentFx();stopWardenFinalFx();wardenImagePreloads.clear();stopWardenShiftFx(true);stopWardenIntroFx(true);battleObservationKey='';battleConfirm=null;resetBgm();damageFx.pending.length=0;combatFx.pending.length=0;combatFx.recoils.length=0;healingFx.pending.length=0;['damageFxLayer','combatFxLayer','healingFxLayer'].forEach(id=>document.getElementById(id)?.remove());Object.keys(hpAnim).forEach(k=>{if(k!=='raf')delete hpAnim[k]});lastR=0;lastInstantFxKey='';teaSelId=null;unsubs.forEach(u=>u());unsubs=[];room=null;joins=[];moves={};sel=null;wardenSelections=[];wardenLane=0;wardenHeartTarget=null;wardenCandleTarget=null;wardenSaveSpend=0;sunCardSel=null;privateSunCards=[];privateDrunkSight=null;hostWardenPreviews={};localWardenPreview=null;sunPending=false;hostSunCards={};hostSunRequests={};hostZiluWaits={};hostEnvironmentChoices={};busy='';hostClockOffset=0;[d25ClickSeq,d25ClickWindows].forEach(o=>Object.keys(o).forEach(k=>delete o[k]));lastSeenD25Round=-1;lastSeenD25Key='';d25BannerSeq=0;hideSlots=[];selUp=null;d25BannerDismissed=false;}
 function enter(c){cleanup();code=c;const base='rooms/'+c;
   unsubs.push(db.doc(base).onSnapshot(s=>{const incoming=s.exists?s.data():null,consoleChanged=room&&incoming&&incoming.round===room.round&&incoming.roundBase===room.roundBase&&JSON.stringify(incoming.wardenConsole)!==JSON.stringify(room.wardenConsole),chosen=consoleChanged?{sel,selUp,teaSelId,sunCardSel,wardenSelections,wardenLane,wardenHeartTarget,wardenCandleTarget,wardenSaveSpend}:null;room=incoming;teaSelId=null;sel=null;wardenSelections=[];wardenLane=0;wardenHeartTarget=null;wardenCandleTarget=null;wardenSaveSpend=0;sunCardSel=null;hideSel=[];hideSlots=[];selUp=null;if(chosen){sel=chosen.sel;selUp=chosen.selUp;teaSelId=chosen.teaSelId;sunCardSel=chosen.sunCardSel;wardenSelections=chosen.wardenSelections;wardenLane=chosen.wardenLane;wardenHeartTarget=chosen.wardenHeartTarget;wardenCandleTarget=chosen.wardenCandleTarget;wardenSaveSpend=chosen.wardenSaveSpend}else if(room?.cfg.warden)publishWardenPreview(null);if(room)privateSunCards=privateSunCards.filter(x=>x.expires>=room.round);if(room&&room.last&&room.last.round!==lastR){lastR=room.last.round;sunPending=false;drunkHeartOn=false;renC4Selection.clear();privateSunCards=privateSunCards.filter(x=>!(room.last.consumedSun||[]).includes(x.id));(room.last.plays||[]).forEach(p=>{if(p.sunId)privateSunCards=privateSunCards.filter(x=>x.id!==p.sunId)});playFx(room.last)}syncInstantFx();tick();render()}));
   unsubs.push(db.collection(base+'/joins').onSnapshot(s=>{joins=s.docs.map(d=>({id:d.id,...d.data()}));render()}));
