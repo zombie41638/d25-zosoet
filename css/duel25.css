@@ -1996,9 +1996,10 @@ body[data-warden-ending-quake="on"] #app{animation:wardenBeamQuake 110ms steps(1
   .combat-shell .art-wrap.v3.right>.d25-aura{right:37px}
 
   .combat-shell:not(.warden-shell) .battle-core{
-    display:grid;grid-template-columns:minmax(0,1fr) auto;grid-column:1/-1;grid-row:3;
-    align-self:stretch;align-items:center;gap:8px;padding:4px 0 0;border-top:1px solid #3b443e;
+    display:grid;grid-template-columns:minmax(0,1fr) auto;grid-column:1/-1;grid-row:2;
+    align-self:stretch;align-items:center;gap:8px;padding:0 0 4px;border-bottom:1px solid #3b443e;
   }
+  .combat-shell:not(.warden-shell) .battlefield>.fighter{grid-row:3}
   .combat-shell .battle-core .battle-mid{grid-column:2;gap:5px}
   .combat-shell .battle-core:not(:has(.clock25-panel)) .battle-mid{grid-column:1/-1;justify-self:center}
   .combat-shell .battlefield .pc,.warden-shell .pc{width:32px;height:42px;min-width:0}
@@ -2012,9 +2013,13 @@ body[data-warden-ending-quake="on"] #app{animation:wardenBeamQuake 110ms steps(1
   .combat-shell .clash-slot>small{font-size:9px;white-space:nowrap}
   .combat-shell .clock25-panel{min-width:0;margin:0;padding:3px 6px;box-shadow:none}
   .combat-shell .clock25-title{margin:0 0 3px;font-size:10px;letter-spacing:0}
-  .combat-shell .clock25-rows{gap:3px}
-  .combat-shell .clock25-row{gap:3px;grid-template-columns:minmax(32px,.85fr) minmax(10px,1fr) auto}
-  .combat-shell .clock25-identity{gap:2px;font-size:9px}
+  .combat-shell .clock25-rows{
+    display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:5px;
+  }
+  .combat-shell .clock25-row{gap:2px 3px;grid-template-columns:minmax(0,1fr) auto}
+  .combat-shell .clock25-meter{grid-column:1/-1;grid-row:2}
+  .combat-shell .clock25-identity{display:block;font-size:9px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .combat-shell .clock25-identity>b{display:none}
   .combat-shell .clock25-identity small{display:none}
   .combat-shell .clock25-meter{height:6px}
   .combat-shell .clock25-readout>strong{font-size:10px}
@@ -2095,16 +2100,16 @@ body[data-warden-ending-quake="on"] #app{animation:wardenBeamQuake 110ms steps(1
 }
 @media (max-width:760px) and (orientation:portrait){
   .combat-shell{--mobile-card-width:clamp(44px,13vw,58px);--mobile-card-height:clamp(60px,17vw,76px)}
-  .combat-shell:not(.warden-shell) .art-wrap{height:clamp(46px,10svh,90px)}
-  .warden-shell .warden-fighter .art-wrap{height:clamp(46px,10svh,76px)}
+  .combat-shell:not(.warden-shell) .art-wrap{height:clamp(84px,28vw,124px)}
+  .warden-shell .warden-fighter .art-wrap{height:clamp(72px,23vw,108px)}
 }
 @media (max-width:760px) and (max-height:680px) and (orientation:portrait){
   .combat-shell:not(.warden-shell) .battlefield{row-gap:5px}
-  .combat-shell:not(.warden-shell) .art-wrap{height:40px}
+  .combat-shell:not(.warden-shell) .art-wrap{height:clamp(68px,22vw,84px)}
   .combat-shell .status-items{max-height:48px}
   .combat-shell .selection-row .skill-controls{grid-column:1}
   .combat-shell .selection-row .commit-card{grid-row:1;align-self:start}
-  .combat-shell .clock25-identity>b,.combat-shell .clock25-readout>span{display:none}
+  .combat-shell .clock25-readout>span{display:none}
   .combat-shell .clock25-rows{gap:2px}
   .combat-shell .clock25-panel{padding-block:2px}
 }
@@ -2121,14 +2126,24 @@ body[data-warden-ending-quake="on"] #app{animation:wardenBeamQuake 110ms steps(1
     display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);
     align-items:start;gap:5px;
   }
-  .combat-shell:not(.warden-shell) .battlefield{border-radius:8px}
+  .combat-shell:not(.warden-shell) .battlefield{border-radius:8px;row-gap:4px}
+  .combat-shell:not(.warden-shell) .table-heading{grid-column:1;grid-row:1;align-self:center;padding:0;border:0}
+  .combat-shell .round-label b{font-size:16px}
+  .combat-shell .table-brand{font-size:12px;letter-spacing:0}
+  .combat-shell:not(.warden-shell) .battle-core{display:contents}
+  .combat-shell .battle-core .clock25-panel{grid-column:2;grid-row:1}
+  .combat-shell:not(.warden-shell) .battlefield>.fighter{grid-row:2}
+  .combat-shell .battle-core .battle-mid{grid-column:1/-1;grid-row:3}
   .combat-shell:not(.warden-shell) .combat-actions{border:1px solid #51594a;border-radius:8px}
   .combat-shell .table-record{grid-column:1/-1;margin:0}
-  .combat-shell:not(.warden-shell) .art-wrap{height:clamp(34px,14svh,62px)}
-  .combat-shell .status-items{max-height:clamp(44px,19svh,85px)}
+  .combat-shell:not(.warden-shell) .art-wrap{height:clamp(54px,10vw,86px)}
+  .combat-shell:not(.warden-shell) .fighter-info{padding-top:2px}
+  .combat-shell:not(.warden-shell) .fighter-label{margin-bottom:0}
+  .combat-shell:not(.warden-shell) .fighter-identity{margin-bottom:2px}
+  .combat-shell .status-items{max-height:clamp(44px,15svh,82px)}
   .combat-shell .selection-preview p{max-height:3.9em}
   .warden-shell{grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:4px}
-  .warden-shell .warden-fighter .art-wrap{height:clamp(34px,14svh,60px)}
+  .warden-shell .warden-fighter .art-wrap{height:clamp(56px,10vw,84px)}
   .warden-shell .combat-actions{margin-top:32px}
   .warden-shell .warden-hand .selection-row .skill-controls{grid-column:1}
   .warden-shell .warden-hand .commit-card{grid-row:1;align-self:start}
