@@ -863,7 +863,7 @@ const renMarkName=mark=>mark.c4?'落星一轟-C4':'落星一殺-劍痕';
 const alliedSeats=(r,i)=>r.cfg.boss&&i!==1?[0,2]:[i];
 
 CHARS.ren={n:'蓮',t:'小指子輩',f:'bus',
-  d:'【整劍-靜念】參戰回合結束時，未受傷及未造成傷害各得1層月下青刀，兩項皆達成額外再得1層，上限10。【精神一到】持有至少5層時，每次參戰回合開始獲得青刀層數÷3向下取整的護盾。至少5層可消耗1層發動【無名斬】，本回合強壯2，冷卻1回合。滿10層可用【落星一殺】，花5層標記目前對手，指定對手接下來第1、2或3次參戰結算。對手打出可格擋的方塊可擋下，否則受到基礎5點單方面攻擊並獲得1層易損。【為繼承星名之修行】無名斬當回合的出牌可替同隊地彗星累積順行或逆行。友軍地彗星倒下時，蓮獲得〔傳承〕，提供強壯1。',
+  d:'【整劍-靜念】參戰回合結束時，未受傷及未造成傷害各得1層月下青刀，兩項皆達成額外再得1層，上限10。【精神一到】持有至少5層時，每次參戰回合開始獲得青刀層數÷3向下取整的護盾。至少5層可消耗1層發動【無名斬】，本回合強壯2，冷卻1回合。滿10層可用【落星一殺】，花5層標記目前對手，指定對手接下來第1、2或3次參戰結算。對手打出可格擋的方塊可擋下，否則受到基礎5點單方面攻擊並獲得1層永久易損。【為繼承星名之修行】無名斬當回合的出牌可替同隊地彗星累積順行或逆行。友軍地彗星倒下時，蓮獲得〔傳承〕，提供強壯1。',
   d25Skills:[
     {id:1,name:REN_SPACE,type:'進攻型',desc:'對所有存活敵人含後備造成5次基礎2點的單方面攻擊，並施加1層易損。',instantFx:(r,i)=>{
       const next=resolve(r,{},null,null,null,{renSpace:i}),result=next.instantResult;
@@ -871,7 +871,7 @@ CHARS.ren={n:'蓮',t:'小指子輩',f:'bus',
       Object.assign(r,next);
       return result;
     }},
-    {id:2,name:'現代劍術-C4炸藥：「媽，這比刀好用多了」',type:'輔助型',desc:'將落星一殺改為落星一轟。消耗3層月下青刀，施加永久保留的C4標記，直到蓮手動引爆。出牌時可勾選本回合引爆，基礎傷害15，觸發後移除標記。',instantFx:(r,i)=>{
+    {id:2,name:'現代劍術-C4炸藥：「媽，這比刀好用多了」',type:'輔助型',desc:'將落星一殺改為落星一轟。消耗3層月下青刀，施加永久保留的C4標記，直到蓮手動引爆。出牌時可勾選本回合引爆。若未被方塊格擋，造成基礎15點傷害並施加1層永久易損。觸發後移除標記。',instantFx:(r,i)=>{
       r.st[i].renC4=1;
       return '【落星一殺】升級為【落星一轟】。';
     }}
@@ -2616,7 +2616,8 @@ function stTxt(i){if(!room.st)return'';if(envSilent(room))return environmentStat
   }
   for(const mark of st.renMarks||[]){
     const detail=mark.by===rd()?(mark.c4?'出牌時可勾選引爆':`剩${mark.remaining}回合`):'';
-    o.push(tip('✦',renMarkName(mark)+(detail?`（${detail}）`:''),'只計被標記角色的參戰回合。結算時可用有效的方塊牌格擋，觸發後移除。'));
+    const timing=mark.c4?'由蓮勾選引爆。':'只計被標記角色的參戰回合。';
+    o.push(tip('✦',renMarkName(mark)+(detail?`（${detail}）`:''),timing+'結算時可用有效的方塊牌格擋。未擋下則施加1層永久易損。觸發後移除標記。'));
   }
   if(c==='sora'){
     if(st.soraEgo)o.push(tip('✦',`${soraPressureName(st)}×${soraPressureCount(st)}`,`造成傷害時獲得1層，上限${SORA_PRESSURE_CAP}層。達${SORA_PRESSURE_CAP}層可發動代行：抹殺-本望。`+(soraStrongPressure(st)?'每層給予2層強壯，每隔一回合自動獲得1層。':'')));
@@ -4883,8 +4884,8 @@ const fxStart=damage.length,combatStart=combat.length,n=nut[t];const finish=()=>
         if(active)got[i]=mark.by;
         else renReserveHits.add(mark.by);
       }
-      s.fx.push({k:'v',n:1,t:1,source:'renMark'});
-      log.push(`${nm(i)} 的〔${name}〕觸發，受到${dealt}點傷害及1層易損，移除標記`);
+      s.fx.push({k:'v',n:1,permanent:true,source:'renMark'});
+      log.push(`${nm(i)} 的〔${name}〕觸發，受到${dealt}點傷害並獲得1層永久易損，移除標記`);
       guard();
       return false;
     });
@@ -5170,7 +5171,7 @@ const fxStart=damage.length,combatStart=combat.length,n=nut[t];const finish=()=>
   upkeepPair.forEach(i=>{if((st[i].sealT||0)>0)st[i].sealT--;if((st[i].shin||0)>0&&!st[i].musouShin){st[i].shin--;if(!st[i].shin)log.push(`${nm(i)} 的神氣合一結束`)}
     tickTimeUp(st[i],i);if(rm.chars[i]==='lucio')st[i].lucioStrong=0;
     if(rm.chars[i]==='teaflower'&&st[i].teaClubUsedRound!==rm.round&&st[i].teaClubTickRound!==rm.round&&st[i].teaClubCd>0){st[i].teaClubCd--;st[i].teaClubTickRound=rm.round;}
-    st[i].fx=(st[i].fx||[]).map(x=>x.source==='teaflower'?x:{...x,t:x.t-1}).filter(x=>x.t>0);['stun','asura','cpg','yoshiCd','paralysis','divineAnnihilation'].forEach(k=>{if((st[i][k]||0)>0)st[i][k]--});
+    st[i].fx=(st[i].fx||[]).map(x=>x.permanent||x.source==='teaflower'?x:{...x,t:x.t-1}).filter(x=>x.permanent||x.t>0);['stun','asura','cpg','yoshiCd','paralysis','divineAnnihilation'].forEach(k=>{if((st[i][k]||0)>0)st[i][k]--});
     // 超毅力計時器遞減
     if(rm.chars[i]==='mat'&&st[i].superRes&&(st[i].superResTimer||0)>0){st[i].superResTimer--;if(!st[i].superResTimer)log.push(`${nm(i)} 的【超毅力】保護期結束`)}});
   if(tcl)tcl.forEach((t,es)=>{if(!upkeepPair.includes(es))return;t.forEach((m,k)=>{if(k===rm.act[es]||m.dead)return;m.st.fx=(m.st.fx||[]).map(x=>x.source==='sun'?{...x,t:x.t-1}:x).filter(x=>x.source!=='sun'||x.t>0);if(m.c!=='mat'||!m.st.superRes||!(m.st.superResTimer>0))return;m.st.superResTimer--;if(!m.st.superResTimer)log.push(`${nm(es)} 的後備馬蒂亞斯【超毅力】保護期結束`)})});
