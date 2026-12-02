@@ -553,7 +553,7 @@ CHARS.firefu={n:'浮士德',t:'紅艷煞',f:'bus',img:'firefu1',sfx:'firefu',d25
     {id:1,name:'紅艷煞',type:'輔助型',desc:'恢復開局卡槽數並補滿手牌，恢復最大生命，額外獲得1層毅力；保留永久強壯，不回復當前生命',instantFx:(r,i)=>restoreFirefu(r,i)},
     {id:2,name:'最大感應-[劣化侵蝕]',type:'進攻型',desc:'全體存活角色（含自己及後備）受到基礎20點傷害，逐一計算減傷、護盾、毅力、復活及換人',instantFx:(r,i)=>{r.st[i].firefu25=1;const next=resolve(r,{},null,null,null,{firefuUltimate:i}),result=next.instantResult;delete next.instantResult;Object.assign(r,next);return result;}}
   ]};
-CHARS.fsfu={n:'浮士德',t:'句點事務所代表',f:'bus',sfx:'fsfu1',d:'【彈藥・邏輯工作室】初始5發，每發提供1層強壯。每次攻擊命中消耗1發；耗盡後可用【高速粉碎彈】令本次出牌點數+10，使用後獲得2層虛弱，隊伍額外可換人一次。若隊伍有句點事務所鴻璐，可預先啟動【我來掩護】，抵擋一次對他的致命傷害並換上浮士德。',
+CHARS.fsfu={n:'句點事務所代表・浮士德',t:'',f:'bus',sfx:'fsfu1',d:'【彈藥・邏輯工作室】初始5發，每發提供1層強壯。每次攻擊命中消耗1發；耗盡後可用【高速粉碎彈】令本次出牌點數+10，使用後獲得2層虛弱，隊伍額外可換人一次。若隊伍有句點事務所鴻璐，可預先啟動【我來掩護】，抵擋一次對他的致命傷害並換上浮士德。',
   d25Skills:[
     {id:1,name:'狙殺',type:'進攻型',desc:'選擇一名存活敵方角色，造成基礎20點傷害。',can:(r,i)=>fsfuSnipeTargets(r,i).length>0,instantFx:(r,i,target)=>{
       const next=resolve(r,{},null,null,null,{fsfuSnipe:{source:i,target}}),result=next.instantResult;
