@@ -2161,16 +2161,42 @@ function addCombatDamage(list,rm,source,damage,start=0,kind='',shieldBefore=0){
 }
 function addCounterGuard(list,rm,source,seat){list.push({source,sourceMember:rm.team?rm.act[source]:-1,seat,member:rm.team?rm.act[seat]:-1,kind:'block',shield:true,amount:0,power:0,broken:false})}
 const RIEN_REPLICA_ART_MS=3000;
+// 刀刃路徑以 GIF 原始像素與時間標記，左右出場共用同一條路徑。
+const MAT_COMBAT_ART={
+  matCounter:{file:'counter',duration:3080,origin:[198,205],blade:[
+    [720,306,205],[800,395,208],[1040,460,207],[1440,460,212],[1800,476,200],
+    [2000,546,189],[2200,615,174],[2500,642,191],[3080,672,211]
+  ]},
+  matLaevateinn:{file:'laevateinn',duration:8920,origin:[65,205],blade:[
+    [1200,274,195],[1600,274,214],[2000,273,207],[2960,271,205],[3480,365,204],
+    [4000,403,205],[4400,499,200],[4800,541,194],[5200,528,202],
+    [5600,596,185],[6400,625,185],[6800,713,167],[7320,755,140],[8920,755,140]
+  ]}
+};
 const FSLU_ULTIMATE={duration:1750,shot:1100};
 const FIREFU_FLIGHT={flameStart:1850,flameEnd:3000,dash:3230,impact:3580,returnStart:3920,end:4500};
 const FIREFU_SKILL_GIF='assets/images/characters/firefu/skill3.gif';
 let firefuSkillGif=null;
 fetch(FIREFU_SKILL_GIF).then(response=>response.ok?response.blob():null).then(blob=>{firefuSkillGif=blob}).catch(()=>{});
 function scheduleCombatFx(events,chars=room?.chars,quiet=false){
-  const counts={},returns={},out=[],executions=new Set();
+  const counts={},returns={},out=[],executions=new Set(),matTimings=new Map();
+  let matDelay=0;
   for(const e of events||[]){
     if(e.kind==='fsfuSnipe'||e.kind==='fsluUltimate'){
       if(!quiet)out.push({...e,fx:e.kind,delay:0});
+      continue;
+    }
+    const matArt=MAT_COMBAT_ART[e.kind];
+    if(matArt){
+      if(!quiet&&d25Now()-e.startedAt<matArt.duration){
+        matTimings.set(e.sceneId,matDelay+matArt.blade[0][0]);
+        out.push({...e,fx:'matScene',delay:matDelay});
+        matDelay+=matArt.duration;
+      }
+      continue;
+    }
+    if(matTimings.has(e.matScene)){
+      out.push({...e,fx:'matHit',delay:matTimings.get(e.matScene)-160});
       continue;
     }
     if(e.kind==='rienReplica'){
@@ -2216,6 +2242,7 @@ function flushCombatFx(){
   syncFsfuSnipeArt();
   syncFsluUltimateArt();
   syncRienReplicaArt();
+  syncMatCombatArt();
   const events=combatFx.pending.splice(0);if(!events.length)return;
   holdWardenNailHp(events);
   const targets=Array.from(document.querySelectorAll('[data-damage-target]')),find=(seat,member)=>targets.find(el=>el.dataset.damageTarget===`${seat}:${member}`)||targets.find(el=>el.dataset.damageTarget===`${seat}:summary`),quiet=!!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
@@ -2224,6 +2251,11 @@ function flushCombatFx(){
     if(e.fx==='fsfuSnipe'){if(!quiet)flushFsfuSnipeArt(e,source);return}
     if(e.fx==='fsluUltimate'){if(!quiet)flushFsluUltimateArt(e,source);return}
     if(e.fx==='rienReplica'){if(!quiet)startRienReplicaArt(e,source);return}
+    if(e.fx==='matScene'){
+      if(!quiet)queueMatCombatArt(e,e.sourceArt||matFighterArt(source),e.targetArt||matFighterArt(target));
+      return;
+    }
+    if(e.fx==='matHit'&&!quiet)return;
     if(!target)return;
     const rect=target.getBoundingClientRect(),sr=source?.getBoundingClientRect();if(!rect.width||!rect.height||rect.bottom<0||rect.top>window.innerHeight)return;
     if(!layer){layer=document.createElement('div');layer.id='combatFxLayer';layer.setAttribute('aria-hidden','true');document.body.appendChild(layer)}
@@ -2352,6 +2384,66 @@ function startRienReplicaArt(event,source){
   };
   art.onerror=finish;
   art.src=charArtSrc('rien2',portrait.dataset.p);
+}
+const matCombatScenes=new Map();
+function matFighterArt(slot){
+  const art=slot?.querySelector('img.fighter-art')||slot?.querySelector('img'),rect=art?.getBoundingClientRect();
+  if(!art?.currentSrc||!rect?.width||!rect.height||rect.bottom<=0||rect.top>=innerHeight)return null;
+  const ratio=art.naturalWidth/Math.max(1,art.naturalHeight);
+  const width=ratio>0?Math.min(rect.width,rect.height*ratio):rect.width;
+  const height=ratio>0?Math.min(rect.height,rect.width/ratio):rect.height;
+  return {url:art.currentSrc,x:rect.left+rect.width/2,y:rect.bottom-height/2,width,height};
+}
+function syncMatCombatArt(){
+  const hidden=new Set([...matCombatScenes.values()].filter(v=>v.playing).flatMap(v=>v.slots));
+  document.querySelectorAll('#app [data-damage-target] img.fighter-art, #app .rchip[data-damage-target] img').forEach(art=>{
+    art.classList.toggle('mat-combat-hidden',hidden.has(art.closest('[data-damage-target]').dataset.damageTarget));
+  });
+}
+function queueMatCombatArt(event,source,target){
+  if(!source||!target||matCombatScenes.has(event.sceneId))return;
+  const scene={slots:[`${event.source}:${event.sourceMember}`,`${event.seat}:${event.member}`],
+    playing:false,timer:null,layer:null,finish(){
+      clearTimeout(scene.timer);scene.layer?.remove();matCombatScenes.delete(event.sceneId);syncMatCombatArt();
+    }};
+  matCombatScenes.set(event.sceneId,scene);
+  scene.timer=setTimeout(()=>startMatCombatArt(event,scene,source,target),event.delay);
+}
+function startMatCombatArt(event,scene,source,target){
+  const effect=MAT_COMBAT_ART[event.kind], [contact,xHit,yHit]=effect.blade[0], direction=target.x<source.x?-1:1;
+  const space=direction>0?innerWidth-target.x:target.x;
+  const scale=Math.max(.55,Math.min(1.15,Math.max(64,space+target.width/2)/(effect.blade.at(-1)[1]-xHit)));
+  const flip=direction<0?' scaleX(-1)':'';
+  const canvasAt=(point,x,y)=>{
+    const localX=direction>0?point[0]:720-point[0];
+    return `translate(${x-localX*scale}px,${y-point[1]*scale}px)${flip}`;
+  };
+  const layer=document.createElement('div'), enemy=new Image(), swing=new Image();
+  layer.className='mat-combat-scene';
+  layer.setAttribute('aria-hidden','true');
+  swing.className='mat-combat-swing';
+  enemy.className='mat-combat-target';
+  swing.style.cssText=`width:${720*scale}px;height:${405*scale}px`;
+  enemy.style.cssText=`left:${target.x-target.width/2}px;top:${target.y-target.height/2}px;width:${target.width}px;height:${target.height}px`;
+  enemy.src=target.url;
+  const strike=canvasAt([xHit,yHit],target.x,target.y);
+  swing.onload=()=>{
+    if(matCombatScenes.get(event.sceneId)!==scene)return;
+    clearTimeout(scene.timer);
+    layer.append(enemy,swing);document.body.appendChild(layer);scene.layer=layer;scene.playing=true;syncMatCombatArt();
+    const options={duration:effect.duration,fill:'both'};
+    swing.animate([{transform:canvasAt(effect.origin,source.x,source.y),offset:0},
+      {transform:strike,offset:contact/effect.duration},{transform:strike}],options);
+    enemy.animate([{transform:'none',offset:0},...effect.blade.map(([at,x,y],i)=>({
+      offset:at/effect.duration,
+      transform:`translate(${(x-xHit)*scale*direction}px,${(y-yHit)*scale}px) rotate(${i?direction*Math.min(i*5,60):0}deg)`,
+      opacity:event.kind==='matLaevateinn'&&at>=7320?0:1,
+    }))],options);
+    scene.timer=setTimeout(scene.finish,effect.duration);
+  };
+  swing.onerror=scene.finish;
+  scene.timer=setTimeout(scene.finish,3500);
+  swing.src=`assets/images/characters/mat/${effect.file}.gif`;
 }
 function syncFirefuFlightArt(){
   document.querySelectorAll('#app [data-damage-target] img[data-k^="firefu"]').forEach(art=>{
@@ -3058,6 +3150,14 @@ function syncBgm(){
 function playFx(L){
   const cues=L.soundCues||[],quiet=!!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
   const combat=scheduleCombatFx(L.combat,L.chars||room?.chars,quiet),healing=scheduleHealingFx(L.healing,combat);
+  const matScenes=combat.filter(e=>e.fx==='matScene');
+  if(matScenes.length){
+    const slots=new Map(Array.from(document.querySelectorAll('#app [data-damage-target]'),slot=>[slot.dataset.damageTarget,slot]));
+    matScenes.forEach(e=>{
+      e.sourceArt=matFighterArt(slots.get(`${e.source}:${e.sourceMember}`));
+      e.targetArt=matFighterArt(slots.get(`${e.seat}:${e.member}`));
+    });
+  }
   startWardenBeamCues(combat,L);holdWardenNailHp(combat);
   combatFx.pending.push(...combat);healingFx.pending.push(...healing);
   const strikeAt=Date.now()+FIREFU_FLIGHT.impact;
@@ -4548,6 +4648,13 @@ function resolveBattle(rm0,mv,gs,sk,swaps,extra){if(wardenEndingPending(rm0))ret
     return dealt;
   };
   const faceCardHits=[];
+  const addMatScene=(kind,source,target,start)=>{
+    const landed=combat.slice(start).filter(e=>e.source===source&&e.seat===target&&e.amount>0);
+    const sceneId=`${rm.round}:${kind}:${source}:${target}`;
+    const sourceMember=rm.act?.[source]??-1,member=landed[0]?.member??rm.act?.[target]??-1;
+    landed.forEach(e=>{e.matScene=sceneId});
+    combat.splice(start,0,{kind,sceneId,source,sourceMember,seat:target,member,startedAt:Date.now()});
+  };
   const cardAttack=(source,kind,attack)=>{
     const start=combat.length,dealt=attack();
     const raw=Number(submittedMv[source]?.slice(1));
@@ -5074,7 +5181,7 @@ const fxStart=damage.length,combatStart=combat.length,n=nut[t];const finish=()=>
   ps.filter(p=>p.laCastration&&hp[p.i]>0).forEach(p=>{p.v=true;p.s='D';const e=p.o;let count=0;if(rm.team){enemies(p.i).forEach(es=>tcl[es].forEach((m,k)=>{if(m.c==='nut'||m.dead)return;if(k===rm.act[es]){if(hp[es]<=0)return;const d=takeBody(hp,es,envAttack(rm,15),p.i);if(d>0){hits.push(p.i);count++}}else{const d=hitRes(es,k,envAttack(rm,15),undefined,'La Castration');if(d>0)count++}}))}else{const d=take(hp,e,envAttack(rm,15),p.i);if(d>0){hits.push(p.i);count++}}count+=hitAllCandles(p.i,envAttack(rm,15),'skill');log.push(`${nm(p.i)} 發動【La Castration】：視為♦，對敵方全體單方面造成${envAttack(rm,15)}點傷害（命中 ${count} 名）`)});
   ps.filter(p=>rm.chars[p.i]==='moses'&&st[p.i].crimsonBreathRound===rm.round&&hp[p.i]>0).forEach(p=>{const target=p.o;if(hp[target]<=0)return;const real=slay(target,p.i);hits.push(p.i);got[target]=p.i;effd[p.i]=1;log.push(`${nm(p.i)} 發動【吐息-深紅】（先於萊萬汀）${real?`，${nm(target)} 被直接斬殺！`:'，依斬殺防護規則結算'}`);guard()});
   const mt=ps.find(p=>sk&&sk[p.i]&&rm.chars[p.i]==='mat'&&hp[p.i]>0&&rm.st[p.i].wrap>=3&&matTarget(rm,p.i,hp)>=0);
-  if(mt){const t=matTarget(rm,mt.i,hp);const real=slay(t,mt.i);hits.push(mt.i);got[t]=mt.i;st[mt.i].wrap=0;(st[t].fingerRevenge||{})[middleFingerSide(rm0,mt.i)]=0;log.push(`${nm(mt.i)} 發動【萊萬汀】`+(real?`，${nm(t)} 被直接擊殺！`:'！'))}
+  if(mt){const t=matTarget(rm,mt.i,hp),start=combat.length;const real=slay(t,mt.i);addMatScene('matLaevateinn',mt.i,t,start);hits.push(mt.i);got[t]=mt.i;st[mt.i].wrap=0;(st[t].fingerRevenge||{})[middleFingerSide(rm0,mt.i)]=0;log.push(`${nm(mt.i)} 發動【萊萬汀】`+(real?`，${nm(t)} 被直接擊殺！`:'！'))}
   const sn=ps.find(p=>sk&&sk[p.i]&&rm.chars[p.i]==='san'&&rm.st[p.i].feast>=5&&hp[p.i]>0);
   if(sn){const tier=rm.st[sn.i].feast>=10?2:1;boost[sn.i]=tier;lock[sn.i]=1;st[sn.i].feast-=tier*5;log.push(`${nm(sn.i)} 發動【血宴強化・${tier}階】（${SU[sn.s]}）`);
     if(sn.s==='D'){st[sn.i].shield=(st[sn.i].shield||0)+5;st[sn.i].shNew=rm.turn===sn.i;st[sn.i].shTail=0;st[sn.i].shExtra=tier===2?2:0;log.push(`${nm(sn.i)} 獲得 5 點臨時護盾`);
@@ -5110,9 +5217,9 @@ const fxStart=damage.length,combatStart=combat.length,n=nut[t];const finish=()=>
   };
   const group=(list,dmg)=>{const act=list.filter(a=>(hp[a.i]>0||extra?.wardenLeg&&a.i===1)&&(hp[a.o]>0||extra?.wardenLeg&&a.o===1)&&!a.v),d=[...hp];
     act.forEach(a=>{const growthStart=combat.length,tg=extra?.wardenCandleTargets?.[a.i]?{...P[a.o],s:'N'}:P[a.o],rk=rm.chars[a.i]==='rean'&&artNow[a.i]==='roku'&&'SC'.includes(a.s),lk=!!(leiU[a.i]&&leiU[a.i].quick)&&a.s==='S',lh=lk&&(rm.cfg.boss&&a.i===1||enemyGroup(a.i)),lfm=lk?(lh?.6:1.2):undefined;
-      const reflect=()=>{if(!rk)addCounterGuard(combat,rm0,a.i,a.o);const count=gunCount(tg);let total=0;
+      const reflect=()=>{if(!rk)addCounterGuard(combat,rm0,a.i,a.o);const count=gunCount(tg),start=combat.length;let total=0;
         for(let hit=0;hit<count&&(hit===0||d[a.i]>0);hit++){const gun=valorantGun(rm.chars[tg.i],st[tg.i]),base=(isA(tg)?mx(tg.i)-hp[tg.i]:gunRank(tg)),v=dm(tg.i,base*(gun===VALORANT_GUNS.judge?2:1)),dealt=cardAttack(tg.i,'counter',()=>take(d,a.i,v,tg.i,undefined,'counter'));total+=dealt;if(dealt>0){hits.push(a.o);if(rm.chars[a.o]==='rufo')rufoTaskEvents[a.o].D=true}if(rm.chars[tg.i]==='san')ls({i:tg.i,s:'D'},v,d);if(count>1)guard0(d)}
-        got[a.i]=a.o;refl[a.i]=1;cntd[a.o]=1;effd[a.o]=1;d25Success[a.o]=true;if(rm.chars[tg.i]==='mat')wrapUp[tg.i]=1;log.push(`${nm(a.o)} 的方塊${rk?'無法擋下六連疾風，但仍':'免疫攻擊並'}反擊 ${nm(a.i)} ${total} 點${count>1?'（'+count+'次效果分開結算）':''}${isA(tg)?'（♦A：損失的生命量）':''}`);if(a.bambooSkin)bambooSlash(a,d)};
+        got[a.i]=a.o;refl[a.i]=1;cntd[a.o]=1;effd[a.o]=1;d25Success[a.o]=true;if(rm.chars[tg.i]==='mat'){wrapUp[tg.i]=1;addMatScene('matCounter',tg.i,a.i,start)}log.push(`${nm(a.o)} 的方塊${rk?'無法擋下六連疾風，但仍':'免疫攻擊並'}反擊 ${nm(a.i)} ${total} 點${count>1?'（'+count+'次效果分開結算）':''}${isA(tg)?'（♦A：損失的生命量）':''}`);if(a.bambooSkin)bambooSlash(a,d)};
       if(tg.s==='D'&&!rk&&!tg.corrodeDiamond)reflect();
       else if(a.bambooSkin){const dealt=cardAttack(a.i,'fixed',()=>take(d,a.o,isoAdapt?0:3,a.i,undefined,'fixed',playedBlackRank(a.i)));if(dealt>0){effd[a.i]=1;d25Success[a.i]=true;got[a.o]=a.i}log.push(`${nm(a.i)} 的【捨吾皮肉】對 ${nm(a.o)} 造成固定3點傷害（實際${dealt}），不附原黑牌效果`)}
       else{const count=gunCount(a),gun=valorantGun(rm.chars[a.i],st[a.i]);
@@ -5434,7 +5541,7 @@ function handlePrivateRequest(cn,req){if(req?.type==='wardenPreview'){acceptWard
   if(req.type==='playSun'){
     if(!timeActionOpen(room,seat))return;
     const card=(hostSunCards[seat]||[]).find(x=>x.id===req.id);if(!card||card.card!==req.card){if(cn)try{cn.send({privateData:{sunError:true,dropSun:req.id}})}catch(e){}return}if(cardSelectionBlocked(room,seat,card.card,true)){if(cn)sendPrivateTo(req.uid,{sunError:true});return}hostPrivateMoves[req.round+'_'+seat]={...req};db.doc(`rooms/${code}/moves/${req.round}_${seat}`).set({hidden:true})}}
-function cleanup(){formSoundEpoch++;formSoundRetries.clear();renMarkDelay=1;renC4Selection.clear();drunkHeartOn=false;stopWardenEndingFx();Object.keys(wardenEndingLocalSeq).forEach(k=>delete wardenEndingLocalSeq[k]);stopWardenBeams();stopWardenFinalCues();clearTimeout(wardenRewriteTimer);wardenRewriteTimer=null;document.body?.classList.toggle('warden-rewriting',false);clearWardenCuePreloads();stopWardenContinueFx();activeSfx.forEach((file,a)=>{if(file.startsWith('assets/audio/sfx/warden/')){a.pause();activeSfx.delete(a)}});stopWardenJoint();if(hpAnim.raf)cancelAnimationFrame(hpAnim.raf);hpAnim.raf=0;combatFx.firefuFlights.forEach(flight=>flight.finish());fsfuSnipeVisuals.forEach(visual=>visual.finish());fsluUltimateVisuals.forEach(visual=>visual.finish());rienReplicaVisuals.forEach(visual=>visual.finish());stopWardenJudgmentFx();stopWardenFinalFx();wardenImagePreloads.clear();stopWardenShiftFx(true);stopWardenIntroFx(true);battleObservationKey='';battleConfirm=null;resetBgm();damageFx.pending.length=0;combatFx.pending.length=0;combatFx.recoils.length=0;healingFx.pending.length=0;['damageFxLayer','combatFxLayer','healingFxLayer'].forEach(id=>document.getElementById(id)?.remove());Object.keys(hpAnim).forEach(k=>{if(k!=='raf')delete hpAnim[k]});lastR=0;lastInstantFxKey='';teaSelId=null;unsubs.forEach(u=>u());unsubs=[];room=null;joins=[];moves={};sel=null;wardenSelections=[];wardenLane=0;wardenHeartTarget=null;wardenCandleTarget=null;wardenSaveSpend=0;sunCardSel=null;privateSunCards=[];privateDrunkSight=null;hostWardenPreviews={};localWardenPreview=null;sunPending=false;hostSunCards={};hostSunRequests={};hostZiluWaits={};hostEnvironmentChoices={};busy='';hostClockOffset=0;[d25ClickSeq,d25ClickWindows].forEach(o=>Object.keys(o).forEach(k=>delete o[k]));lastSeenD25Round=-1;lastSeenD25Key='';d25BannerSeq=0;hideSlots=[];selUp=null;d25BannerDismissed=false;}
+function cleanup(){formSoundEpoch++;formSoundRetries.clear();renMarkDelay=1;renC4Selection.clear();drunkHeartOn=false;stopWardenEndingFx();Object.keys(wardenEndingLocalSeq).forEach(k=>delete wardenEndingLocalSeq[k]);stopWardenBeams();stopWardenFinalCues();clearTimeout(wardenRewriteTimer);wardenRewriteTimer=null;document.body?.classList.toggle('warden-rewriting',false);clearWardenCuePreloads();stopWardenContinueFx();activeSfx.forEach((file,a)=>{if(file.startsWith('assets/audio/sfx/warden/')){a.pause();activeSfx.delete(a)}});stopWardenJoint();if(hpAnim.raf)cancelAnimationFrame(hpAnim.raf);hpAnim.raf=0;combatFx.firefuFlights.forEach(flight=>flight.finish());fsfuSnipeVisuals.forEach(visual=>visual.finish());fsluUltimateVisuals.forEach(visual=>visual.finish());rienReplicaVisuals.forEach(visual=>visual.finish());matCombatScenes.forEach(scene=>scene.finish());stopWardenJudgmentFx();stopWardenFinalFx();wardenImagePreloads.clear();stopWardenShiftFx(true);stopWardenIntroFx(true);battleObservationKey='';battleConfirm=null;resetBgm();damageFx.pending.length=0;combatFx.pending.length=0;combatFx.recoils.length=0;healingFx.pending.length=0;['damageFxLayer','combatFxLayer','healingFxLayer'].forEach(id=>document.getElementById(id)?.remove());Object.keys(hpAnim).forEach(k=>{if(k!=='raf')delete hpAnim[k]});lastR=0;lastInstantFxKey='';teaSelId=null;unsubs.forEach(u=>u());unsubs=[];room=null;joins=[];moves={};sel=null;wardenSelections=[];wardenLane=0;wardenHeartTarget=null;wardenCandleTarget=null;wardenSaveSpend=0;sunCardSel=null;privateSunCards=[];privateDrunkSight=null;hostWardenPreviews={};localWardenPreview=null;sunPending=false;hostSunCards={};hostSunRequests={};hostZiluWaits={};hostEnvironmentChoices={};busy='';hostClockOffset=0;[d25ClickSeq,d25ClickWindows].forEach(o=>Object.keys(o).forEach(k=>delete o[k]));lastSeenD25Round=-1;lastSeenD25Key='';d25BannerSeq=0;hideSlots=[];selUp=null;d25BannerDismissed=false;}
 function enter(c){cleanup();code=c;const base='rooms/'+c;
   unsubs.push(db.doc(base).onSnapshot(s=>{const incoming=s.exists?s.data():null,consoleChanged=room&&incoming&&incoming.round===room.round&&incoming.roundBase===room.roundBase&&JSON.stringify(incoming.wardenConsole)!==JSON.stringify(room.wardenConsole),chosen=consoleChanged?{sel,selUp,teaSelId,sunCardSel,wardenSelections,wardenLane,wardenHeartTarget,wardenCandleTarget,wardenSaveSpend}:null;room=incoming;teaSelId=null;sel=null;wardenSelections=[];wardenLane=0;wardenHeartTarget=null;wardenCandleTarget=null;wardenSaveSpend=0;sunCardSel=null;hideSel=[];hideSlots=[];selUp=null;if(chosen){sel=chosen.sel;selUp=chosen.selUp;teaSelId=chosen.teaSelId;sunCardSel=chosen.sunCardSel;wardenSelections=chosen.wardenSelections;wardenLane=chosen.wardenLane;wardenHeartTarget=chosen.wardenHeartTarget;wardenCandleTarget=chosen.wardenCandleTarget;wardenSaveSpend=chosen.wardenSaveSpend}else if(room?.cfg.warden)publishWardenPreview(null);if(room)privateSunCards=privateSunCards.filter(x=>x.expires>=room.round);if(room&&room.last&&room.last.round!==lastR){lastR=room.last.round;sunPending=false;drunkHeartOn=false;renC4Selection.clear();privateSunCards=privateSunCards.filter(x=>!(room.last.consumedSun||[]).includes(x.id));(room.last.plays||[]).forEach(p=>{if(p.sunId)privateSunCards=privateSunCards.filter(x=>x.id!==p.sunId)});playFx(room.last)}syncInstantFx();tick();render()}));
   unsubs.push(db.collection(base+'/joins').onSnapshot(s=>{joins=s.docs.map(d=>({id:d.id,...d.data()}));render()}));
