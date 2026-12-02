@@ -99,9 +99,16 @@ CHARS.val={n:'瓦倫希娜',t:'',d25BgmFile:'bgm.mp3',d:'擁有6層預知眼。�
           const B_def=calcBuffs(r.chars[targetIdx],r.st[targetIdx]);
           let v=Math.max(0,rawDmg+B_atk.strong-B_atk.weak);if(v>0&&envBlood(r))v+=2;
           (r.st[i].fx||[]).forEach(x=>{if(x.k==='dm')v*=1+x.n});
+          const incoming=v;
           v=Math.max(0,v+B_def.vuln-B_def.guard);
           (r.st[targetIdx].fx||[]).forEach(x=>{if(x.k==='rd')v*=1-x.n});
-          v=prepareDamage(r,r.chars[targetIdx],r.st[targetIdx],v);const shield=absorbShield(r.st[targetIdx],v);
+          v=prepareDamage(r,r.chars[targetIdx],r.st[targetIdx],v);
+          const redirected=directMelodyDamage(r,targetIdx,v-(r.st[targetIdx].shield||0),incoming,'ultimate',msgs,damage);
+          if(redirected!==null){
+            if(redirected>0)landed=true;
+            return {dmg:v,actual:0,shieldAbs:0};
+          }
+          const shield=absorbShield(r.st[targetIdx],v);
           addDamageFx(damage,r,targetIdx,shield.absorbed,undefined,true);
           if(shield.absorbed>0)landed=true;
           const beforeHp=r.hp[targetIdx];
@@ -182,7 +189,37 @@ CHARS.rien={n:'里恩',t:'',d:'每場自己有參戰的戰鬥開始時（兩人�
       }
     }
   ]};
-CHARS.ring={n:'卡利斯托',t:'',d:'任何攻擊（含反擊）實際造成傷害時，敵方最大生命值-1，並獲得等量活體材料；活體材料達5層後，任何攻擊成功使敵方最大生命值-2。梅花攻擊的最大生命降低量加倍；成功梅花斷補時固定使敵方最大生命值-5。每3層活體材料獲得1層強壯（出牌點數+1）。最大生命最低為1，現有生命會被壓到新上限以下。25絕技：【人體觀測】（敵方玩家最大生命值直接砍半，不獲得活體材料）、【在現場獲取並加工材料的美學】（活體材料除每3層給1層強壯外，同時根據活體材料數量提升自身最大生命值，且增加時當前生命也一起增加）。',
+const RING_MATERIAL_CAPS={ring:9,albina:6};
+const materialCap=(c,s)=>RING_MATERIAL_CAPS[c]+(s.materialCapBonus||0);
+const livingMaterials=(c,s)=>Math.min(materialCap(c,s),s.lm||0);
+const ringMelodyName='以人體奏響的旋律';
+const ringMelodyPartner={ring:'albina',albina:'ring'};
+const albinaFascia=s=>!!s.albinaFascia||livingMaterials('albina',s)>=5;
+const materialName=m=>CHARS[m.c].n;
+function addLivingMaterials(c,s,amount){
+  const before=livingMaterials(c,s);
+  s.lm=Math.min(materialCap(c,s),before+amount);
+  if(c==='albina'&&s.lm>=5)s.albinaFascia=true;
+  return s.lm-before;
+}
+function ringMelodyPartners(r,i,c,members=environmentMembers(r)){
+  const partner=ringMelodyPartner[c];
+  if(!partner||envSilent(r))return [];
+  const ally=alliedSeats(r,i);
+  return members.filter(m=>ally.includes(m.i)&&m.c===partner&&m.hp>0&&!(m.st.sealT>0));
+}
+const RING_GAZE_START=21;
+const RING_CLOSING='閉館-裝置藝術第一號"各位四散的肉與骨將化作觀眾席"';
+const ringMaterials=s=>livingMaterials('ring',s);
+const ringTibia=s=>ringMaterials(s)>=5;
+const ringGaze=s=>s.ringGaze??RING_GAZE_START;
+const ringClosingReady=s=>ringGaze(s)===0&&!s.ringClosingUsed;
+const ringWorks={ring:ringTibia,albina:albinaFascia,rufo:s=>s.rufoWolf>0};
+
+CHARS.ring={n:'環指人體派大師-卡利斯托',t:'',
+  d:'【材料獲取-大師】攻擊命中使敵方最大生命-1，梅花命中改為-2，成功斷補固定-5。按實際扣除量獲得等量〔活體材料〕，上限9，每3層給予1強壯。【一生之作-提比婭】活體材料達5層獲得〔作品名-提比婭〕，梅花牌傷害不再減半，攻擊降低最大生命的量加倍，斷補仍固定扣5。敵方最大生命最低1。【超越人體】開場21層〔眺望〕，自身及友方環指單位每次命中扣1層，命中時持有作品則扣2層。層數歸零可發動一次閉館，對所有存活敵人含後備連擊5次，每擊基礎1點，單敵改為2點。命中按每擊基礎值扣除最大生命。',
+  ss:{n:RING_CLOSING,cost:0,can:(r,i)=>r.pair.includes(i)&&r.hp[i]>0&&ringClosingReady(r.st[i]),
+      fx:(r,i)=>{const next=resolve(r,{},null,null,null,{ringClosing:i}),result=next.instantResult;delete next.instantResult;Object.assign(r,next);r.instantFx={id:(r.instantFx?.id||0)+1,seat:i,chars:[...r.chars],...result};return result.log.join('；')}},
   d25Skills:[
     {id:1,name:'人體觀測',type:'進攻型',desc:'使所有敵方玩家的當前最大生命值砍半（不獲得活體材料）',
       instantFx:(r,i,o)=>{
@@ -208,14 +245,75 @@ CHARS.ring={n:'卡利斯托',t:'',d:'任何攻擊（含反擊）實際造成傷�
       instantFx:(r,i,o)=>{
         r.st[i].ringAesthetic=1;
         // 立即根據現有活體材料計算初始加成
-        const lm=r.st[i].lm||0;
-        r.st[i].ringMdecBonus=-(lm); // 用負mdec來提升上限（ringMdecBonus存儲加成量）
+        const lm=ringMaterials(r.st[i]);
         const bonus=lm;
         const hpGain=envHeal(r,healingGain(r.st[i],bonus));
         const beforeHp=r.hp[i],healing=[];if(hpGain>0)r.hp[i]=healedHp(beforeHp,characterMaxHp(r,i,r.chars[i],r.st[i]),hpGain,r.chars[i],r.st[i]);addHealingFx(healing,r,i,r.hp[i]-beforeHp);
         return {log:[`獲得被動【在現場獲取並加工材料的美學】！當前活體材料 ${lm} 層，最大生命值立即 +${bonus}，當前生命增加 ${hpGain}${healingNote(r.st[i])}！此後活體材料每增加，最大生命提升，當前生命回復仍受禁療影響！`],healing};
       }
     }
+  ]};
+const ALBINA_IMMERSION='創作沉浸';
+const ALBINA_RELEASE='受壓肉體的解放';
+const ALBINA_INSPIRATION='由批評啟發的靈感';
+const albinaOpponent=(r,i)=>{const target=battleOpponent(r,i);return r.pair.includes(i)&&r.hp[target]>0?target:undefined};
+function albinaRelease(r,i){
+  const target=albinaOpponent(r,i);
+  if(target===undefined)return;
+  const s=r.st[target],c=r.chars[target],max=characterMaxHp(r,target,c,s),limit=Math.max(1,Math.floor(max*.33));
+  s.mdec=(s.mdec||0)+max-limit;
+  const before=r.hp[target];
+  r.hp[target]=Math.min(before,limit);
+  recordHpLoss(c,s,before,r.hp[target]);
+  const own=r.st[i],ownMax=characterMaxHp(r,i,'albina',own),newMax=Math.floor(ownMax*1.33);
+  own.albinaMaxBonus=(own.albinaMaxBonus||0)+newMax-ownMax;
+  syncEnvironmentTeam(r);
+  return `${r.seats[target].name} 的最大生命 ${max}→${limit}；${r.seats[i].name} 的最大生命 ${ownMax}→${newMax}`;
+}
+function albinaInspiration(r,i){
+  const target=albinaOpponent(r,i);
+  if(target===undefined)return;
+  const state=r.st[target],n=Math.max(0,state.mdec||0);
+  if(n>0)state.fx.push({k:'v',n,t:1,source:'albinaInspiration'});
+  syncEnvironmentTeam(r);
+  return `${r.seats[target].name} 獲得 ${n} 層易損（1個參戰回合）`;
+}
+function albinaImmersionTargets(r,i){
+  const s=r?.st?.[i];
+  if(!s||r.chars[i]!=='albina'||r.phase!=='play'||r.status!=='playing'||!r.pair.includes(i)||r.hp[i]<=0||
+    !albinaFascia(s)||livingMaterials('albina',s)<1||r.round<(s.albinaImmersionReady||0)||
+    s.sealT>0||s.stun>0||kiraCardLocked(r,i)||moves[r.round+'_'+i]||envSilent(r)||!timeActionOpen(r,i))return [];
+  return alliedSeats(r,i).filter(j=>r.hp[j]>0&&RING_MATERIAL_CAPS[r.chars[j]]);
+}
+function applyAlbinaImmersion(r,i,j){
+  const own=r.st[i],target=r.st[j],c=r.chars[j],self=i===j,limit=self?3:2;
+  own.albinaFascia=true;
+  own.lm=livingMaterials('albina',own)-1;
+  own.albinaImmersionReady=r.round+2;
+  target.materialCapBonus=(target.materialCapBonus||0)+limit;
+  const hadWork=ringWorks[c](target),gain=addLivingMaterials(c,target,self?2:1);
+  if(c==='ring'&&target.ringAesthetic&&gain>0){
+    r.hp[j]=healedHp(r.hp[j],characterMaxHp(r,j,c,target),envHeal(r,healingGain(target,gain)),c,target);
+  }
+  const log=[`${r.seats[i].name} 發動【${ALBINA_IMMERSION}】消耗1層活體材料，${r.seats[j].name} 的活體材料上限＋${limit}，獲得${gain}層`];
+  if(!hadWork&&ringWorks[c](target))log.push(`${r.seats[j].name} 獲得〔作品名-${c==='ring'?'提比婭':'法西婭'}〕`);
+  return log;
+}
+function albinaImmersionUI(i){
+  const targets=albinaImmersionTargets(room,i);
+  if(!targets.length)return '';
+  return `<label>創作對象<select id="albina-immersion-target">${targets.map(j=>`<option value="${j}">${j===i?'自身':esc(room.seats[j].name+' · '+CHARS[room.chars[j]].n)}</option>`).join('')}</select></label><button type="button" onclick="playAlbinaImmersion()">${ALBINA_IMMERSION}</button>`;
+}
+function playAlbinaImmersion(){
+  const i=rd(),target=Number(document.getElementById('albina-immersion-target')?.value);
+  if(!albinaImmersionTargets(room,i).includes(target)||battleObservationActive()||wardenPaused()||wardenJudgmentArmed()||isoPending()||valorantShopPending()||mirrorPending()||environmentTradePending())return;
+  db.doc(`rooms/${code}/moves/s${room.round}_${i}`).set({s:1,albinaImmersion:target});
+}
+CHARS.albina={n:'阿爾比娜',t:'',f:'bus',
+  d:'【活體材料】梅花命中扣敵方最大生命1，成功斷補固定扣3，按實際扣除量取得等量材料。上限6，每3層給予1強壯。【保護與抑制用甲冑】開場〔鐵處女〕提供守護5與虛弱5。材料首次達5層時永久解除甲冑並獲得〔作品名-法西婭〕與〔創作沉浸〕。法西婭使命中扣除的最大生命加倍，並使黑桃可以斷補；成功斷補固定扣3。【創作沉浸】每隔2回合可消耗1層材料，使在場的環指人體派友軍材料上限＋2、材料＋1；對自身改為上限＋3、材料＋2。【以人體奏響的旋律】同隊卡利斯托可互收溢出材料。若隊友能活著承受致死一擊，便可轉移給隊友，含後備。',
+  d25Skills:[
+    {id:1,name:ALBINA_RELEASE,type:'輔助型',desc:'對目前對手使用。對手最大生命×0.33，自身最大生命×1.33，不獲得活體材料。',can:(r,i)=>albinaOpponent(r,i)!==undefined,instantFx:albinaRelease},
+    {id:2,name:ALBINA_INSPIRATION,type:'輔助型',desc:'目前對手獲得等同已扣除最大生命的易損，持續1個參戰回合。',can:(r,i)=>albinaOpponent(r,i)!==undefined,instantFx:albinaInspiration}
   ]};
 CHARS.san={n:'桑丘',t:'',d:'最大生命上限為設定基礎生命值的1.2倍，開場當前生命值仍為設定值。攻擊（含反擊）附帶傷害30%（向上取整，至少1）的吸血；任何回血都會獲得等量血宴。血宴≥5可發動【血宴強化】：不足10層為一階（消耗5層），10層以上自動為二階（消耗10層），發動回合不累積血宴。一階：♠吸血雙倍；♣被阻止的回復量改為回復自己；♥治療量×1.5，若被梅花斷補則改為回復原治療量×0.4（向上取整）；♦獲得5點護盾（到自己下一個回合結束）。二階：♠吸血3倍；♣傷害不減半，並同樣吸走被阻止的回復；♥治療量×1.5，梅花斷補不會阻止治療且以原點數計算；♦護盾額外多撐2場自己的戰鬥，並獲得3場戰鬥的硬血盾（等效2層守護：受到傷害-2，最低0）。25絕技：【La Sangre】（對當前敵人造成自身血宴層數×1.5的固定傷害，三人戰時隨機選擇敵人）、【滿足壓抑許久的飢餓吧】（獲得10層血宴，且接下來獲得的血宴×1.5倍）。',
   d25Skills:[
@@ -232,11 +330,13 @@ CHARS.san={n:'桑丘',t:'',d:'最大生命上限為設定基礎生命值的1.2�
           return `【La Sangre】發動，但沒有存活的目標！`;
         }
         const tNm=r.seats[target].name;
-        const before=r.hp[target];
+        const before=r.hp[target],damage=[],log=[];
+        const redirected=directMelodyDamage(r,target,dmg,dmg,'fixed',log,damage);
+        if(redirected!==null)return {log,hits:redirected>0?[i]:[],damage};
         r.hp[target]=Math.max(0,damagedHp(before,characterMaxHp(r,target,r.chars[target],r.st[target]),dmg,r.chars[target],r.st[target]));
         recordHpLoss(r.chars[target],r.st[target],before,r.hp[target]);
         const actual=before-r.hp[target];
-        const damage=[];addDamageFx(damage,r,target,actual);
+        addDamageFx(damage,r,target,actual);
         return {log:[`發動【La Sangre】！根據當前血宴 ${f} 層，對 ${tNm} 造成 ${dmg} 點固定傷害（實際扣除 ${actual} 點生命，剩餘血量 ${r.hp[target]}）！`],hits:actual>0?[i]:[],damage};
       }
     },
@@ -1208,10 +1308,10 @@ function valorantShopUI(i){
 }
 const bambooCanSkin=(st,card)=>!!(card&&'SC'.includes(card[0])&&(st.bambooAny||+card.slice(1)>=10));
 const baseImgK=k=>k==='heathcliff'&&room&&((room.chars&&room.st&&room.chars.some((c,i)=>c==='heathcliff'&&room.st[i].dullahan))||(room.team&&room.team.some(t=>t.some(m=>m.c==='heathcliff'&&m.st&&m.st.dullahan))))?'heathcliff2':(k==='rufo'&&room&&room.chars&&room.st&&room.chars.some((c,i)=>c==='rufo'&&room.st[i]&&(room.st[i].rufoWolf||0)>0)?'rufo2':(k==='verg'&&room&&((room.chars&&room.st&&room.chars.some((c,i)=>c==='verg'&&room.st[i].vergEgo))||(room.team&&room.team.some(t=>t.some(m=>m.c==='verg'&&m.st&&m.st.vergEgo))))?'verg2':(k==='sinclair'&&room&&room.team&&room.team.some(t=>t.some(m=>m.c==='sinclair'&&m.st&&m.st.noble))?'rouge2':(k&&CHARS[k]&&CHARS[k].img)||k||'default')));
-const imgK=(k,s)=>k==='sora'?(s||room?.st?.[room.chars?.indexOf('sora')])?.soraEgo?'sora2':'sora':k==='spider'?spiderArt(s||room?.st?.[room.chars?.indexOf('spider')]):k==='warden'?((s||room?.st?.[1])?.wardenStage>=2?'warden2':'warden'):k==='kira'?kiraArt(s||room?.st?.[room.chars?.indexOf('kira')]):k==='firefu'?firefuArt(s||room?.st?.[room.chars?.indexOf('firefu')]):k==='lucio'?(s||room?.st?.[room.chars?.indexOf('lucio')])?.lucio25?'lucio2':'lucio':baseImgK(k);
+const imgK=(k,s)=>k==='albina'?albinaFascia(s||room?.st?.[room.chars?.indexOf('albina')]||{})?'albina2':'albina':k==='sora'?(s||room?.st?.[room.chars?.indexOf('sora')])?.soraEgo?'sora2':'sora':k==='spider'?spiderArt(s||room?.st?.[room.chars?.indexOf('spider')]):k==='warden'?((s||room?.st?.[1])?.wardenStage>=2?'warden2':'warden'):k==='kira'?kiraArt(s||room?.st?.[room.chars?.indexOf('kira')]):k==='firefu'?firefuArt(s||room?.st?.[room.chars?.indexOf('firefu')]):k==='lucio'?(s||room?.st?.[room.chars?.indexOf('lucio')])?.lucio25?'lucio2':'lucio':baseImgK(k);
 function rollIshExtra(s0,round){s0.ishExtra=rnd(['S','C','H','D'].filter(s=>s!==s0.ishSet));s0.ishExtraRound=round}
-const charArtDir=k=>`assets/images/characters/${({spider1:'spider',spider2:'spider',spider3:'spider',warden2:'warden',kira1:'kira',kira3:'kira',heathcliff2:'heathcliff',rouge2:'rouge',rufo2:'rufo',verg2:'verg',firefu1:'firefu',firefu2:'firefu',firefu3:'firefu',lucio2:'lucio',sora2:'sora'})[k]||k}`;
-const charArtSrc=(k,pos)=>k==='fsfu'?`assets/images/characters/fsfu/char_fsfu_${pos||'left'}1.gif`:k==='sora'||k==='sora2'||k==='ren'?`${charArtDir(k)}/char_${k}_${pos||'left'}.png`:/^spider[123]?$/.test(k)?`${charArtDir(k)}/char_spider_${pos||'left'}${k==='spider3'?3:k==='spider2'?2:1}.${k==='spider3'?'gif':'png'}`:k==='warden2'?'assets/images/characters/warden/2.gif':k==='warden'?'assets/images/characters/warden/The_Warden_Idle_Animation.gif':/^kira[13]?$/.test(k)?`${charArtDir(k)}/char_kira_${pos||'left'}${k==='kira3'?'3.png':'1.gif'}`:k==='lkd'?`${charArtDir(k)}/char_lkd_${pos||'left'}1.gif`:k==='sad'?`${charArtDir(k)}/char_sad_${pos||'left'}1.gif`:k==='firefu1'?`${charArtDir(k)}/char_firefu1_${pos||'left'}.gif`:`${charArtDir(k)}/char_${k}${pos&&k!=='test'&&k!==TEST_DUMMY?'_'+pos:''}.png`;
+const charArtDir=k=>`assets/images/characters/${({spider1:'spider',spider2:'spider',spider3:'spider',warden2:'warden',kira1:'kira',kira3:'kira',heathcliff2:'heathcliff',rouge2:'rouge',rufo2:'rufo',verg2:'verg',firefu1:'firefu',firefu2:'firefu',firefu3:'firefu',lucio2:'lucio',sora2:'sora',albina2:'albina'})[k]||k}`;
+const charArtSrc=(k,pos)=>k==='fsfu'?`assets/images/characters/fsfu/char_fsfu_${pos||'left'}1.gif`:['sora','sora2','ren','albina','albina2'].includes(k)?`${charArtDir(k)}/char_${k}_${pos||'left'}.png`:/^spider[123]?$/.test(k)?`${charArtDir(k)}/char_spider_${pos||'left'}${k==='spider3'?3:k==='spider2'?2:1}.${k==='spider3'?'gif':'png'}`:k==='warden2'?'assets/images/characters/warden/2.gif':k==='warden'?'assets/images/characters/warden/The_Warden_Idle_Animation.gif':/^kira[13]?$/.test(k)?`${charArtDir(k)}/char_kira_${pos||'left'}${k==='kira3'?'3.png':'1.gif'}`:k==='lkd'?`${charArtDir(k)}/char_lkd_${pos||'left'}1.gif`:k==='sad'?`${charArtDir(k)}/char_sad_${pos||'left'}1.gif`:k==='firefu1'?`${charArtDir(k)}/char_firefu1_${pos||'left'}.gif`:`${charArtDir(k)}/char_${k}${pos&&k!=='test'&&k!==TEST_DUMMY?'_'+pos:''}.png`;
 const isPvz=c=>!!(CHARS[c]&&CHARS[c].f==='pvz');
 const canDeploy=c=>!!CHARS[c]&&!isPvz(c);
 function rufoGroupFactor(r,i){if(!r.team)return 2;const targets=r.cfg.boss?(i===1?[0,2]:[1]):r.seats.map((_,j)=>j).filter(j=>j!==i),alive=targets.reduce((n,j)=>n+r.team[j].filter((m,k)=>canDeploy(m.c)&&(k===r.act[j]?r.hp[j]>0:!m.dead&&m.hp>0)).length,r.cfg.warden&&i!==1?wardenCandleAlive(r).length:0);return alive>=2?1:2}
@@ -1970,8 +2070,8 @@ function estimateCard(c,h,up=sel===c?!!selUp:room?.up?.[rd()]?.includes(c)){if(h
   if(C[0]==='bamboo'&&skOn&&bambooCanSkin(S[0],c))return nm+'【捨吾皮肉】命中固定3點傷害，不附原黑牌效果；牆、護盾及高堅果仍可攔截。被方塊成功反擊且存活後，發動【斷汝筋骨】4連斬，每擊基礎4點，逐擊計算增減傷'+(S[0].bambooEgo?'，群體攻擊全體敵人含後備':'，攻擊反擊者')+'。'+((S[0].res||0)>0?`毅力×${S[0].res}：一般致命傷害消耗1層，保留1點生命。`:'毅力已耗盡。');
   if(C[0]==='card_ish'&&skOn&&(S[0].light||0)>=5)return nm+'【光斬】回合結束對敵方出戰角色連擊5次，每擊基礎傷害4點，逐擊結算';
   if(C[0]==='sinclair'&&skOn&&((S[0].endlessHunger||0)>=40)&&!S[0].laCastrationUsed)return nm+'【La Castration】單方面群體攻擊，預計造成'+envAttack(room,15)+'點傷害';
-  if(suit==='S')return nm+(lp&&lp.quick?'【快刀亂麻】':'')+'：預計造成最終傷害 '+finText(r,rk,lp&&lp.quick?(halved()?.6:1.2):0,'spade')+' 點（已計算易損、守護、減傷、護盾）'+(C[1]==='heathcliff'&&S[1].shieldSuit==='S'?'（希斯克利夫♠盾減半）':'')+(hungerBonus?`（迫切的飢餓：點數 +${hungerBonus}）`: '')+(lp&&lp.quick?(room.cfg.boss&&s===1?'，並群體攻擊兩位挑戰者':halved()?'，並群體攻擊敵方後備':''):'')+note;
-  if(suit==='C')return nm+'：預計造成最終傷害 '+finText(r/2,rk)+' 點（已計算易損、守護、減傷、護盾），並使其本回合治療無效'+(C[1]==='heathcliff'&&S[1].shieldSuit==='C'?'（希斯克利夫♣盾仍可恢復一半治療量）':'')+note;
+  if(suit==='S')return nm+(C[0]==='albina'&&albinaFascia(S[0])?'【法西婭：可斷補】':'')+(lp&&lp.quick?'【快刀亂麻】':'')+'：預計造成最終傷害 '+finText(r,rk,lp&&lp.quick?(halved()?.6:1.2):0,'spade')+' 點（已計算易損、守護、減傷、護盾）'+(C[1]==='heathcliff'&&S[1].shieldSuit==='S'?'（希斯克利夫♠盾減半）':'')+(hungerBonus?`（迫切的飢餓：點數 +${hungerBonus}）`: '')+(lp&&lp.quick?(room.cfg.boss&&s===1?'，並群體攻擊兩位挑戰者':halved()?'，並群體攻擊敵方後備':''):'')+note;
+  if(suit==='C')return nm+'：預計造成最終傷害 '+finText(C[0]==='ring'&&ringTibia(S[0])?r:r/2,rk)+' 點（已計算易損、守護、減傷、護盾），並使其本回合治療無效'+(C[1]==='heathcliff'&&S[1].shieldSuit==='C'?'（希斯克利夫♣盾仍可恢復一半治療量）':'')+note;
 if(suit==='H'&&envActive(room,'emergency'))return nm+'：預計獲得 '+envHeal(room,healingGain(S[0],xichnHeartGain(C[0],S[0],r)))+' 點護盾（急救運轉；可被梅花斷補）'+lucioConversionNote;
 if(suit==='H'){const traumaMul=healingFactor(S[0]),raw=envHeal(room,Math.ceil(xichnHeartGain(C[0],S[0],r)*traumaMul)),heartShield=C[1]==='heathcliff'&&S[1].shieldSuit==='H',heal=tidyHp(healedHp(room.hp[s],maxHp(s),heartShield?Math.ceil(raw/2):raw,C[0],S[0])-room.hp[s]);return nm+'：預計回復 '+heal+' 點血量'+(C[0]==='tkt'?'（只補當前血條；原本滿條時改為補回1條、該條1血）':'')+(traumaMul<1?healingNote(S[0])+`（原始 ${r}）`:'')+(heartShield?'（希斯克利夫♥盾減半）':'')+(envActive(room,'allIn')&&+c.slice(1)>=10?'（孤注一擲：回合結束失去5血）':'')+(envActive(room,'kindness')&&heal>0?'（善意：敵方同步回復一半，遵守治療限制）':'')+lucioConversionNote+spiderNote}
   return nm+'：免疫攻擊；若被攻擊，反擊最終傷害 '+finText(r,false)+' 點'+note}
@@ -2392,7 +2492,21 @@ function stTxt(i){if(!room.st)return'';if(envSilent(room))return environmentStat
   if(c==='rien'&&st.soraRienGuard)o.push(tip('🛡',`被滿足的認可欲：守護×${st.soraRienGuard}`,'空倒下且指令加護已滿時獲得。'));
   if(st.cmdAddict)o.push(tip('🕵️','指令成癮','【25絕技被動】指令牌對其他玩家隱藏，且指令牌點數增幅+8。'));
   if(st.xinRien)o.push(tip('💖','心-里恩','【25絕技被動】業已清除；額外強壯×'+(st.xinStrong||0)+'、守護×'+(st.xinGuard||0)+'。'));
-  if(c==='ring'){o.push(tip('🧬',`活體材料×${st.lm||0}`,'每3層提供1層強壯；任何攻擊命中時降低目標最大生命1，達5層後改為2；梅花攻擊效果加倍，成功梅花斷補固定降低5。')+(st.mdec?tip('','最大生命-'+st.mdec,'最大生命上限已降低。'):''));
+  if(RING_MATERIAL_CAPS[c]){
+    o.push(tip('🧬',`活體材料 ${livingMaterials(c,st)}/${materialCap(c,st)}`,'依實際扣除的敵方最大生命取得，每3層提供1強壯。'));
+    if(ringMelodyPartners(room,i,c).length)o.push(tip('♫',ringMelodyName,'與搭檔互收溢出材料。若搭檔能存活，可替彼此承受致死傷害，含後備。'));
+  }
+  if(c==='albina'){
+    if(!albinaFascia(st))o.push(tip('🛡','鐵處女','守護5、虛弱5。材料首次達5層後永久解除。'));
+    else{
+      o.push(tip('✦','作品名-法西婭','黑桃可斷補，梅花扣除最大生命加倍；斷補固定扣3。'));
+      const left=Math.max(0,(st.albinaImmersionReady||0)-room.round);
+      o.push(tip('✎',ALBINA_IMMERSION+(left?`（${left}回合後可用）`:''),'消耗1層材料，提升在場環指人體派友軍的材料上限並給予材料。對自身效果更強。'));
+    }
+  }
+  if(c==='ring'){
+    if(ringTibia(st))o.push(tip('✦','作品名-提比婭','梅花傷害不再減半，攻擊扣除敵方最大生命的量加倍，斷補維持固定扣5。'));
+    o.push(tip('◈',`眺望 ${ringGaze(st)}/${RING_GAZE_START}`,st.ringClosingUsed?'閉館已使用。':'自身及友方環指命中扣1層，持有作品改扣2層。歸零時解鎖閉館。'));
     if(st.ringAesthetic)o.push(tip('🔬','在現場獲取並加工材料的美學','【25絕技被動】活體材料同時提升自身最大生命值與當前生命值。'));
   }
   if(c==='tkt'){const H=tktHealth(room.hp[i],maxHp(i),st);o.push(tip('⏳',`血條 ${H.bars}/5・當前 ${H.current}/${Math.max(0,H.cap-Math.floor((H.bars-1)*H.unit+1e-9))}`,'單次傷害最多打掉當前血條。治療只補當前血條；原本滿條時可補回1條、該條1血。剩餘5／4／3／2／1條對應強壯4／強壯2／無加減成／虛弱2／虛弱4。'))}
@@ -2433,7 +2547,7 @@ function stTxt(i){if(!room.st)return'';if(envSilent(room))return environmentStat
   }
   Object.entries(st.fingerRevenge||{}).forEach(([side])=>{const n=revengeStacks(room,+side,st);if(n)o.push(tip('🎯',`復仇對象×${n}`,`受到玩家${+side+1}方中指成員的非固定傷害時，額外增加${n}點傷害。`))});
   return o.length?`<div class="mut">${o.join('　')}</div>`:''}
-const characterMaxHp=(r,i,c,s0)=>r.silentMax?r.silentMax[i]:Math.max(1,(c===TEST_DUMMY&&soloTestRoom(r)?100:c==='leoc'?5:c==='warden'?Math.ceil(r.cfg.hp*(s0?.wardenFactor||WARDEN_STAGES[Math.min(3,Math.max(1,s0?.wardenStage||1))].factor)):(c==='xichn'?Math.ceil(r.cfg.hp*(70+10*xichnStages(s0||{})[3])/100*(bossHealthFactor(r.cfg,i))):Math.round(r.cfg.hp*(c==='san'||c==='nut'?1.2:1)*(bossHealthFactor(r.cfg,i))*(c==='lucio'&&s0?.lucioDespair?0.8:1))))-((s0&&s0.mdec)||0)+(c==='ring'&&s0&&s0.ringAesthetic?(s0.lm||0):0));
+const characterMaxHp=(r,i,c,s0)=>r.silentMax?r.silentMax[i]:Math.max(1,(c===TEST_DUMMY&&soloTestRoom(r)?100:c==='leoc'?5:c==='warden'?Math.ceil(r.cfg.hp*(s0?.wardenFactor||WARDEN_STAGES[Math.min(3,Math.max(1,s0?.wardenStage||1))].factor)):(c==='xichn'?Math.ceil(r.cfg.hp*(70+10*xichnStages(s0||{})[3])/100*(bossHealthFactor(r.cfg,i))):Math.round(r.cfg.hp*(c==='san'||c==='nut'?1.2:1)*(bossHealthFactor(r.cfg,i))*(c==='lucio'&&s0?.lucioDespair?0.8:1))))-((s0&&s0.mdec)||0)+(c==='ring'&&s0?.ringAesthetic?ringMaterials(s0):0)+(c==='albina'?(s0?.albinaMaxBonus||0):0));
 const maxHp=i=>characterMaxHp(room,i,room.chars&&room.chars[i],room.st&&room.st[i]);
 const AUDIO_VOLUME_KEY='d25-audio-volumes';
 const DEFAULT_AUDIO_VOLUME=65;
@@ -3202,7 +3316,7 @@ function combatStatusUI(i){
 function healthBarUI(i,animated=false){const hp=Math.max(0,room.hp[i]),limit=maxHp(i),tkt=room.chars[i]==='tkt',unit=tkt?tktHealth(hp,limit,room.st[i]).unit:0;return`<div class="bar ${tkt?'tkt-bar':''}"><i ${animated?`data-bar="${i}"`:''} style="width:${Math.min(100,hp/limit*100)}%"></i>${tkt?[1,2,3,4].filter(n=>n*unit<limit).map(n=>`<span class="tkt-divider" style="left:${Math.floor(n*unit+1e-9)/limit*100}%" aria-hidden="true"></span>`).join(''):''}</div>`}
 function wardenFighter(i,pos,fallen=false){
   const viewer=rd(),k=room.chars[i],C=CHARS[k],name=k==='warden'?WARDEN_STAGES[wardenStage(room)].n:C.n,hp=Math.max(0,room.hp[i]),maximum=maxHp(i),shield=wardenShownShield(i),noise=i===1&&wardenEndingPending(room),art=i===1&&k==='warden'&&(wardenEndingCorpse(room)||fallen&&wardenStage(room)===2)?WARDEN_FINAL.dead:charArtSrc(imgK(k,room.st[i]),pos);
-  return `<section class="fighter warden-fighter ${i===1?'warden-keeper':'warden-ally'} ${fallen||!wardenSeatAlive(room,i)?'dead':''} ${i===viewer?'mine':'enemy'}" data-warden-seat="${i}"><div class="warden-public"><span>${esc(room.seats[i].name)}${i===viewer?'（你）':''}</span><div>${visibleHandUI(i)}</div></div><div data-damage-target="${i}:${room.act[i]}" class="art-wrap v3 ${pos}" ondragover="event.preventDefault()" ondrop="dropWardenAction(event,${i})">${i===1?wardenCandlesUI():resv(i,pos)}<img class="fighter-art ${pos}${room.st[i].wardenPulse?' warden-pulse-aura':''}${room.st[i].wardenStop||room.st[i].wardenCompleteStop?' warden-stop-aura':''}${room.st[i].wardenRapidPulse?' warden-rapid-pulse-aura':''}" alt="${esc(name)}" ${canCancel(i)?`onclick="cancelSw(${i})" title="點擊取消換人"`:''} data-k="${imgK(k,room.st[i])}" data-p="${pos}" data-s="0" src="${art}" onerror="imgFb(this)">${room.st[i].wardenCompleteStop?'<span class="warden-complete-stop-noise" aria-hidden="true"></span>':''}${wardenBoonsUI(i)}</div><div class="fighter-info"><div class="fighter-identity"><span class="fighter-name">${esc(name)}</span><strong class="fighter-hp${noise?' warden-ending-hp-noise':''}" ${noise?'aria-label="生命訊號受干擾"':`data-hptext="${i}"`}>${noise?'??? / ???':hp+' / '+maximum}</strong></div>${noise?'<div class="bar warden-ending-hp-noise" aria-label="生命訊號受干擾"></div>':healthBarUI(i,true)}${shield?`<div class="shield-readout" data-beam-shield="${i}"><span>護盾</span><strong>${shield}</strong></div>`:''}${cpBar(i)}${timeClockUI(i)}${combatStatusUI(i)}${i===1?'':teamInfo(i)}</div></section>`;
+  return `<section class="fighter warden-fighter ${i===1?'warden-keeper':'warden-ally'} ${fallen||!wardenSeatAlive(room,i)?'dead':''} ${i===viewer?'mine':'enemy'}" data-warden-seat="${i}"><div class="warden-public"><span>${esc(room.seats[i].name)}${i===viewer?'（你）':''}</span><div>${visibleHandUI(i)}</div></div><div data-damage-target="${i}:${room.act[i]}" class="art-wrap v3 ${pos}" ondragover="event.preventDefault()" ondrop="dropWardenAction(event,${i})">${i===1?wardenCandlesUI():resv(i,pos)}<div class="portrait-frame"><img class="fighter-art ${pos}${room.st[i].wardenPulse?' warden-pulse-aura':''}${room.st[i].wardenStop||room.st[i].wardenCompleteStop?' warden-stop-aura':''}${room.st[i].wardenRapidPulse?' warden-rapid-pulse-aura':''}" alt="${esc(name)}" ${canCancel(i)?`onclick="cancelSw(${i})" title="點擊取消換人"`:''} data-k="${imgK(k,room.st[i])}" data-p="${pos}" data-s="0" src="${art}" onerror="imgFb(this)"></div>${room.st[i].wardenCompleteStop?'<span class="warden-complete-stop-noise" aria-hidden="true"></span>':''}${wardenBoonsUI(i)}</div><div class="fighter-info"><div class="fighter-identity"><span class="fighter-name">${esc(name)}</span><strong class="fighter-hp${noise?' warden-ending-hp-noise':''}" ${noise?'aria-label="生命訊號受干擾"':`data-hptext="${i}"`}>${noise?'??? / ???':hp+' / '+maximum}</strong></div>${noise?'<div class="bar warden-ending-hp-noise" aria-label="生命訊號受干擾"></div>':healthBarUI(i,true)}${shield?`<div class="shield-readout" data-beam-shield="${i}"><span>護盾</span><strong>${shield}</strong></div>`:''}${cpBar(i)}${timeClockUI(i)}${combatStatusUI(i)}${i===1?'':teamInfo(i)}</div></section>`;
 }
 function wardenArena(act,fakeVictory=false){
   const L=room.last,viewer=rd(),phase=fakeVictory||room.status==='over'?'對戰結束':wardenEndingPending()?'最終交鋒':room.phase==='reveal'?'公開暗牌':room.phase==='answer'?'問答中':'出牌階段';
@@ -3233,7 +3347,7 @@ const phase=room.status!=='playing'?'對戰結束':valorantShopPending()?'購買
     const k=room.chars[i],C=CHARS[k],hp=Math.max(0,room.hp[i]),maximum=maxHp(i),shield=room.st[i].shield||0;
     const temporary=drunkTemporaryCards(i),publicCards=visibleHandUI(i),hidden=Math.max(0,(room.hands[i]||[]).length+(i===viewer?privateSunCards.length:temporary.length)-(room.up[i]||[]).length-temporary.length);
     const role=room.cfg.boss?bossRole(room.cfg,i):i===viewer?'你':'對手';
-    return`<section class="fighter ${hp<=0?'dead':''} ${i===viewer?'mine':'enemy'}"><div class="fighter-label"><span>玩家 ${String(i+1).padStart(2,'0')}</span><span class="fighter-role">${role}</span></div><div data-damage-target="${i}:${room.team?room.act[i]:-1}" class="art-wrap ${room.team?'v3':''} ${pos}" ondragover="event.preventDefault()" ondrop="dropSw(event,${i})">${resv(i,pos)}<img class="fighter-art ${pos}" alt="${esc(C?C.n:'角色')}" ${canCancel(i)?`onclick="cancelSw(${i})" title="點擊取消換人"`:''} data-k="${imgK(k,room.st[i])}" data-p="${pos}" data-s="0" src="${charArtSrc(imgK(k,room.st[i]),pos)}" onerror="imgFb(this)">${d25AuraUI(i)}${environmentTargetFxUI(i,room.team?room.act[i]:-1)}</div><div class="fighter-info"><div class="fighter-identity"><div><div class="fighter-name">${C?esc(C.n):'決鬥者'}</div><span class="fighter-owner">${esc(room.seats[i].name)}${i===viewer?'（你）':''}</span></div><span class="fighter-faction">${C?FAC[C.f]:''}</span></div><div class="vital-row"><span>生命</span><div class="fighter-hp" data-hptext="${i}">${hp} / ${maximum}</div></div>${healthBarUI(i,true)}${timeClockUI(i)}${shield?`<div class="shield-readout"><span>護盾</span><strong>${shield}</strong><div class="shield-meter"><i style="width:${Math.min(100,shield/maximum*100)}%"></i></div></div>`:''}${cpBar(i)}${combatStatusUI(i)}${teamInfo(i)}<div class="fighter-cards"><span>明牌</span>${publicCards||'<span>—</span>'}<span class="hand-count">暗牌 ${hidden} 張</span></div></div></section>`;
+    return`<section class="fighter ${hp<=0?'dead':''} ${i===viewer?'mine':'enemy'}"><div class="fighter-label"><span>玩家 ${String(i+1).padStart(2,'0')}</span><span class="fighter-role">${role}</span></div><div data-damage-target="${i}:${room.team?room.act[i]:-1}" class="art-wrap ${room.team?'v3':''} ${pos}" ondragover="event.preventDefault()" ondrop="dropSw(event,${i})">${resv(i,pos)}<div class="portrait-frame"><img class="fighter-art ${pos}" alt="${esc(C?C.n:'角色')}" ${canCancel(i)?`onclick="cancelSw(${i})" title="點擊取消換人"`:''} data-k="${imgK(k,room.st[i])}" data-p="${pos}" data-s="0" src="${charArtSrc(imgK(k,room.st[i]),pos)}" onerror="imgFb(this)"></div>${d25AuraUI(i)}${environmentTargetFxUI(i,room.team?room.act[i]:-1)}</div><div class="fighter-info"><div class="fighter-identity"><div><div class="fighter-name">${C?esc(C.n):'決鬥者'}</div><span class="fighter-owner">${esc(room.seats[i].name)}${i===viewer?'（你）':''}</span></div><span class="fighter-faction">${C?FAC[C.f]:''}</span></div><div class="vital-row"><span>生命</span><div class="fighter-hp" data-hptext="${i}">${hp} / ${maximum}</div></div>${healthBarUI(i,true)}${timeClockUI(i)}${shield?`<div class="shield-readout"><span>護盾</span><strong>${shield}</strong><div class="shield-meter"><i style="width:${Math.min(100,shield/maximum*100)}%"></i></div></div>`:''}${cpBar(i)}${combatStatusUI(i)}${teamInfo(i)}<div class="fighter-cards"><span>明牌</span>${publicCards||'<span>—</span>'}<span class="hand-count">暗牌 ${hidden} 張</span></div></div></section>`;
   };
   const notes=[...(room.sLog||[]),...(room.spin&&room.status==='playing'?[`${room.seats[room.spin.t].name} 的輪盤選中 ${room.seats[room.spin.pick].name}`]:[]),...(L?L.log:[])];
   const record=notes.length?`<details class="table-record"><summary>戰鬥紀錄<span>${esc(drunkLogText(notes[0]).slice(0,62))}${notes[0].length>62?'…':''}</span></summary><div class="record-body">${notes.map(x=>`<div>${esc(drunkLogText(x))}</div>`).join('')}</div></details>`:'';
@@ -3430,6 +3544,39 @@ function syncBattleHealth(r){
   return r;
 }
 function absorbShield(s0,amount){normalizeShield(s0);amount=damageAmount(amount);const before=s0.shield,absorbed=Math.min(before,amount);if(absorbed>0){s0.shield=before-absorbed;s0.shieldPersistent=Math.max(0,s0.shieldPersistent-absorbed);if(s0.renShield)s0.renShield=Math.max(0,s0.renShield-absorbed)}return{before,absorbed,remaining:amount-absorbed}}
+function melodyThreatened(c,state,current,remaining){
+  return !!ringMelodyPartner[c]&&!(state.sealT>0)&&!state.teaBloomSafe&&!state.wardenGebura&&current>0&&remaining>=current;
+}
+// 原目標確實會倒下時，才由符合生存條件的搭檔結算完整一擊。
+function ringMelodyDamage(r,i,c,incoming,kind,log,damage,members,setHp){
+  const fixed=['fixed','teaSpring','soraStance','kiraFixed','wardenExecution'].includes(kind);
+  for(const mate of ringMelodyPartners(r,i,c,members)){
+    const b=calcBuffs(mate.c,mate.st);
+    const raw=fixed?incoming:Math.max(0,incoming+b.vuln-b.guard)*(1-Math.min(.9,redSt(mate.c,mate.st)));
+    const amount=damageAmount(raw);
+    const wall=kind!=='kiraFixed'&&kind!=='wardenExecution'&&amount>0&&mate.st.wall>0;
+    if(!wall&&amount-Math.floor(mate.st.shield||0)>=mate.hp)continue;
+    let dealt=0;
+    if(wall)mate.st.wall--;
+    else{
+      const shield=absorbShield(mate.st,amount),max=characterMaxHp(r,mate.i,mate.c,mate.st);
+      const after=damagedHp(mate.hp,max,shield.remaining,mate.c,mate.st,log,materialName(mate),true);
+      setHp(mate,after);
+      dealt=shield.absorbed+recordHpLoss(mate.c,mate.st,mate.hp,after);
+      const index=mate.k<0?undefined:mate.k;
+      addDamageFx(damage,r,mate.i,shield.absorbed,index,true);
+      addDamageFx(damage,r,mate.i,mate.hp-after,index);
+    }
+    log.push(`【${ringMelodyName}】${CHARS[c].n} 的致死傷害轉由 ${materialName(mate)} 承受（實際 ${dealt}）`);
+    return dealt;
+  }
+  return null;
+}
+function directMelodyDamage(r,i,remaining,incoming,kind,log,damage){
+  const c=r.chars[i];
+  if(!melodyThreatened(c,r.st[i],r.hp[i],remaining))return null;
+  return ringMelodyDamage(r,i,c,incoming,kind,log,damage,undefined,(m,after)=>setEnvironmentHp(r,m,after));
+}
 function damagedHp(current,limit,amount,c,s0,log=[],name='時間殺人魔',prepared=false){
   amount=!prepared&&current>0?prepareDamage(room,c,s0,amount,log,name):damageAmount(amount);
   const finish=after=>{if(s0?.teaBloomSafe&&current>0)after=Math.max(1,after);if(current>0&&amount>0)after=wardenGeburaLife(s0,after,name,log);if(s0?.wardenStage<3&&(s0.wardenBroken||after<=0)){s0.wardenBroken=1;after=0}const lost=Math.max(0,Math.max(0,current)-Math.max(0,after));if(lost>0&&s0?.fx?.some(f=>f.k==='crystal'&&f.source==='environment')){const n=Math.min(5,lost);s0.shield=(s0.shield||0)+n;s0.shieldPersistent=(s0.shieldPersistent||0)+n;s0.envCrystalGained=(s0.envCrystalGained||0)+n;log.push(`💎【傷口結晶】${name} 受傷後獲得${n}點護盾`)}recordSoraStanceHealth(s0,after,limit);return after};
@@ -3774,7 +3921,8 @@ function calcBuffs(c,s0){const o={strong:0,weak:0,vuln:0,guard:0};if(!s0)return 
   if(c==='drunk'){const n=s0.drunkSip||0,awake=drunkAwake(s0),extra=drunkExtra(s0);o.guard+=(n>=1?1:0)+(awake?1:0);o.strong+=(n>=3?1:0)+(awake?1:0)+extra;o.vuln+=extra}
   if(c==='kira')o.strong+=Math.min(2,s0.kiraHeat||0);
   if(c==='xichn'){const a=xichnStages(s0),power=a[0]-3,def=a[2]-3;o.strong+=Math.max(0,power);o.weak+=Math.max(0,-power);o.guard+=Math.max(0,def);o.vuln+=Math.max(0,-def)}
-  if(c==='ring')o.strong+=Math.floor((s0.lm||0)/3);
+  if(RING_MATERIAL_CAPS[c])o.strong+=Math.floor(livingMaterials(c,s0)/3);
+  if(c==='albina'&&!albinaFascia(s0)){o.guard+=5;o.weak+=5}
   if(c==='lei'&&s0.xinLei)o.strong+=Math.floor((s0.leiHpLost||0)/5);
   if(c==='sinclair')o.strong+=Math.floor((s0.endlessHunger||0)/20);
   if(c==='rufo')o.strong+=s0.rufoWolf||0;
@@ -3951,9 +4099,71 @@ function resolveBattle(rm0,mv,gs,sk,swaps,extra){if(wardenEndingPending(rm0))ret
   const tickTimeUp=(s0,seat)=>{if(!(s0.timeUpTurns>0))return;s0.timeUpTurns--;if(!s0.timeUpTurns){s0.notExpecting=0;s0.expectation=3;log.push(`${nm(seat)} 的【時間到】結束，不再期待解除，恢復3層期待`)}};
   const sanFx=(i,v)=>{if(v<=0)return v;if(rm.chars[i]==='verg'){const bonus=rnd([1,2,3]);log.push(`${nm(i)} 的維吉里烏斯威力加成 +${bonus}`);return v+bonus}if(!facOk(i))return v;const sn=sanAtStart(i);if(sn>=45){log.push(`${nm(i)} 理智達45，傷害+2`);return v+2}if(sn<=-45)return v;if(!sn)return v;
     if(Math.random()<(50+Math.abs(sn))/100){log.push(`${nm(i)} 的理智（${sn}）使傷害 ${sn>0?'+1':'-1'}`);return sn>0?v+1:Math.max(0,v-1)}return v};
-  const shrink=(t,n)=>{const a=Math.min(n,mx(t)-1);if(a>0)st[t].mdec=(st[t].mdec||0)+a;return Math.max(0,a)};
-  const ringHit=(a,t,dealt,club)=>{if(extra?.wardenCandleTargets?.[a]&&t===1)return;if(rm.chars[a]!=='ring'||dealt<=0)return;const stacks=rm.st[a].lm||0;let n=club&&cblk[a]?5:(stacks>=5?2:1)*(club?2:1);n=shrink(t,n);if(n>0){const oldLm=st[a].lm||0;st[a].lm=oldLm+n;log.push(`${nm(t)} 的最大生命 -${n}（剩 ${mx(t)}），${nm(a)} 獲得 ${n} 層活體材料`);// 美學被動：活體材料增加時最大生命與當前生命同步提升
-    if(st[a].ringAesthetic){const gain=envHeal(rm,healingGain(st[a],n)),before=hp[a];hp[a]=healedHp(hp[a],mx(a),gain,rm.chars[a],st[a],log,nm(a));recordHeal(a,hp[a]-before);log.push(`${nm(a)} 的【美學】：活體材料+${n}，最大生命+${n}、當前生命+${gain}${healingNote(st[a])}`)}}};
+  const ringMembers=arr=>environmentMembers({...rm0,hp:arr,st,team:tcl,chars:rm.chars}).map(m=>
+    m.k<0?m:{...m,hp:rres[m.i]?.[m.k]??m.hp});
+  const setRingHp=(arr,m,value)=>{
+    if(m.k<0)arr[m.i]=value;
+    else{rres[m.i]||={};rres[m.i][m.k]=value}
+  };
+  const ringHarvest=(source,target,amount,member,arr=hp)=>{
+    const reserve=member===undefined?null:tcl[target][member];
+    const state=reserve?.st||st[target],character=reserve?.c||rm.chars[target];
+    const max=characterMaxHp(rm0,target,character,state);
+    const loss=Math.max(0,Math.min(amount,max-1));
+    if(!loss)return;
+    state.mdec=(state.mdec||0)+loss;
+    if(reserve){
+      const before=rres[target]?.[member]??reserve.hp;
+      rres[target]||={};
+      rres[target][member]=Math.min(before,max-loss);
+      recordHpLoss(character,state,before,rres[target][member]);
+    }
+    const receive=(m,count)=>{
+      const hadWork=ringWorks[m.c](m.st),gain=addLivingMaterials(m.c,m.st,count);
+      if(gain>0)log.push(`${materialName(m)} 獲得 ${gain} 層活體材料`);
+      if(!hadWork&&ringWorks[m.c](m.st))log.push(`${materialName(m)} 獲得〔作品名-${m.c==='ring'?'提比婭':'法西婭'}〕`);
+      if(m.c==='ring'&&m.st.ringAesthetic&&gain>0&&m.hp>0){
+        const heal=envHeal(rm,healingGain(m.st,gain)),cap=characterMaxHp(rm0,m.i,m.c,m.st),after=healedHp(m.hp,cap,heal,m.c,m.st,log,materialName(m));
+        setRingHp(arr,m,after);
+        if(m.k<0)recordHeal(m.i,after-m.hp,m.i,'heal',arr);
+        else addHealingFx(healing,rm0,m.i,after-m.hp,m.k,m.i,damage.length-1);
+      }
+      return gain;
+    };
+    log.push(`${nm(target)}${reserve?' 的後備 '+CHARS[character].n:''} 的最大生命 -${loss}（剩 ${max-loss}）`);
+    const owner={i:source,k:-1,c:rm.chars[source],hp:arr[source],st:st[source]};
+    const overflow=loss-receive(owner,loss);
+    if(overflow>0){
+      const partner=ringMelodyPartners(rm,source,owner.c,ringMembers(arr))[0];
+      if(partner&&receive(partner,overflow)>0)log.push(`【${ringMelodyName}】${materialName(owner)} 的溢出材料交給 ${materialName(partner)}`);
+    }
+  };
+  const transferMelody=(arr,i,c,state,current,remaining,incoming,kind)=>{
+    if(!melodyThreatened(c,state,current,remaining))return null;
+    const view={...rm,hp:arr,st,team:tcl};
+    return ringMelodyDamage(view,i,c,incoming,kind,log,damage,ringMembers(arr),(m,after)=>setRingHp(arr,m,after));
+  };
+  const ringHit=(arr,source,target,dealt,kind,profile,member)=>{
+    const c=profile?.c||rm.chars[source],state=profile?.s||st[source],work=ringWorks[c];
+    if(!work||state.sealT>0||dealt<=0||kind==='burn'||envSilent(rm)||!enemies(source).includes(target))return;
+    for(const ally of alliedSeats(rm,source)){
+      const update=(character,s,name)=>{
+        if(character!=='ring'||s.sealT>0||ringGaze(s)===0)return;
+        const before=ringGaze(s);
+        s.ringGaze=Math.max(0,before-(work(state)?2:1));
+        log.push(`${name} 的〔眺望〕減少 ${before-s.ringGaze} 層（剩 ${s.ringGaze}）${s.ringGaze?'':'，解鎖閉館'}`);
+      };
+      if(arr[ally]>0)update(rm.chars[ally],st[ally],nm(ally));
+      tcl?.[ally].forEach((m,k)=>{
+        if(k!==rm.act[ally]&&!m.dead&&(rres[ally]?.[k]??m.hp)>0)update(m.c,m.st,`${nm(ally)} 的後備 ${CHARS[m.c].n}`);
+      });
+    }
+    if(!RING_MATERIAL_CAPS[c]||profile||kind==='ringClosing')return;
+    if(cblk[source]&&(kind==='club'||c==='albina'&&kind==='spade'))return;
+    if(c==='albina'&&kind!=='club')return;
+    const base=c==='ring'&&kind==='club'?2:1;
+    ringHarvest(source,target,base*(work(state)?2:1),member,arr);
+  };
   const cp=[...(rm.cp||rm.seats.map(()=>0))],chO=rm0.chars,rres={},tcl=rm.team?JSON.parse(JSON.stringify(rm.team)):null;st.forEach((s0,i)=>syncCharacterHealth(rm0.chars[i],s0,hp[i],mx(i)));if(tcl)tcl.forEach((t,i)=>t.forEach(m=>syncCharacterHealth(m.c,m.st,m.hp,characterMaxHp(rm0,i,m.c,m.st))));const nut={};if(rm.team)rm.team.forEach((t,i)=>{const k=t.findIndex(m=>m.c==='nut'&&!m.dead&&m.hp>0);if(k>=0)nut[i]={k,hp:t[k].hp}});
   const fsfuHit=(source,target,member,dealt,before,after,kind,profile)=>{
     if(!(dealt>0)||kind==='burn'||!Number.isInteger(source)||!enemies(source).includes(target)||envSilent(rm))return;
@@ -4031,7 +4241,7 @@ function resolveBattle(rm0,mv,gs,sk,swaps,extra){if(wardenEndingPending(rm0))ret
   };
   const takeOne=(arr,i,v,by,fm,kind,blackRank,profile)=>{if(candleRouting&&i===1&&extra?.wardenCandleTargets?.[by]&&'SC'.includes(submittedMv[by]?.[0])&&kind!=='counter'&&kind!=='burn')return candleHit(by,fm?v*fm:v,kind);if(kind!=='wardenExecution')registerXichnExit(i,arr);xichnPrimary[i]=xichnExits[i]?.to??rm.act?.[i];if(xichnExits[i]&&kind!=='burn'&&kind!=='wardenExecution'){const k=xichnExits[i].to;return hitRes(i,k,v,fm,'余桓換人後的攻擊',undefined,by,kind,arr,blackRank)}const source=by,execution=kind==='wardenExecution',soraFixed=kind==='soraStance',fixedDamage=kind==='fixed'||kind==='teaSpring'||soraFixed,shieldResolveOnly=kind==='kiraFixed'||execution;if(profile)by=undefined;recordWeapon(by);if(!shieldResolveOnly&&v>0&&(st[i].wall||0)>0){st[i].wall--;log.push(`${nm(i)} 的大地之牆抵擋了這次傷害`);return 0}
     if(rm.chars[i]==='xichn')st[i].xichnCanExit=!!tcl&&tcl[i].some((m,k)=>k!==rm.act[i]&&!m.dead&&(rres[i]?.[k]??m.hp)>0&&canDeploy(m.c));
-    const ruptureBefore=st[i].rupture||0;
+    const incoming=fm?v*fm:v,ruptureBefore=st[i].rupture||0;
     // 綺羅老爸技只允許護盾與毅力影響；一般固定傷害仍保留牆、代受等防護。
     if(!fixedDamage&&!shieldResolveOnly){
     const revenge=fingerBonus(arr,i,source,profile?.c||rm.chars[by]);if(v>0&&revenge){v+=revenge;log.push(`${nm(i)} 的復仇對象使中指傷害+${revenge}`)}
@@ -4045,10 +4255,13 @@ function resolveBattle(rm0,mv,gs,sk,swaps,extra){if(wardenEndingPending(rm0))ret
     if(!shieldResolveOnly&&!soraFixed)v=isoDamage(rm.chars[i],st[i],v,log,nm(i),kind==='teaSpring');if(kind!=='teaSpring'&&!soraFixed){v=wardenEvidenceDamage({...rm,st,team:tcl,hp:arr},source,v,kind);v=wardenMaintenanceDamage(rm,st[i],v,kind);if(v>0&&!execution&&st[i].wardenCondemned)v*=2;if(v>0&&i===1&&st[i].wardenShiftVulnRound===rm.round)v*=2;}
     const priorHp=arr[i];
     if(!execution&&fsfuCover(arr,i,rm0.chars[i],st[i],priorHp,v,source)){st[i].rupture=ruptureBefore;return 0}
-    const fxStart=damage.length,shield=absorbShield(st[i],v),beforeShield=shield.before,a=shield.absorbed;v=shield.remaining;if(a>0){log.push(`${nm(i)} 的護盾吸收 ${a} 點傷害`+(v>0?`，剩餘 ${v} 點傷害繼續結算`:''));vergBreak(rm.chars[i],st[i],beforeShield,i,'護盾');if(rm.chars[i]==='jia_qiu'&&st[i].shield<=0&&!st[i].egoStanding){st[i].egoStanding=1;autoZilu[i]=1;log.push(`${nm(i)} 的賈丘護盾破裂，獲得【綻放EGO：而立】`) }}
+    const fxStart=damage.length;
+    const coveredByNut=!shieldResolveOnly&&nut[i]?.hp>0;
+    const transferred=coveredByNut?null:transferMelody(arr,i,rm.chars[i],st[i],priorHp,damageAmount(v)-Math.floor(st[i].shield||0),incoming,kind);
+    const shield=transferred===null?absorbShield(st[i],v):{before:0,absorbed:0,remaining:0},beforeShield=shield.before,a=shield.absorbed;v=shield.remaining;if(a>0){log.push(`${nm(i)} 的護盾吸收 ${a} 點傷害`+(v>0?`，剩餘 ${v} 點傷害繼續結算`:''));vergBreak(rm.chars[i],st[i],beforeShield,i,'護盾');if(rm.chars[i]==='jia_qiu'&&st[i].shield<=0&&!st[i].egoStanding){st[i].egoStanding=1;autoZilu[i]=1;log.push(`${nm(i)} 的賈丘護盾破裂，獲得【綻放EGO：而立】`) }}
     addDamageFx(damage,rm0,i,a,undefined,true);
-    let dealt;const nt=shieldResolveOnly?null:nutTake(i,v);
-    if(nt!==null)dealt=nt;else{const before=arr[i];
+    let dealt;const nt=shieldResolveOnly||transferred!==null?null:nutTake(i,v);
+    if(transferred!==null)dealt=transferred;else if(nt!==null)dealt=nt;else{const before=arr[i];
       arr[i]=damagedHp(before,mx(i),v,shieldResolveOnly?null:rm.chars[i],st[i],log,nm(i),true);
       if(execution)arr[i]=protectLife(rm.chars[i],st[i],arr[i],nm(i),log);
       addDamageFx(damage,rm0,i,recordHpLoss(rm0.chars[i],st[i],before,arr[i]));dealt=Math.max(0,before-arr[i])}
@@ -4072,7 +4285,7 @@ function resolveBattle(rm0,mv,gs,sk,swaps,extra){if(wardenEndingPending(rm0))ret
         if(CHARS[rm0.chars[i]]?.f==='bus'&&rm0.chars[i]!=='verg'){const before=st[i].san||0;st[i].san=Math.max(sanityMin(rm0,i),before-20);log.push(`${nm(by)} 的淚鋒命中，${nm(i)} 理智 ${st[i].san-before}（${st[i].san}）`)}
         else if(arr[i]>0){const extra=takeOne(arr,i,3,by,undefined,'fixed');log.push(`${nm(by)} 的淚鋒命中，${nm(i)} 沒有可變理智，追加3點固定傷害（實際${extra}）`)}
       }
-    }fsfuHit(source,i,rm.act?.[i]??-1,dealt,priorHp,arr[i],kind,profile);teaHit(source,i,kind,dealt,profile);soraHit(source,i,dealt,profile);kiraHit(arr,source,i,dealt,st[i],profile);kiraRelayDamage(combat.slice(combatStart));if(!profile)fingerHit(rm.chars[i],st[i],i,by,dealt,kind,arr,false,arr[i]>0);return dealt};
+    }fsfuHit(source,i,rm.act?.[i]??-1,dealt,priorHp,arr[i],kind,profile);teaHit(source,i,kind,dealt,profile);soraHit(source,i,dealt,profile);ringHit(arr,source,i,dealt,kind,profile);kiraHit(arr,source,i,dealt,st[i],profile);kiraRelayDamage(combat.slice(combatStart));if(!profile)fingerHit(rm.chars[i],st[i],i,by,dealt,kind,arr,false,arr[i]>0);return dealt};
   const allies=es=>rm.cfg.boss&&es!==1?[0,2]:[es],enemies=es=>rm.cfg.boss?(es===1?[0,2]:[1]):rm.seats.map((_,j)=>j).filter(j=>j!==es);
   const teamAlive=es=>rm.team?rm.team[es].filter((m,k)=>canDeploy(m.c)&&(k===rm.act[es]?hp[es]>0:(rres[es]&&rres[es][k]!==undefined?rres[es][k]>0:!m.dead&&m.hp>0))).length:1;
   const halvedFor=es=>!!rm.team&&allies(es).reduce((n,j)=>n+teamAlive(j),0)>=2;
@@ -4098,9 +4311,11 @@ function resolveBattle(rm0,mv,gs,sk,swaps,extra){if(wardenEndingPending(rm0))ret
     if(!soraFixed)v=isoDamage(m.st.sealT>0||envSilent(rm0)?null:m.c,m.st,v,log,`${nm(es)} 的後備 ${CHARS[m.c].n}`,kind==='teaSpring');
     if(kind!=='teaSpring'&&!soraFixed){v=wardenEvidenceDamage({...rm,st,team:tcl,hp:arr},by,v,kind);v=wardenMaintenanceDamage(rm,m.st,v,kind);if(v>0&&m.st.wardenCondemned)v*=2;}
     if(fsfuCover(arr,es,m.c,m.st,cur,v,by)){m.st.rupture=ruptureBefore;return 0}
-    const fxStart=damage.length,shield=absorbShield(m.st,v),beforeShield=shield.before,sh=shield.absorbed;v=shield.remaining;if(sh>0){log.push(`${nm(es)} 的後備 ${CHARS[m.c].n} 護盾吸收 ${sh} 點傷害`+(v>0?`，剩餘 ${v} 點傷害繼續結算`:''));vergBreak(m.c,m.st,beforeShield,es,'後備護盾')}
+    const fxStart=damage.length;
+    const transferred=nut[es]?.hp>0?null:transferMelody(arr,es,m.c,m.st,cur,damageAmount(v)-Math.floor(m.st.shield||0),fm?v0*fm:v0,kind);
+    const shield=transferred===null?absorbShield(m.st,v):{before:0,absorbed:0,remaining:0},beforeShield=shield.before,sh=shield.absorbed;v=shield.remaining;if(sh>0){log.push(`${nm(es)} 的後備 ${CHARS[m.c].n} 護盾吸收 ${sh} 點傷害`+(v>0?`，剩餘 ${v} 點傷害繼續結算`:''));vergBreak(m.c,m.st,beforeShield,es,'後備護盾')}
     addDamageFx(damage,rm0,es,sh,k,true);
-    let dealt=sh;const redirected=!!(nut[es]&&nut[es].hp>0&&v>0);
+    let dealt=transferred??sh;const redirected=!!(nut[es]&&nut[es].hp>0&&v>0);
     if(v>0){if(nut[es]&&nut[es].hp>0)dealt+=nutTake(es,v)||0;else{rres[es]=rres[es]||{};rres[es][k]=Math.max(0,damagedHp(cur,characterMaxHp(rm0,es,m.c,m.st),v,envSilent(rm0)?null:m.c,m.st,log,`${nm(es)} 的後備 ${CHARS[m.c].n}`,true));const lost=recordHpLoss(m.c,m.st,cur,rres[es][k]);rres[es][k]=protectLife(m.st.sealT>0?'_':m.c,m.st,rres[es][k],`${nm(es)} 的後備 ${CHARS[m.c].n}`,log);addDamageFx(damage,rm0,es,cur-rres[es][k],k);dealt+=lost;log.push(`${nm(es)} 的後備 ${CHARS[m.c].n} 受到${tag||'群體攻擊'} ${v} 點傷害`+(rres[es][k]<=0?'，倒下！':''))}}
     const combatStart=combat.length;addCombatDamage(combat,rm0,by,damage,fxStart,kind,beforeShield);
     environmentThorns(rm0,by,damage.slice(fxStart),log,damage,arr,st);
@@ -4108,7 +4323,7 @@ function resolveBattle(rm0,mv,gs,sk,swaps,extra){if(wardenEndingPending(rm0))ret
     if(dealt<=0)return 0;
     if(by!==undefined&&by!==null){hits.push(by);cpAdd(by,15);cpAdd(es,10)}
     if(by!==undefined&&rm.chars[by]==='zilu'){m.st.rupture=(m.st.rupture||0)+1;log.push(`${nm(es)} 的後備 ${CHARS[m.c].n} 獲得1層破裂（共${m.st.rupture}層）`)}if(by!==undefined&&rm.chars[by]==='rufo'&&(st[by].rufoWolf||0)>0){m.st.rufoBleed=(m.st.rufoBleed||0)+1;log.push(`${nm(es)} 的後備 ${CHARS[m.c].n} 獲得1層流血（共${m.st.rufoBleed}層）`)}if(by!==undefined&&rm.chars[by]==='verg'&&st[by].vergSword&&P[by]&&'SC'.includes(P[by].s)){const n=Math.ceil(P[by].r*.3);m.st.burn=(m.st.burn||0)+n;log.push(`${nm(es)} 的後備 ${CHARS[m.c].n} 被【超高溫羅馬短劍】附加 ${n} 層炎傷（共${m.st.burn}）`)}
-    fsfuHit(by,es,k,dealt,cur,rres[es]?.[k]??cur,kind);teaHit(by,es,kind,dealt);soraHit(by,es,dealt);kiraHit(arr,by,es,dealt,m.st);kiraRelayDamage(combat.slice(combatStart));fingerHit(m.c,m.st,es,by,redirected?sh:dealt,kind,arr,true,(rres[es]?.[k]??m.hp)>0,k);return dealt};
+    fsfuHit(by,es,k,dealt,cur,rres[es]?.[k]??cur,kind);teaHit(by,es,kind,dealt);soraHit(by,es,dealt);ringHit(arr,by,es,dealt,kind,null,k);kiraHit(arr,by,es,dealt,m.st);kiraRelayDamage(combat.slice(combatStart));fingerHit(m.c,m.st,es,by,redirected?sh:dealt,kind,arr,true,(rres[es]?.[k]??m.hp)>0,k);return dealt};
   const take=(arr,i,v,by,fm,kind,blackRank)=>{
     const dealt=takeOne(arr,i,v,by,fm,kind,blackRank);
     if(v>0&&by!==undefined&&by!==null&&by!==i&&rm.chars[by]==='heathcliff'&&st[by].dullahan&&enemies(by).includes(i)){
@@ -4177,6 +4392,25 @@ const fxStart=damage.length,combatStart=combat.length,n=nut[t];const finish=()=>
       const [i,k]=key.split(':').map(Number);
       const alive=k<0||k===rm.act[i]?hp[i]>0:(rres[i]?.[k]??tcl[i][k].hp)>0;
       if(alive)stAt(i,k).fx.push({k:'v',n:1,t:1,source:'renSpace'});
+    }
+    const state=settleResolved({instant:true}),next={...rm0,...state};
+    settleInstantBattle(next,log,true);
+    return {...next,instantResult:{log,hits:[...new Set(hits)],damage,combat,healing,soundCues,charactersSettled:true}};
+  }
+  if(Number.isInteger(extra?.ringClosing)){
+    const a=extra.ringClosing,s=st[a];
+    const targets=environmentMembers({...rm0,hp,st,team:tcl}).filter(m=>enemies(a).includes(m.i));
+    const base=targets.length===1?2:1,b=calcBuffs('ring',s);
+    s.ringClosingUsed=true;
+    log.push(`${nm(a)} 發動【${RING_CLOSING}】（基礎 ${base} 點，連擊5次）`);
+    for(let hit=0;hit<5&&hp[a]>0;hit++){
+      const v=dm(a,Math.max(0,base+b.strong-b.weak));
+      for(const target of targets){
+        const {i,k}=target,member=k<0?xichnExits[i]?.to:k;
+        const dealt=k<0?takeBody(hp,i,v,a,undefined,'ringClosing'):hitRes(i,k,v,undefined,RING_CLOSING,undefined,a,'ringClosing');
+        if(dealt>0)ringHarvest(a,i,base,member);
+      }
+      guard();
     }
     const state=settleResolved({instant:true}),next={...rm0,...state};
     settleInstantBattle(next,log,true);
@@ -4580,8 +4814,11 @@ const fxStart=damage.length,combatStart=combat.length,n=nut[t];const finish=()=>
   ps.forEach(p=>{if(!isoAdapt&&p.s==='S'&&isA(p)&&hp[p.i]>0){const q=P[p.o];if(isA(q)&&q.s!=='S'){const real=slay(q.i,p.i);hits.push(p.i);if(real)log.push(`${nm(p.i)} 的♠A 發動斬殺，${nm(q.i)} 直接倒下！`)}}});
   ps.forEach(p=>{if(p.s==='H'){const requested=extra?.wardenHeartTargets?.[p.i];p.wardenSupport=rm.cfg.warden&&requested!==undefined&&requested!==p.i&&wardenHeartValid(rm0,p.i,submittedMv[p.i],requested)&&!p.corrodeHeart;p.healTarget=p.corrodeHeart?p.o:p.wardenSupport?requested:p.i;p.healKey=p.wardenSupport?p.i:p.healTarget;heal[p.healKey]=true;healAlive[p.healKey]=hp[p.healTarget]>0}});
   ps.forEach(p=>{if(boost[p.i]&&p.s==='H'&&p.healTarget===p.i&&hp[p.i]>0){let v=isA(p)?Math.max(0,hp[p.o]):p.r;const mul=healingFactor(st[p.i]);if(mul<1)v=Math.ceil(v*mul);const blocker=ps.find(q=>q.i===p.o&&q.s==='C'&&hp[q.i]>0);if(boost[p.i]===1)v=Math.ceil(v*(blocker?.4:1.5));else v=Math.ceil(v*1.5);if(rm.chars[p.o]==='heathcliff'&&st[p.o].shieldSuit==='H'&&hp[p.o]>0)v=Math.ceil(v/2);if(blocker&&boost[p.i]===1)cblk[blocker.i]=1;v=envHeal(rm,v);const b=hp[p.i];hp[p.i]=healedHp(b,mx(p.i),v,rm.chars[p.i],st[p.i],log,nm(p.i));recordHeartHeal(p.i,hp[p.i]-b);heal[p.i]=false;effd[p.i]=1;log.push(`${nm(p.i)} 的血宴強化：紅心優先結算，回復 +${hp[p.i]-b}${blocker&&boost[p.i]===1?'（梅花斷補，0.4倍）':boost[p.i]===2?'（二階1.5倍，無視梅花斷補）': '（1.5倍）'}${healingNote(st[p.i])}${rm.chars[p.o]==='heathcliff'&&st[p.o].shieldSuit==='H'?'（希斯克利夫♥盾減半）':''}`)}});
-  ps.forEach(p=>{if(p.s==='C'&&!extra?.wardenCandleTargets?.[p.i]&&hp[p.i]>0&&heal[p.o]){heal[p.o]=false;cblk[p.i]=1;effd[p.i]=1;d25Success[p.i]=true;if(rm.chars[p.i]==='rufo'&&hp[p.o]>0)rufoTaskEvents[p.i].C=true;const shield=!P[p.o]?.wardenSupport&&rm.chars[p.o]==='heathcliff'&&st[p.o].shieldSuit==='C';if(shield){let h0=isA(P[p.o])?Math.max(0,hp[p.i]):P[p.o].r;const mul=healingFactor(st[p.o]);if(mul<1)h0=Math.ceil(h0*mul);const v=envHeal(rm,Math.ceil(h0/2)),b=hp[p.o];hp[p.o]=healedHp(b,mx(p.o),v,rm.chars[p.o],st[p.o],log,nm(p.o));recordHeartHeal(p.o,hp[p.o]-b,p.o);log.push(`${nm(p.o)} 的希斯克利夫♣盾使梅花斷補效果減半，仍回復 ${hp[p.o]-b} 點${healingNote(st[p.o])}`)}else if(boost[p.i]){const q0=P[p.o],h0=isA(q0)?Math.max(0,hp[p.i]):q0.r,g0=healedHp(hp[p.i],mx(p.i),envHeal(rm,healingGain(st[p.i],h0)),rm.chars[p.i],st[p.i],log,nm(p.i))-hp[p.i];hp[p.i]+=g0;recordHeal(p.i,g0,p.i);log.push(`${nm(p.i)} 將被阻止的 ${h0} 點回復轉給自己 +${g0}${healingNote(st[p.i])}`)}if(!shield)log.push(`${nm(p.i)} 的梅花封鎖了 ${nm(p.o)} 的治療`);
+  ps.forEach(p=>{if((p.s==='C'||p.s==='S'&&rm.chars[p.i]==='albina'&&albinaFascia(rm.st[p.i]))&&!extra?.wardenCandleTargets?.[p.i]&&hp[p.i]>0&&heal[p.o]){heal[p.o]=false;cblk[p.i]=1;effd[p.i]=1;d25Success[p.i]=true;if(rm.chars[p.i]==='rufo'&&hp[p.o]>0)rufoTaskEvents[p.i].C=true;const shield=!P[p.o]?.wardenSupport&&rm.chars[p.o]==='heathcliff'&&st[p.o].shieldSuit==='C';if(shield){let h0=isA(P[p.o])?Math.max(0,hp[p.i]):P[p.o].r;const mul=healingFactor(st[p.o]);if(mul<1)h0=Math.ceil(h0*mul);const v=envHeal(rm,Math.ceil(h0/2)),b=hp[p.o];hp[p.o]=healedHp(b,mx(p.o),v,rm.chars[p.o],st[p.o],log,nm(p.o));recordHeartHeal(p.o,hp[p.o]-b,p.o);log.push(`${nm(p.o)} 的希斯克利夫♣盾使梅花斷補效果減半，仍回復 ${hp[p.o]-b} 點${healingNote(st[p.o])}`)}else if(boost[p.i]){const q0=P[p.o],h0=isA(q0)?Math.max(0,hp[p.i]):q0.r,g0=healedHp(hp[p.i],mx(p.i),envHeal(rm,healingGain(st[p.i],h0)),rm.chars[p.i],st[p.i],log,nm(p.i))-hp[p.i];hp[p.i]+=g0;recordHeal(p.i,g0,p.i);log.push(`${nm(p.i)} 將被阻止的 ${h0} 點回復轉給自己 +${g0}${healingNote(st[p.i])}`)}if(!shield)log.push(`${nm(p.i)} 的${p.s==='S'?'黑桃':'梅花'}封鎖了 ${nm(p.o)} 的治療`);
     if(isA(p)){const q=P[p.o],v=isA(q)?Math.max(0,hp[p.i]):q.r;ex[p.i]=v;log.push(`♣A 額外追加 ${v} 點傷害`)}}});
+  ps.forEach(p=>{
+    if(cblk[p.i]&&RING_MATERIAL_CAPS[rm.chars[p.i]])ringHarvest(p.i,p.o,rm.chars[p.i]==='ring'?5:3);
+  });
   const canClash=p=>!extra?.wardenCandleTargets?.[p.i]&&!extra?.wardenCandleTargets?.[p.o]&&(hp[p.i]>0||extra?.wardenLeg&&p.i===1)&&(hp[p.o]>0||extra?.wardenLeg&&p.o===1)&&'SC'.includes(p.s)&&'SC'.includes(P[p.o].s)&&[p,P[p.o]].every(x=>rm.chars[x.i]!=='lucio'||x.r>=5);
   const V=ps.find(p=>rm.chars[p.i]==='val'&&st[p.i].eye>0&&canClash(p)),L=ps.filter(p=>rm.chars[p.i]==='lucio'&&p.r>=5&&canClash(p));
   if(V||L.length){
@@ -4606,19 +4843,19 @@ const fxStart=damage.length,combatStart=combat.length,n=nut[t];const finish=()=>
   const group=(list,dmg)=>{const act=list.filter(a=>(hp[a.i]>0||extra?.wardenLeg&&a.i===1)&&(hp[a.o]>0||extra?.wardenLeg&&a.o===1)&&!a.v),d=[...hp];
     act.forEach(a=>{const growthStart=combat.length,tg=extra?.wardenCandleTargets?.[a.i]?{...P[a.o],s:'N'}:P[a.o],rk=rm.chars[a.i]==='rean'&&artNow[a.i]==='roku'&&'SC'.includes(a.s),lk=!!(leiU[a.i]&&leiU[a.i].quick)&&a.s==='S',lh=lk&&(rm.cfg.boss&&a.i===1||enemyGroup(a.i)),lfm=lk?(lh?.6:1.2):undefined;
       const reflect=()=>{if(!rk)addCounterGuard(combat,rm0,a.i,a.o);const count=gunCount(tg);let total=0;
-        for(let hit=0;hit<count&&(hit===0||d[a.i]>0);hit++){const gun=valorantGun(rm.chars[tg.i],st[tg.i]),base=(isA(tg)?mx(tg.i)-hp[tg.i]:gunRank(tg)),v=dm(tg.i,base*(gun===VALORANT_GUNS.judge?2:1)),dealt=cardAttack(tg.i,'counter',()=>take(d,a.i,v,tg.i,undefined,'counter'));total+=dealt;if(dealt>0){hits.push(a.o);if(rm.chars[a.o]==='rufo')rufoTaskEvents[a.o].D=true}ringHit(a.o,a.i,dealt,false);if(rm.chars[tg.i]==='san')ls({i:tg.i,s:'D'},v,d);if(count>1)guard0(d)}
+        for(let hit=0;hit<count&&(hit===0||d[a.i]>0);hit++){const gun=valorantGun(rm.chars[tg.i],st[tg.i]),base=(isA(tg)?mx(tg.i)-hp[tg.i]:gunRank(tg)),v=dm(tg.i,base*(gun===VALORANT_GUNS.judge?2:1)),dealt=cardAttack(tg.i,'counter',()=>take(d,a.i,v,tg.i,undefined,'counter'));total+=dealt;if(dealt>0){hits.push(a.o);if(rm.chars[a.o]==='rufo')rufoTaskEvents[a.o].D=true}if(rm.chars[tg.i]==='san')ls({i:tg.i,s:'D'},v,d);if(count>1)guard0(d)}
         got[a.i]=a.o;refl[a.i]=1;cntd[a.o]=1;effd[a.o]=1;d25Success[a.o]=true;if(rm.chars[tg.i]==='mat')wrapUp[tg.i]=1;log.push(`${nm(a.o)} 的方塊${rk?'無法擋下六連疾風，但仍':'免疫攻擊並'}反擊 ${nm(a.i)} ${total} 點${count>1?'（'+count+'次效果分開結算）':''}${isA(tg)?'（♦A：損失的生命量）':''}`);if(a.bambooSkin)bambooSlash(a,d)};
       if(tg.s==='D'&&!rk&&!tg.corrodeDiamond)reflect();
       else if(a.bambooSkin){const dealt=cardAttack(a.i,'fixed',()=>take(d,a.o,isoAdapt?0:3,a.i,undefined,'fixed',playedBlackRank(a.i)));if(dealt>0){effd[a.i]=1;d25Success[a.i]=true;got[a.o]=a.i}log.push(`${nm(a.i)} 的【捨吾皮肉】對 ${nm(a.o)} 造成固定3點傷害（實際${dealt}），不附原黑牌效果`)}
       else{const count=gunCount(a),gun=valorantGun(rm.chars[a.i],st[a.i]);
-        for(let hit=0;hit<count&&(hit===0||d[a.i]>0&&d[a.o]>0);hit++){let b0=dmg({...a,r:gunRank(a)});const hv=rk&&(rm.cfg.boss&&a.i===1||enemyGroup(a.i));if(hv)b0/=2;const v=isoAdapt?0:envBlackDamage(rm,blackDm(a.i,b0),a.s),dodgeBefore=valDodged[a.o]||0,kind=a.s==='S'?'spade':'club',dealt=cardAttack(a.i,kind,()=>take(d,a.o,v,a.i,lfm,kind,playedBlackRank(a.i))),dodged=(valDodged[a.o]||0)>dodgeBefore;if(dealt>0){hits.push(a.i);effd[a.i]=1;if(rm.chars[a.i]==='rufo'&&a.s==='S')rufoTaskEvents[a.i].S=true}ringHit(a.i,a.o,dealt,a.s==='C');if(v>0&&!dodged)got[a.o]=a.i;if(rm.chars[a.i]==='san'&&!dodged)ls(a,v,d);if(a.s==='S'&&dealt>0)d25Success[a.i]=true;log.push(`${nm(a.i)} 的${SU[a.s]}${count>1?'第'+(hit+1)+'次觸發':''}對 ${nm(a.o)} 造成 ${dealt} 點傷害${dodged?'（預知眼閃避）':''}`);if(lh)groupRes(a,v,.6,d);if(lk)log.push(`快刀亂麻（${lh?'群體・最終傷害×0.6':'單體・效果翻倍，最終傷害×1.2'}）`);if(rk){log.push(`六連疾風${hv?'（群體・傷害減半）':'（單體・傷害不減半）'}`);if(hv)groupRes(a,v,undefined,d)}if(count>1)guard0(d)}
+        for(let hit=0;hit<count&&(hit===0||d[a.i]>0&&d[a.o]>0);hit++){let b0=dmg({...a,r:gunRank(a)});const hv=rk&&(rm.cfg.boss&&a.i===1||enemyGroup(a.i));if(hv)b0/=2;const v=isoAdapt?0:envBlackDamage(rm,blackDm(a.i,b0),a.s),dodgeBefore=valDodged[a.o]||0,kind=a.s==='S'?'spade':'club',dealt=cardAttack(a.i,kind,()=>take(d,a.o,v,a.i,lfm,kind,playedBlackRank(a.i))),dodged=(valDodged[a.o]||0)>dodgeBefore;if(dealt>0){hits.push(a.i);effd[a.i]=1;if(rm.chars[a.i]==='rufo'&&a.s==='S')rufoTaskEvents[a.i].S=true}if(v>0&&!dodged)got[a.o]=a.i;if(rm.chars[a.i]==='san'&&!dodged)ls(a,v,d);if(a.s==='S'&&dealt>0)d25Success[a.i]=true;log.push(`${nm(a.i)} 的${SU[a.s]}${count>1?'第'+(hit+1)+'次觸發':''}對 ${nm(a.o)} 造成 ${dealt} 點傷害${dodged?'（預知眼閃避）':''}`);if(lh)groupRes(a,v,.6,d);if(lk)log.push(`快刀亂麻（${lh?'群體・最終傷害×0.6':'單體・效果翻倍，最終傷害×1.2'}）`);if(rk){log.push(`六連疾風${hv?'（群體・傷害減半）':'（單體・傷害不減半）'}`);if(hv)groupRes(a,v,undefined,d)}if(count>1)guard0(d)}
         if(gun===VALORANT_GUNS.guardian&&a.s==='C'&&cblk[a.i]&&d[a.o]>0){const dealt=take(d,a.o,envBlackDamage(rm,dm(a.i,5),'C'),a.i,undefined,'club',playedBlackRank(a.i));if(dealt>0){effd[a.i]=1;got[a.o]=a.i}log.push(`${nm(a.i)} 的捍衛者斷補成功，追加5點傷害（實際${dealt}）`)}
         if(rk&&tg.s==='D'&&!tg.corrodeDiamond)reflect()
       }const events=combat.slice(growthStart),black=events.filter(e=>e.source===a.i&&['spade','club'].includes(e.attackKind)).reduce((n,e)=>n+e.amount,0),counter=events.filter(e=>e.source===a.o&&e.attackKind==='counter').reduce((n,e)=>n+e.amount,0);if(black>5)xichnLearning.push({route:0,seat:a.i,member:rm.act?.[a.i]??-1});if(counter>5)xichnLearning.push({route:2,seat:a.o,member:rm.act?.[a.o]??-1})});
     d.forEach((v,i)=>hp[i]=v);guard()};
   const sp=ps.filter(p=>p.s==='S');
   [...new Set(sp.map(p=>p.r))].sort((a,b)=>a-b).forEach(r=>group(sp.filter(p=>p.r===r),a=>Math.max(0,a.r-hd(a))));
-  group(ps.filter(p=>p.s==='C'),a=>Math.max(0,(extra?.wardenCandleTargets?.[a.i]||boost[a.i]===2||valorantGun(rm.chars[a.i],st[a.i])===VALORANT_GUNS.odin?a.r:a.r/2)+(ex[a.i]||0)-hd(a)));
+  group(ps.filter(p=>p.s==='C'),a=>Math.max(0,(extra?.wardenCandleTargets?.[a.i]||boost[a.i]===2||rm.chars[a.i]==='ring'&&ringTibia(rm.st[a.i])||valorantGun(rm.chars[a.i],st[a.i])===VALORANT_GUNS.odin?a.r:a.r/2)+(ex[a.i]||0)-hd(a)));
   ps.forEach(p=>{if(!p.corrodeBlack||hp[p.i]<=0)return;const base=p.s==='S'?Math.max(0,p.r-hd(p)):Math.max(0,p.r/2-hd(p)),v=envBlackDamage(rm,dm(p.i,base),p.s),dealt=take(hp,p.i,v,p.i,undefined,p.s==='S'?'spade':undefined);if(dealt>0)got[p.i]=p.i;log.push(`${nm(p.i)} 的侵蝕反噬命中自己，受到 ${v} 點傷害（實際 ${dealt}）`)});
   ps.forEach(p=>{if(p.s!=='H')return;const target=p.healTarget===undefined?p.i:p.healTarget;if(!heal[p.healKey??target])return;
     if(hp[target]<=0){log.push(`${nm(target)} 已倒下，治療無效`);return}
@@ -4874,6 +5111,11 @@ function allowTimeMove(path,data,owner){
     const match=String(path).match(/\/moves\/s(\d+)_(\d+)$/),seat=Number(match?.[2]);
     if(!match||Number(match[1])!==room?.round||owner!==undefined&&room.seats[seat]?.id!==owner||!fsfuCoverAvailable(room,seat))return false;
   }
+  if(data?.albinaImmersion!==undefined){
+    const match=String(path).match(/\/moves\/s(\d+)_(\d+)$/),i=Number(match?.[2]);
+    if(!match||!data.s||Number(match[1])!==room?.round||owner!==undefined&&room.seats[i]?.id!==owner||
+      !albinaImmersionTargets(room,i).includes(data.albinaImmersion))return false;
+  }
   if(data?.soraSkill||data?.renSkill||data?.teaWater){
     const match=String(path).match(/\/moves\/s(\d+)_(\d+)$/),i=Number(match?.[2]);
     if(!match||+match[1]!==room?.round||owner!==undefined&&room.seats[i]?.id!==owner||!(data.teaWater?teaWaterAvailable(room,i):data.renSkill?renActive(room,i,data.renSkill,data.choice):soraActive(room,i,data.soraSkill)))return false;
@@ -4994,9 +5236,9 @@ function tick(){ // 房主負責結算、輪盤與逾時
     if(coverSeat!==undefined){armFsfuCover(coverSeat);return}
     const sq=envSilent(room)?undefined:room.pair.find(i=>{
       const action=moves['s'+room.round+'_'+i];
-      return action?.s&&(action.teaWater?teaWaterAvailable(room,i):action.renSkill?renActive(room,i,action.renSkill,action.choice):action.soraSkill?soraActive(room,i,action.soraSkill):sAvail(i));
+      return action?.s&&(action.albinaImmersion!==undefined?albinaImmersionTargets(room,i).includes(action.albinaImmersion):action.teaWater?teaWaterAvailable(room,i):action.renSkill?renActive(room,i,action.renSkill,action.choice):action.soraSkill?soraActive(room,i,action.soraSkill):sAvail(i));
     });
-    if(sq!==undefined){const k2='s'+room.round+'_'+sq;if(busy===k2)return;busy=k2;useS(sq,moves[k2].soraSkill,moves[k2].renSkill,moves[k2].choice,moves[k2].teaWater);return}
+    if(sq!==undefined){const k2='s'+room.round+'_'+sq;if(busy===k2)return;busy=k2;useS(sq,moves[k2].soraSkill,moves[k2].renSkill,moves[k2].choice,moves[k2].teaWater,moves[k2].albinaImmersion);return}
     const rp=envSilent(room)||room.cfg.warden?undefined:room.pair.find(i=>{const m=moves[room.round+'_'+i];return m&&m.rep&&room.chars[i]==='rien'&&(room.st[i].grace||0)>=9&&!room.st[i].repUsed&&!(room.st[i].sealT>0)});
     if(rp!==undefined){busy=key;mv[rp]=null;save(resolve(room,mv,null,{[rp]:true},swapsOf()));return}
     const rq=room.cfg.warden?undefined:room.pair.find(i=>{const m=moves[room.round+'_'+i];return !testDummyAt(room,i)&&!kiraCardLocked(room,i)&&m&&m.redraw});
@@ -5131,21 +5373,21 @@ function applyD25Effect(r,i,skillId,forced=false,target){
     if(msg&&typeof msg==='object'){L.push(...(msg.log||[]));attackHits.push(...(msg.hits||[]));attackDamage.push(...(msg.damage||[]));attackCombat.push(...(msg.combat||[]));attackHealing.push(...(msg.healing||[]));soundCues.push(...(msg.soundCues||[]));charactersSettled=!!msg.charactersSettled}else if(msg)L.push(msg);
   }else if(skillId===1){
     const dmg=envAttack(r,15),shieldBefore=o!==undefined?r.st[o].shield||0:0;
-    let actualDmg=o!==undefined?prepareDamage(r,r.chars[o],r.st[o],dmg,L,nm(o)):0;
     if(o!==undefined){
-      const shield=absorbShield(r.st[o],actualDmg),abs=shield.absorbed;
-      actualDmg=shield.remaining;
-      if(abs>0)attackHits.push(i);
-      addDamageFx(attackDamage,r,o,abs,undefined,true);
-      L.push(`${nm(o)} 的護盾抵擋了 ${abs} 點傷害`);
-    }
-    const before=o!==undefined?r.hp[o]:0;
-    if(o!==undefined){
-      r.hp[o]=Math.max(0,damagedHp(before,characterMaxHp(r,o,r.chars[o],r.st[o]),actualDmg,r.chars[o],r.st[o],L,nm(o),true));
-      recordHpLoss(r.chars[o],r.st[o],before,r.hp[o]);
-      addDamageFx(attackDamage,r,o,before-r.hp[o]);
-      if(r.hp[o]<before)attackHits.push(i);
-      L.push(`對 ${nm(o)} 造成 ${dmg} 點傷害（實際血量扣除 ${before-r.hp[o]} 點，剩餘 ${r.hp[o]}）！`);
+      const before=r.hp[o],targetChar=r.chars[o],state=r.st[o];
+      const actualDmg=prepareDamage(r,targetChar,state,dmg,L,nm(o));
+      const transferred=directMelodyDamage(r,o,actualDmg-Math.floor(shieldBefore),dmg,'ultimate',L,attackDamage);
+      if(transferred===null){
+        const shield=absorbShield(state,actualDmg),abs=shield.absorbed;
+        addDamageFx(attackDamage,r,o,abs,undefined,true);
+        L.push(`${nm(o)} 的護盾抵擋了 ${abs} 點傷害`);
+        r.hp[o]=Math.max(0,damagedHp(before,characterMaxHp(r,o,targetChar,state),shield.remaining,targetChar,state,L,nm(o),true));
+        recordHpLoss(targetChar,state,before,r.hp[o]);
+        addDamageFx(attackDamage,r,o,before-r.hp[o]);
+        if(abs>0)attackHits.push(i);
+        if(r.hp[o]<before)attackHits.push(i);
+        L.push(`對 ${nm(o)} 造成 ${dmg} 點傷害（實際血量扣除 ${before-r.hp[o]} 點，剩餘 ${r.hp[o]}）！`);
+      }else if(transferred>0)attackHits.push(i);
     }
     addCombatDamage(attackCombat,r,i,attackDamage,0,'',shieldBefore);
   }else if(skillId===2){
@@ -5219,16 +5461,16 @@ function useD25(i,skillId,target){
     db.doc(`rooms/${code}/moves/u25_${r.round}_${i}`).set(null);save(r);
   }finally{if(busy===lock)busy=''}tick();
 }
-function useS(i,key,renKey,choice,teaWater){const active=key?soraActive(room,i,key):null,ren=renKey&&renActive(room,i,renKey,choice);if(wardenJudgmentArmed()||wardenPaused()||isoPending()||valorantShopPending()||mirrorPending()||envSilent(room)||environmentTradePending()||(teaWater?!teaWaterAvailable(room,i):renKey?!ren:key?!active:!sAvail(i))||!timeActionOpen(room,i))return;const S=active||CHARS[room.chars[i]].ss,r=JSON.parse(JSON.stringify(room)),o=battleOpponent(r,i),nm=n=>r.seats[n].name,lock=`instant_${r.round}_${i}`;busy=lock;
-  try{const originalMember=r.act?.[i]??-1,originalChar=r.chars[i],originalPair=[...r.pair];if(!active&&!ren&&!teaWater){r.cp=[...(r.cp||r.seats.map(()=>0))];r.cp[i]-=S.cost;r.st[i].sRound=r.round;}
-    const L=teaWater?applyTeaWater(r,i):ren?applyRenActive(r,i,renKey,choice):[`${nm(i)} 發動【${S.n}】${S.cost?`（-${S.cost} CP）`:''}`];
+function useS(i,key,renKey,choice,teaWater,immersion){const active=key?soraActive(room,i,key):null,ren=renKey&&renActive(room,i,renKey,choice);if(wardenJudgmentArmed()||wardenPaused()||isoPending()||valorantShopPending()||mirrorPending()||envSilent(room)||environmentTradePending()||(immersion!==undefined?!albinaImmersionTargets(room,i).includes(immersion):teaWater?!teaWaterAvailable(room,i):renKey?!ren:key?!active:!sAvail(i))||!timeActionOpen(room,i))return;const S=active||CHARS[room.chars[i]].ss,r=JSON.parse(JSON.stringify(room)),o=battleOpponent(r,i),nm=n=>r.seats[n].name,lock=`instant_${r.round}_${i}`;busy=lock;
+  try{const originalMember=r.act?.[i]??-1,originalChar=r.chars[i],originalPair=[...r.pair];if(!active&&!ren&&!teaWater&&immersion===undefined){r.cp=[...(r.cp||r.seats.map(()=>0))];r.cp[i]-=S.cost;r.st[i].sRound=r.round;}
+    const L=immersion!==undefined?applyAlbinaImmersion(r,i,immersion):teaWater?applyTeaWater(r,i):ren?applyRenActive(r,i,renKey,choice):[`${nm(i)} 發動【${S.n}】${S.cost?`（-${S.cost} CP）`:''}`];
     if(active){
       const chars=[...r.chars],result=S.fx(r,i,r.st[i]);
       if(result){
         L.splice(0,L.length,...result.log);
         r.instantFx={id:(r.instantFx?.id||0)+1,seat:i,chars,...result};
       }
-    }else if(!ren&&!teaWater&&S.fx){const m=S.fx(r,i,o);if(m)L.push(m)}
+    }else if(!ren&&!teaWater&&immersion===undefined&&S.fx){const m=S.fx(r,i,o);if(m)L.push(m)}
     returnBattleMoves(r,(r.act?.[i]??-1)!==originalMember||r.chars[i]!==originalChar?-1:i,L,active?originalPair:r.pair);r.sLog=L;syncEnvironmentTeam(r);if(r.cfg.time)r.deadline=Date.now()+r.cfg.time*1000;db.doc(`rooms/${code}/moves/s${r.round}_${i}`).set(null);save(r);
   }finally{if(busy===lock)busy=''}tick();
 }
@@ -5375,7 +5617,7 @@ function handSelectionUI(s){
 function playHandUI(s,mine,up,names){if(room.cfg.warden&&s===1)return wardenHandUI(s,mine,up);
   const cards=[...mine];
   const supply=room.env?.supply[s]||0;
-  const skills=wardenJudgmentArmed()?'':`<div class="skill-controls">${room.st[s].bombs?.length?`<button type="button" class="bomb-pass-btn ${room.st[s].bombs[0].left<=2?'imminent':''}" onclick="passBomb()">💣 傳遞炸彈・取代出牌（剩${room.st[s].bombs[0].left}次出戰）</button>`:''}${supply?`<span class="mut">📦 補給折抵×${supply}（下次換牌-5血）</span>`:''}${skillLabel(s)?`<label><input type="checkbox" ${skOn?'checked':''} onchange="skOn=this.checked;render()"> ${esc(skillLabel(s))}</label>`:''}${drunkActive(room,s)?`<label><input type="checkbox" ${drunkHeartOn?'checked':''} onchange="drunkHeartOn=this.checked;render()"> 紅心飲酒（實際回血時）</label>`:''}${artSel(s)}${leiSel(s)}${spiderSel(s)}${soraActiveUI(s)}${renActiveUI(s)}${fsfuCoverAvailable(room,s)?'<button type="button" onclick="playFsfuCover()">準備我來掩護</button>':''}${teaWaterAvailable(room,s)?'<button type="button" onclick="playTeaWater()">水流花謝 · 3落英</button>':''}${repOk(s)?'<button onclick="playRep()">Furioso-Replica</button>':''}${sAvail(s)?`<button onclick="playS()">${esc(CHARS[room.chars[s]].ss.n)}${CHARS[room.chars[s]].ss.cost?'· '+CHARS[room.chars[s]].ss.cost+'CP':''}</button>`:''}<button class="redraw-button ${supply?'supply-ready':''}" ${wardenForcedExit(room)?'disabled':''} onclick="playRedraw()">${supply?'<span class="supply-button-mark" aria-hidden="true">📦</span>':''}我牌太爛啦！（${redrawLabel(room,s)}）</button></div>`;
+  const skills=wardenJudgmentArmed()?'':`<div class="skill-controls">${room.st[s].bombs?.length?`<button type="button" class="bomb-pass-btn ${room.st[s].bombs[0].left<=2?'imminent':''}" onclick="passBomb()">💣 傳遞炸彈・取代出牌（剩${room.st[s].bombs[0].left}次出戰）</button>`:''}${supply?`<span class="mut">📦 補給折抵×${supply}（下次換牌-5血）</span>`:''}${skillLabel(s)?`<label><input type="checkbox" ${skOn?'checked':''} onchange="skOn=this.checked;render()"> ${esc(skillLabel(s))}</label>`:''}${drunkActive(room,s)?`<label><input type="checkbox" ${drunkHeartOn?'checked':''} onchange="drunkHeartOn=this.checked;render()"> 紅心飲酒（實際回血時）</label>`:''}${artSel(s)}${leiSel(s)}${spiderSel(s)}${soraActiveUI(s)}${renActiveUI(s)}${albinaImmersionUI(s)}${fsfuCoverAvailable(room,s)?'<button type="button" onclick="playFsfuCover()">準備我來掩護</button>':''}${teaWaterAvailable(room,s)?'<button type="button" onclick="playTeaWater()">水流花謝 · 3落英</button>':''}${repOk(s)?'<button onclick="playRep()">Furioso-Replica</button>':''}${sAvail(s)?`<button onclick="playS()">${esc(CHARS[room.chars[s]].ss.n)}${CHARS[room.chars[s]].ss.cost?'· '+CHARS[room.chars[s]].ss.cost+'CP':''}</button>`:''}<button class="redraw-button ${supply?'supply-ready':''}" ${wardenForcedExit(room)?'disabled':''} onclick="playRedraw()">${supply?'<span class="supply-button-mark" aria-hidden="true">📦</span>':''}我牌太爛啦！（${redrawLabel(room,s)}）</button></div>`;
   return`<div class="hand-workspace"><div class="hand-cards"><div class="hand-heading"><h3>你的手牌</h3><span>${mine.length+privateSunCards.length} 張 · 對手 ${esc(names[battleOpponent(room,s)])}</span></div><div class="hand">${up.map((c,k)=>cardBtn(c,'pick',true,s,k)).join('')}${subtractCards(cards,up).map((c,k)=>cardBtn(c,'pick',false,s,k)).join('')}${tempSunButtons(s)}</div></div><div class="selection-row">${skills}<div class="hand-extra-actions">${wardenJudgmentArmed()?'':askUI(s)+dihuiUI(s)+plantsUI(s)+mosesBreathUI(s)+isoSkillsUI(s)}</div>${wardenReviveUI(s)}${wardenPurifyUI(s)}${wardenHeartUI(s)}${wardenCandleTargetUI(s)}${handSelectionUI(s)}<button class="pri commit-card" ${sel?'':'disabled'} onclick="play()">出牌 →</button></div></div>`;
 }
 function lobbyUI(){return`<main class="lobby-shell" id="lobbyShell" data-view="${lobbyView}" aria-labelledby="lobbyTitle">

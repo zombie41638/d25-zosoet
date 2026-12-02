@@ -1003,7 +1003,7 @@ details.box > summary + div { padding: 0 21px 21px; }
 .d25-mini-portrait{position:relative;flex:0 0 76px;height:94px;isolation:isolate}
 .d25-mini-portrait>img{position:relative;width:100%;height:100%;object-fit:contain;object-position:center bottom;filter:drop-shadow(0 0 8px #ffd35888)}
 .d25-mini-portrait>.d25-aura{--spread-x:18px;--spread-y:24px}
-.combat-shell .art-wrap:has(>.d25-aura)>.fighter-art{filter:drop-shadow(0 9px 9px #0007) drop-shadow(0 0 4px #fff0b3aa) drop-shadow(0 0 12px #ffb32a66)}
+.combat-shell .art-wrap:has(>.d25-aura)>.portrait-frame>.fighter-art{filter:drop-shadow(0 9px 9px #0007) drop-shadow(0 0 4px #fff0b3aa) drop-shadow(0 0 12px #ffb32a66)}
 @keyframes d25AuraPulse{from{opacity:.5;transform:scale(.9)}to{opacity:.85;transform:scale(1.08)}}
 @keyframes d25AuraSpread{0%{opacity:0;transform:scale(.72)}18%{opacity:.7}65%{opacity:.28}100%{opacity:0;transform:scale(1.32)}}
 @keyframes d25SparkScatter{0%{opacity:0;transform:translate3d(0,0,0) scale(.5)}12%{opacity:.95}55%{opacity:.7}100%{opacity:0;transform:translate3d(var(--drift-x),var(--drift-y),0) scale(.25)}}
@@ -1026,6 +1026,17 @@ details.box > summary + div { padding: 0 21px 21px; }
 .fighter-role{color:var(--duel-gold)}.fighter.enemy .fighter-role{color:var(--duel-red)}
 .combat-shell .art-wrap{width:100%;min-width:0;height:clamp(180px,24vh,270px);margin:0;isolation:isolate}
 .combat-shell .fighter-art{width:100%;height:100%!important;max-width:100%;object-fit:contain;object-position:center bottom;filter:drop-shadow(0 9px 9px #0007)}
+/* Active portraits share a height and baseline even when the source image is wider. */
+.combat-shell .portrait-frame{
+  position:relative;display:grid;min-width:0;width:100%;height:100%;
+  grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr);
+  place-items:end center;overflow:clip;z-index:1;
+}
+.combat-shell .portrait-frame .fighter-art{
+  width:auto;max-width:none;height:100%!important;object-position:center bottom;
+}
+.combat-shell .portrait-frame:has([data-k="albina2"][data-p="left"]){justify-items:start}
+.combat-shell .portrait-frame:has([data-k="albina2"][data-p="right"]){justify-items:end}
 .combat-shell .fighter.dead .fighter-art{opacity:.35;filter:grayscale(1)}
 .combat-shell .fighter-info{padding:10px 0 0;margin-top:0;border:0;border-top:1px solid var(--duel-line);border-radius:0;background:none;box-shadow:none;backdrop-filter:none;min-width:0}
 .fighter-identity{display:flex;align-items:baseline;justify-content:space-between;gap:12px;margin-bottom:8px}
@@ -1601,7 +1612,7 @@ body.in-menu #aud output{color:#a5afa7}
 .env-target-halo{position:absolute;inset:12%;border:1px solid var(--fx-color);border-radius:50%;box-shadow:0 0 16px color-mix(in srgb,var(--fx-color) 40%,transparent),inset 0 0 16px color-mix(in srgb,var(--fx-color) 24%,transparent);animation:envEchoSpread 1700ms ease-out both;animation-delay:var(--fx-age)}.env-target-bomb.env-stage-explode .env-target-halo{border-width:3px;--fx-color:#ff7359}.env-target-ultimatum.env-stage-fulfilled{--fx-color:#a7e4cb}.env-target-ultimatum.env-stage-impact{--fx-color:#f28a73}
 .environment-card-fx.env-card-assassin{--card-color:#ffd19b}.environment-card-fx.env-card-ultimatum{--card-color:#ffb274}.env-card-ultimatum b{animation-name:envUltimatumStamp}.bomb-pass-btn{border-color:#dba679!important;color:#ffe0b7!important}.bomb-pass-btn.imminent{box-shadow:0 0 12px #ed79343b;animation:envBombButtonGlow 1.5s ease-in-out infinite alternate}
 /* 危機啟動的角色同時保留金色粒子與橘紅色火星。 */
-.d25-crisis-aura::after{background:radial-gradient(ellipse at 50% 60%,#ffd37447,#fa78464a 34%,#ed482526 53%,transparent 74%)}.d25-crisis-aura .crisis-ember{height:calc(var(--size) * 1.6);border-radius:50% 50% 35% 35%;background:linear-gradient(#ffd09a,#ff9351 45%,#ee4d2c);box-shadow:0 0 5px #ffb979,0 0 12px #ff643b;animation-name:d25EmberRise}.d25-caster-preview:has(.d25-crisis-aura){color:#ffca9d}.combat-shell .art-wrap:has(>.d25-crisis-aura)>.fighter-art{filter:drop-shadow(0 9px 9px #0007) drop-shadow(0 0 4px #ffe0a9aa) drop-shadow(0 0 14px #fa724977)}.env-atmosphere-silence .d25-aura.d25-crisis-aura{visibility:visible}
+.d25-crisis-aura::after{background:radial-gradient(ellipse at 50% 60%,#ffd37447,#fa78464a 34%,#ed482526 53%,transparent 74%)}.d25-crisis-aura .crisis-ember{height:calc(var(--size) * 1.6);border-radius:50% 50% 35% 35%;background:linear-gradient(#ffd09a,#ff9351 45%,#ee4d2c);box-shadow:0 0 5px #ffb979,0 0 12px #ff643b;animation-name:d25EmberRise}.d25-caster-preview:has(.d25-crisis-aura){color:#ffca9d}.combat-shell .art-wrap:has(>.d25-crisis-aura)>.portrait-frame>.fighter-art{filter:drop-shadow(0 9px 9px #0007) drop-shadow(0 0 4px #ffe0a9aa) drop-shadow(0 0 14px #fa724977)}.env-atmosphere-silence .d25-aura.d25-crisis-aura{visibility:visible}
 .iso-duel{position:relative;isolation:isolate}.iso-duel .environment-notice{z-index:30}
 .env-fx-woundCrystal,.env-target-woundCrystal{--fx-color:#a4d9ff}.env-fx-emergency,.env-target-emergency{--fx-color:#87edbf}.env-fx-handRecycle,.env-target-handRecycle{--fx-color:#b5e69e}.env-fx-prisoner,.env-target-prisoner{--fx-color:#baabef}.env-fx-publicTrade,.env-target-publicTrade{--fx-color:#f4de97}.env-fx-cheer,.env-target-cheer{--fx-color:#ffc586}.env-fx-bloodAdvance,.env-target-bloodAdvance{--fx-color:#f397ac}.env-fx-frenzy,.env-target-frenzy{--fx-color:#ffd58b}
 .env-crystal-facet{position:absolute;left:calc(50% - 40px);top:32%;width:80px;height:80px;border:2px solid #a4d9ff;background:linear-gradient(135deg,#c9eaff66,#7dabef11);transform:rotate(45deg);animation:envCrystalBloom 2100ms ease-out both;animation-delay:calc(var(--fx-age) + var(--ring-delay,0ms))}.env-crystal-facet.second{width:110px;height:110px;left:calc(50% - 55px);top:29%;background:transparent;--ring-delay:150ms}
@@ -2001,11 +2012,9 @@ body[data-warden-ending-quake="on"] #app{animation:wardenBeamQuake 110ms steps(1
   .combat-shell:not(.warden-shell) .battlefield>.fighter:has(>.art-wrap.right){grid-column:2}
   .combat-shell .battle-core .clock25-panel{grid-column:1/-1;grid-row:2}
   .combat-shell .battle-core .battle-mid{
-    grid-column:1/-1;grid-row:3;align-self:start;justify-self:center;
-    margin-block-start:var(--mobile-clash-offset,30px)!important;gap:4px;z-index:2;pointer-events:none;
+    grid-column:1/-1;grid-row:4;justify-content:center;
+    margin:0!important;padding-top:6px;border-top:1px solid var(--duel-line);gap:7px;
   }
-  .combat-shell:not(.warden-shell) .battlefield>.fighter .art-wrap.left{padding-inline-end:12px}
-  .combat-shell:not(.warden-shell) .battlefield>.fighter .art-wrap.right{padding-inline-start:12px}
   .combat-shell .battlefield .pc,.warden-shell .pc{width:34px;height:46px;min-width:0}
   .combat-shell .battlefield .versus,.warden-shell .versus{font-size:12px}
   .combat-shell .pc.empty{padding:0}
@@ -2111,7 +2120,6 @@ body[data-warden-ending-quake="on"] #app{animation:wardenBeamQuake 110ms steps(1
 @media (max-width:760px) and (orientation:portrait){
   .combat-shell{
     --mobile-card-width:clamp(46px,14vw,64px);--mobile-card-height:clamp(63px,19vw,86px);
-    --mobile-clash-offset:clamp(26px,11vw,49px);
   }
   .combat-shell:not(.warden-shell) .art-wrap{height:clamp(140px,46vw,238px)}
   .warden-shell .warden-fighter .art-wrap{height:clamp(112px,35vw,192px)}
@@ -2139,7 +2147,6 @@ body[data-warden-ending-quake="on"] #app{animation:wardenBeamQuake 110ms steps(1
   .combat-shell{
     --mobile-card-width:clamp(46px,6vw,58px);--mobile-card-height:clamp(62px,19svh,80px);
     --mobile-controls-width:clamp(168px,32%,340px);
-    --mobile-clash-offset:clamp(34px,10svh,52px);
   }
   .combat-shell:not(.warden-shell){
     display:grid;grid-template-columns:minmax(0,1fr) var(--mobile-controls-width);
@@ -2151,12 +2158,10 @@ body[data-warden-ending-quake="on"] #app{animation:wardenBeamQuake 110ms steps(1
   .combat-shell .table-brand{font-size:12px;letter-spacing:0}
   .combat-shell .battle-core .clock25-panel{grid-column:2;grid-row:1}
   .combat-shell:not(.warden-shell) .battlefield>.fighter{grid-row:2}
-  .combat-shell .battle-core .battle-mid{grid-row:2}
+  .combat-shell .battle-core .battle-mid{grid-row:3}
   .combat-shell:not(.warden-shell) .combat-actions{border:1px solid #51594a;border-radius:8px}
   .combat-shell .table-record{grid-column:1/-1;margin:0}
   .combat-shell:not(.warden-shell) .art-wrap{height:clamp(140px,57svh,252px)}
-  .combat-shell:not(.warden-shell) .fighter-art.left{object-position:left bottom}
-  .combat-shell:not(.warden-shell) .fighter-art.right{object-position:right bottom}
   .combat-shell:not(.warden-shell) .fighter-info{padding-top:2px}
   .combat-shell:not(.warden-shell) .fighter-label{margin-bottom:0}
   .combat-shell:not(.warden-shell) .fighter-identity{margin-bottom:2px}
