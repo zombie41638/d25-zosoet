@@ -312,7 +312,7 @@ function playAlbinaImmersion(){
   db.doc(`rooms/${code}/moves/s${room.round}_${i}`).set({s:1,albinaImmersion:target});
 }
 CHARS.albina={n:'阿爾比娜',t:'環指子輩・環指人體派學徒',f:'bus',d25Bgm:'ring',
-  d:'【活體材料】梅花命中扣敵方最大生命1，成功斷補固定扣3，按實際扣除量取得等量材料。上限6，每3層給予1強壯。【保護與抑制用甲冑】開場〔鐵處女〕提供守護5與虛弱5。材料首次達5層時永久解除甲冑並獲得〔作品名-法西婭〕與〔創作沉浸〕。法西婭使命中扣除的最大生命加倍，並使黑桃可以斷補；成功斷補固定扣3。【創作沉浸】每隔2回合可消耗1層材料，使在場的環指人體派友軍材料上限＋2、材料＋1；對自身改為上限＋3、材料＋2。【以人體奏響的旋律】同隊卡利斯托可互收溢出材料。若隊友能活著承受致死一擊，便可轉移給隊友，含後備。追傷由原目標承受。',
+  d:'【活體材料】梅花命中扣敵方最大生命1，成功斷補固定扣3，按實際扣除量取得等量材料。上限6，每3層給予1強壯。【保護與抑制用甲冑】開場〔鐵處女〕提供守護5與虛弱5。材料首次達5層時永久解除甲冑並獲得〔作品名-法西婭〕與〔創作沉浸〕。法西婭使梅花命中扣除的最大生命加倍，並使黑桃命中扣除1點最大生命及具備斷補能力；成功斷補固定扣3。【創作沉浸】每隔2回合可消耗1層材料，使在場的環指人體派友軍材料上限＋2、材料＋1；對自身改為上限＋3、材料＋2。【以人體奏響的旋律】同隊卡利斯托可互收溢出材料。若隊友能活著承受致死一擊，便可轉移給隊友，含後備。追傷由原目標承受。',
   d25Skills:[
     {id:1,name:ALBINA_RELEASE,type:'輔助型',desc:'對目前對手使用。對手最大生命×0.33，自身最大生命×1.33，不獲得活體材料。',can:(r,i)=>albinaOpponent(r,i)!==undefined,instantFx:albinaRelease},
     {id:2,name:ALBINA_INSPIRATION,type:'輔助型',desc:'目前對手獲得等同已扣除最大生命的易損，持續1個參戰回合。',can:(r,i)=>albinaOpponent(r,i)!==undefined,instantFx:albinaInspiration}
@@ -2120,7 +2120,7 @@ function estimateCard(c,h,up=sel===c?!!selUp:room?.up?.[rd()]?.includes(c)){if(h
   if(C[0]==='bamboo'&&skOn&&bambooCanSkin(S[0],c))return nm+'【捨吾皮肉】命中固定3點傷害，不附原黑牌效果；牆、護盾及高堅果仍可攔截。被方塊成功反擊且存活後，發動【斷汝筋骨】4連斬，每擊基礎4點，逐擊計算增減傷'+(S[0].bambooEgo?'，群體攻擊全體敵人含後備':'，攻擊反擊者')+'。'+((S[0].res||0)>0?`毅力×${S[0].res}：一般致命傷害消耗1層，保留1點生命。`:'毅力已耗盡。');
   if(C[0]==='card_ish'&&skOn&&(S[0].light||0)>=5)return nm+'【光斬】回合結束對敵方出戰角色連擊5次，每擊基礎傷害4點，逐擊結算';
   if(C[0]==='sinclair'&&skOn&&((S[0].endlessHunger||0)>=40)&&!S[0].laCastrationUsed)return nm+'【La Castration】單方面群體攻擊，預計造成'+envAttack(room,15)+'點傷害';
-  if(suit==='S')return nm+(C[0]==='albina'&&albinaFascia(S[0])?'【法西婭：可斷補】':'')+(lp&&lp.quick?'【快刀亂麻】':'')+'：預計造成最終傷害 '+finText(r,rk,lp&&lp.quick?(halved()?.6:1.2):0,'spade')+' 點（已計算易損、守護、減傷、護盾）'+(C[1]==='heathcliff'&&S[1].shieldSuit==='S'?'（希斯克利夫♠盾減半）':'')+(hungerBonus?`（迫切的飢餓：點數 +${hungerBonus}）`: '')+(lp&&lp.quick?(room.cfg.boss&&s===1?'，並群體攻擊兩位挑戰者':halved()?'，並群體攻擊敵方後備':''):'')+note;
+  if(suit==='S')return nm+(C[0]==='albina'&&albinaFascia(S[0])?'【法西婭：命中扣1點最大生命，可斷補】':'')+(lp&&lp.quick?'【快刀亂麻】':'')+'：預計造成最終傷害 '+finText(r,rk,lp&&lp.quick?(halved()?.6:1.2):0,'spade')+' 點（已計算易損、守護、減傷、護盾）'+(C[1]==='heathcliff'&&S[1].shieldSuit==='S'?'（希斯克利夫♠盾減半）':'')+(hungerBonus?`（迫切的飢餓：點數 +${hungerBonus}）`: '')+(lp&&lp.quick?(room.cfg.boss&&s===1?'，並群體攻擊兩位挑戰者':halved()?'，並群體攻擊敵方後備':''):'')+note;
   if(suit==='C')return nm+'：預計造成最終傷害 '+finText(C[0]==='ring'&&ringTibia(S[0])?r:r/2,rk)+' 點（已計算易損、守護、減傷、護盾），並使其本回合治療無效'+(C[1]==='heathcliff'&&S[1].shieldSuit==='C'?'（希斯克利夫♣盾仍可恢復一半治療量）':'')+note;
 if(suit==='H'&&envActive(room,'emergency'))return nm+'：預計獲得 '+envHeal(room,healingGain(S[0],xichnHeartGain(C[0],S[0],r)))+' 點護盾（急救運轉；可被梅花斷補）'+lucioConversionNote;
 if(suit==='H'){const traumaMul=healingFactor(S[0]),raw=envHeal(room,Math.ceil(xichnHeartGain(C[0],S[0],r)*traumaMul)),heartShield=C[1]==='heathcliff'&&S[1].shieldSuit==='H',heal=tidyHp(healedHp(room.hp[s],maxHp(s),heartShield?Math.ceil(raw/2):raw,C[0],S[0])-room.hp[s]);return nm+'：預計回復 '+heal+' 點血量'+(C[0]==='tkt'?'（只補當前血條；原本滿條時改為補回1條、該條1血）':'')+(traumaMul<1?healingNote(S[0])+`（原始 ${r}）`:'')+(heartShield?'（希斯克利夫♥盾減半）':'')+(envActive(room,'allIn')&&+c.slice(1)>=10?'（孤注一擲：回合結束失去5血）':'')+(envActive(room,'kindness')&&heal>0?'（善意：敵方同步回復一半，遵守治療限制）':'')+lucioConversionNote+spiderNote}
@@ -2634,7 +2634,7 @@ function stTxt(i){if(!room.st)return'';if(envSilent(room))return environmentStat
   if(c==='albina'){
     if(!albinaFascia(st))o.push(tip('🛡','鐵處女','守護5、虛弱5。材料首次達5層後永久解除。'));
     else{
-      o.push(tip('✦','作品名-法西婭','黑桃可斷補，梅花扣除最大生命加倍；斷補固定扣3。'));
+      o.push(tip('✦','作品名-法西婭','黑桃命中扣1點最大生命且可斷補，梅花命中扣除的最大生命加倍。斷補固定扣3點。'));
       const left=Math.max(0,(st.albinaImmersionReady||0)-room.round);
       o.push(tip('✎',ALBINA_IMMERSION+(left?`（${left}回合後可用）`:''),'消耗1層材料，提升在場環指人體派友軍的材料上限並給予材料。對自身效果更強。'));
     }
@@ -4308,7 +4308,10 @@ function resolveBattle(rm0,mv,gs,sk,swaps,extra){if(wardenEndingPending(rm0))ret
     }
     if(!RING_MATERIAL_CAPS[c]||profile||kind==='ringClosing')return;
     if(cblk[source]&&(kind==='club'||c==='albina'&&kind==='spade'))return;
-    if(c==='albina'&&kind!=='club')return;
+    if(c==='albina'){
+      if(kind==='spade'&&work(state))return ringHarvest(source,target,1,member,arr);
+      if(kind!=='club')return;
+    }
     const base=c==='ring'&&kind==='club'?2:1;
     ringHarvest(source,target,base*(work(state)?2:1),member,arr);
   };
