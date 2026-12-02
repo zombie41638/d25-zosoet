@@ -555,7 +555,7 @@ CHARS.firefu={n:'浮士德',t:'紅艷煞',f:'bus',img:'firefu1',sfx:'firefu',d25
   ]};
 CHARS.fsfu={n:'句點事務所 希斯克立夫',t:'',f:'bus',sfx:'fsfu1',d:'【彈藥・邏輯工作室】初始5發，每發提供1層強壯。每次攻擊命中消耗1發；耗盡後可用【高速粉碎彈】令本次出牌點數+10，使用後獲得2層虛弱，隊伍額外可換人一次。若隊伍有句點事務所鴻璐，可預先啟動【我來掩護】，抵擋一次對他的致命傷害並換上希斯克立夫。',
   d25Skills:[
-    {id:1,name:'狙殺',type:'進攻型',desc:'選擇一名存活敵方角色，造成基礎20點傷害。',can:(r,i)=>fsfuSnipeTargets(r,i).length>0,instantFx:(r,i,target)=>{
+    {id:1,name:'狙殺',type:'進攻型',desc:'選擇一名存活敵方角色，造成基礎20點傷害。每發剩餘彈藥的強壯額外增加1點傷害。',can:(r,i)=>fsfuSnipeTargets(r,i).length>0,instantFx:(r,i,target)=>{
       const next=resolve(r,{},null,null,null,{fsfuSnipe:{source:i,target}}),result=next.instantResult;
       delete next.instantResult;Object.assign(r,next);return result;
     }},
@@ -565,6 +565,7 @@ CHARS.fsfu={n:'句點事務所 希斯克立夫',t:'',f:'bus',sfx:'fsfu1',d:'【�
     }}
   ]};
 const fsfuAmmo=st=>st.fsfuAmmo??5;
+const fsfuAmmoStrength=st=>(st.fx||[]).some(x=>x.k==='ns')?0:fsfuAmmo(st);
 const fsfuShellAvailable=(r,i)=>r.chars[i]==='fsfu'&&r.hp[i]>0&&!envSilent(r)&&!r.st[i].sealT&&!r.st[i].stun&&!!r.st[i].fsfuShellReady;
 const isFullStopHongLu=c=>c==='fshl'||!!CHARS[c]?.fullStopHongLu||((CHARS[c]?.n||'').includes('鴻璐')&&`${CHARS[c].n}${CHARS[c].t||''}`.includes('句點事務所'));
 const fsfuSnipeTargets=(r,i)=>environmentMembers(r).filter(m=>environmentEnemies(r,i).includes(m.i)&&(m.k<0||canDeploy(m.c)));
@@ -2846,8 +2847,8 @@ function dismissD25Banner(){
 }
 
 function fsfuSnipeUI(r,i){
-  const targets=fsfuSnipeTargets(r,i);
-  return `<div class="pd-btn"><span class="ultimate-type">進攻型</span><b>狙殺</b><span class="ultimate-effect">選一名敵方角色，造成基礎20點傷害。</span><label for="fsfuSnipeTarget">目標</label><select id="fsfuSnipeTarget" ${targets.length?'':'disabled'}>${targets.map(m=>`<option value="${m.i}:${m.k}">${esc(r.seats[m.i].name)} · ${esc(CHARS[m.c]?.n||'角色')}${m.k<0?'（出戰）':'（後備）'}</option>`).join('')}</select><button type="button" ${targets.length?'':'disabled'} onclick="triggerD25(1)">發動狙殺</button></div>`;
+  const targets=fsfuSnipeTargets(r,i),skill=CHARS.fsfu.d25Skills[0],bonus=fsfuAmmoStrength(r.st[i]);
+  return `<div class="pd-btn"><span class="ultimate-type">進攻型</span><b>狙殺</b><span class="ultimate-effect">${esc(skill.desc)}（目前 20＋${bonus}＝${20+bonus} 點）</span><label for="fsfuSnipeTarget">目標</label><select id="fsfuSnipeTarget" ${targets.length?'':'disabled'}>${targets.map(m=>`<option value="${m.i}:${m.k}">${esc(r.seats[m.i].name)} · ${esc(CHARS[m.c]?.n||'角色')}${m.k<0?'（出戰）':'（後備）'}</option>`).join('')}</select><button type="button" ${targets.length?'':'disabled'} onclick="triggerD25(1)">發動狙殺</button></div>`;
 }
 function triggerD25(sid){
   if(battleObservationActive())return;
@@ -4057,8 +4058,9 @@ const fxStart=damage.length,combatStart=combat.length,n=nut[t];const finish=()=>
       const {i,k,c}=selected;
       combat.push({kind:'fsfuSnipe',source,sourceMember:rm.act?.[source]??-1,seat:i,member:k<0?rm.act?.[i]??-1:k});
       soundCues.push({seat:source,file:FSFU_SPECIAL_SOUND,replaceAttack:true,fsfuSnipe:true});
-      const dealt=k<0?takeBody(hp,i,20,source,undefined,'skill'):hitRes(i,k,20,undefined,'狙殺',undefined,source,'skill');
-      log.push(`【狙殺】對 ${nm(i)} 的${CHARS[c]?.n||'角色'}造成基礎20點傷害（實際${dealt}）。`);
+      const bonus=fsfuAmmoStrength(st[source]),power=20+bonus;
+      const dealt=k<0?takeBody(hp,i,power,source,undefined,'skill'):hitRes(i,k,power,undefined,'狙殺',undefined,source,'skill');
+      log.push(`【狙殺】對 ${nm(i)} 的${CHARS[c]?.n||'角色'}造成基礎20點＋彈藥強壯${bonus}點傷害（實際${dealt}）。`);
     }
     guard();
     const next={...rm0,...settleResolved({instant:true})};
