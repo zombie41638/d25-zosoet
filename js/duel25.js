@@ -2184,11 +2184,11 @@ const MAT_COMBAT_ART={
     cross:[[4760,498],[4800,508],[5160,508],[5200,575],[5240,610],[5280,637],
       [5320,654],[5360,664],[5680,664]]
   },
-  matCounter:{file:'counter',duration:3080,origin:[198,205],spriteHeight:101,portraitScale:.8,blade:[
+  matCounter:{file:'assets/images/characters/mat/counter-2x.webp',fallback:'assets/images/characters/mat/counter.gif',duration:3080,origin:[198,205],spriteHeight:101,portraitScale:.8,blade:[
     [720,306,205],[800,395,208],[1040,460,207],[1440,460,212],[1800,476,200],
     [2000,546,189],[2200,615,174],[2500,642,191],[3080,672,211]
   ]},
-  matLaevateinn:{file:'laevateinn',duration:8920,origin:[65,205],spriteHeight:86,portraitScale:.8,fadeAt:7320,returnAt:8880,pushFraction:.55,blade:[
+  matLaevateinn:{file:'assets/images/characters/mat/laevateinn-2x.webp',fallback:'assets/images/characters/mat/laevateinn.gif',duration:8920,origin:[65,205],spriteHeight:86,portraitScale:.8,fadeAt:7320,returnAt:8880,pushFraction:.55,blade:[
     [1200,274,195],[1600,274,214],[2000,273,207],[2960,271,205],[3480,365,204],
     [4000,403,205],[4400,499,200],[4800,541,194],[5200,528,202],
     [5600,596,185],[6400,625,185],[6800,713,167],[7320,755,140],[8920,755,140]
@@ -2450,7 +2450,7 @@ function startMatCombatArt(event,scene,source,target){
   const layer=document.createElement('div'), enemy=new Image(), swing=new Image();
   layer.className='mat-combat-scene';
   layer.setAttribute('aria-hidden','true');
-  swing.className=effect.fallback?'mat-combat-swing enhanced':'mat-combat-swing';
+  swing.className='mat-combat-swing enhanced';
   enemy.className='mat-combat-target';
   swing.style.cssText=`width:${720*scale}px;height:${405*scale}px`;
   enemy.style.cssText=`left:${target.x-target.width/2}px;top:${target.y-target.height/2}px;width:${target.width}px;height:${target.height}px`;
@@ -2518,9 +2518,9 @@ function startMatCombatArt(event,scene,source,target){
     scene.timer=setTimeout(fail,3500);
     swing.src=effect.fallback;
   };
-  swing.onerror=effect.fallback?useFallback:fail;
+  swing.onerror=useFallback;
   scene.timer=setTimeout(swing.onerror,3500);
-  swing.src=effect.fallback?effect.file:`assets/images/characters/mat/${effect.file}.gif`;
+  swing.src=effect.file;
 }
 function syncFirefuFlightArt(){
   document.querySelectorAll('#app [data-damage-target] img[data-k^="firefu"]').forEach(art=>{
