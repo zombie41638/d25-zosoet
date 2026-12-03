@@ -2185,7 +2185,8 @@ function addCounterGuard(list,rm,source,seat){list.push({source,sourceMember:rm.
 const RIEN_REPLICA_ART_MS=3000;
 // 刀刃路徑以 GIF 原始像素與時間標記，左右出場共用同一條路徑。
 const MAT_COMBAT_ART={
-  valDisposal:{sound:VAL_DISPOSAL_SOUND,duration:6840,impact:1720,firstSlash:[[272,219],[259,166]],portraitScale:.68},
+  valDisposal:{sound:VAL_DISPOSAL_SOUND,duration:6840,impact:1700,frameRate:30,
+    firstSlash:[[304,201],[291,202],[256,170]],portraitScale:.68},
   matCounter:{sound:'assets/audio/sfx/characters/mat_counter.mp3',file:'assets/images/characters/mat/counter-2x.webp?v=costume',fallback:'assets/images/characters/mat/counter.gif',duration:3080,origin:[198,205],spriteHeight:101,portraitScale:.8,blade:[
     [720,306,205],[800,395,208],[1040,460,207],[1440,460,212],[1800,476,200],
     [2000,546,189],[2200,615,174],[2500,642,191],[3080,672,211]
@@ -2482,6 +2483,23 @@ function queueMatCombatArt(event,source,target){
   else start(event,scene,source,target);
 }
 const combatFrameAssets=new Map();
+async function prepareCombatFrameClips(frames,indices,sheets){
+  for(const index of indices){
+    let source;
+    try{
+      source=await createImageBitmap(sheets[index]);
+      for(const frame of frames){
+        const [sheet,x,y,w,h]=frame;
+        if(sheet===index)frame.push(await createImageBitmap(source,x,y,w,h));
+      }
+      delete sheets[index];
+    }catch(e){
+      // A clip can still fall back to its decoded sheet.
+    }finally{
+      source?.close();
+    }
+  }
+}
 function preloadCombatFrames(path,tailSheets,{version='',cropRest=false}={}){
   if(!combatFrameAssets.has(path)){
     const assets={opening:null,rest:null,sheets:[]};
@@ -2498,17 +2516,7 @@ function preloadCombatFrames(path,tailSheets,{version='',cropRest=false}={}){
       }),
     ]).then(async ([frames])=>{
       if(cropRest&&name==='rest'&&typeof createImageBitmap==='function'){
-        // 在命中前把大圖集拆成小影格，避免首次畫出十字時才上傳整張圖集。
-        const sources=await Promise.allSettled(indices.map(i=>createImageBitmap(assets.sheets[i])));
-        if(sources.every(source=>source.status==='fulfilled')){
-          const clips=await Promise.allSettled(frames.map(([i,x,y,w,h])=>
-            createImageBitmap(sources[indices.indexOf(i)].value,x,y,w,h)));
-          if(clips.every(clip=>clip.status==='fulfilled')){
-            frames.forEach((frame,i)=>frame.push(clips[i].value));
-            for(const index of indices)delete assets.sheets[index];
-          }else for(const clip of clips)if(clip.status==='fulfilled')clip.value.close();
-        }
-        for(const source of sources)if(source.status==='fulfilled')source.value.close();
+        await prepareCombatFrameClips(frames,indices,assets.sheets);
       }
       return assets[name]=frames;
     }).catch(()=>null);
@@ -2518,7 +2526,7 @@ function preloadCombatFrames(path,tailSheets,{version='',cropRest=false}={}){
   }
   return combatFrameAssets.get(path);
 }
-const preloadValDisposal=()=>preloadCombatFrames('assets/images/characters/val/disposal-full',[1,2],{version:'?v=visible-contact',cropRest:true});
+const preloadValDisposal=()=>preloadCombatFrames('assets/images/characters/val/disposal-full',[1,2,3,4,5],{version:'?v=original-png',cropRest:true});
 const preloadLaevateinn=()=>preloadCombatFrames('assets/images/characters/mat/laevateinn-full',[1,2,3,4]);
 function previewCombatOpening(kind,seat,enemy){
   if(enemy<0||combatOpeningPreviews.has(kind)||window.matchMedia?.('(prefers-reduced-motion: reduce)').matches)return;
@@ -2545,8 +2553,8 @@ function playCombatFrames(scene,assets,effect,impact,draw){
       waiting=false;
     }
     if(at>=effect.duration){scene.finish();return}
-    const index=Math.floor(at/40),opening=assets.opening.length;
-    draw(at,index<opening?assets.opening[index]:assets.rest[index-opening]);
+    const index=Math.floor(at*(effect.frameRate??25)/1000),opening=assets.opening.length;
+    draw(at,index<opening?assets.opening[index]:assets.rest[index-opening],index);
     requestAnimationFrame(tick);
   };
   requestAnimationFrame(tick);
@@ -2596,7 +2604,8 @@ function startValDisposalArt(event,scene,source,target){
     layer.append(enemy,swing);
     clearTimeout(scene.timer);
     document.body.appendChild(layer);scene.layer=layer;scene.playing=true;syncMatCombatArt();
-    const draw=(at,frame)=>{
+    const firstSlashFrame=Math.round(effect.impact*effect.frameRate/1000);
+    const draw=(at,frame,index)=>{
       const progress=(from,to)=>Math.max(0,Math.min(1,(at-from)/(to-from)));
       const [sheet,sx,sy,w,h,left,top,footX,footY,crossX,crossY,knockback,bitmap]=frame;
       const push=event.won?pushDistance:0;
@@ -2631,7 +2640,7 @@ function startValDisposalArt(event,scene,source,target){
           destFrom+(a-from)*ratio,y,(b-a)*ratio,h/2);
         ctx.restore();
       };
-      const blade=effect.firstSlash[Math.floor((at-effect.impact)/40)];
+      const blade=effect.firstSlash[index-firstSlashFrame];
       const [markX,markY]=crossX?[crossX,crossY]:(blade??[0,0]);
       if(markX>footX){
         const mark=markX*2,gap=Math.max(1,(enemyX-actorX)*direction/scale);
