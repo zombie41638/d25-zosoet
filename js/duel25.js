@@ -2200,7 +2200,7 @@ const MAT_COMBAT_ART={
     [720,306,205],[800,395,208],[1040,460,207],[1440,460,212],[1800,476,200],
     [2000,546,189],[2200,615,174],[2500,642,191],[3080,672,211]
   ]},
-  matLaevateinn:{file:'assets/images/characters/mat/laevateinn-2x.webp?v=portrait',fallback:'assets/images/characters/mat/laevateinn.gif',duration:8920,origin:[65,205],spriteHeight:86,portraitScale:.8,fadeAt:7320,returnAt:8880,pushFraction:.55,blade:[
+  matLaevateinn:{sound:'assets/audio/sfx/characters/mat_laevateinn.mp3',file:'assets/images/characters/mat/laevateinn-2x.webp?v=portrait',fallback:'assets/images/characters/mat/laevateinn.gif',duration:8920,origin:[65,205],spriteHeight:86,portraitScale:.8,fadeAt:7320,returnAt:8880,pushFraction:.55,blade:[
     [1200,274,195],[1600,274,214],[2000,273,207],[2960,271,205],[3480,365,204],
     [4000,403,205],[4400,499,200],[4800,541,194],[5200,528,202],
     [5600,596,185],[6400,625,185],[6800,713,167],[7320,755,140],[8920,755,140]
@@ -3023,6 +3023,7 @@ const AUDIO_LEVELS={
   "assets/audio/sfx/characters/attack_umb.mp3":{"gain":0.988553,"src":"assets/audio/normalized/attack_umb.mp3"},
   "assets/audio/sfx/characters/attack_val.mp3":{"gain":0.785236},
   "assets/audio/sfx/characters/mat_counter.mp3":{"gain":0.342768},
+  "assets/audio/sfx/characters/mat_laevateinn.mp3":{"gain":0.467735},
   "assets/audio/sfx/characters/val_disposal.mp3":{"gain":0.416869},
   "assets/audio/sfx/characters/attack_verg.mp3":{"gain":0.60256},
   "assets/audio/sfx/characters/attack_xichun.mp3":{"gain":0.582103},
@@ -3280,7 +3281,9 @@ function syncBgm(){
 function playFx(L){
   const cues=[...(L.soundCues||[])],quiet=!!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
   for(const event of L.combat||[]){
-    if(event.kind==='matCounter')cues.push({seat:event.source,file:MAT_COMBAT_ART.matCounter.sound,sceneId:event.sceneId,replaceAttack:true});
+    if(event.kind==='matCounter'||event.kind==='matLaevateinn'){
+      cues.push({seat:event.source,file:MAT_COMBAT_ART[event.kind].sound,sceneId:event.sceneId,replaceAttack:true});
+    }
   }
   const combat=scheduleCombatFx(L.combat,L.chars||room?.chars,quiet),healing=scheduleHealingFx(L.healing,combat);
   const matScenes=combat.filter(e=>e.fx==='matScene');
@@ -3315,7 +3318,9 @@ function playFx(L){
       (e.sceneId?scene.sceneId===e.sceneId:scene.source===e.seat)))return;
     if((!e.fsfuSnipe&&!e.fsluUltimate)||quiet)(formSoundFiles.has(e.file)?playFormSound:playSfxAudio)(e.file);
   });
-  if(!cues.some(e=>e.file===VAL_DISPOSAL_SOUND)&&(L.log||[]).some(x=>x.includes('發動')))sfx('skill');
+  const laevateinn=cues.some(e=>e.file===MAT_COMBAT_ART.matLaevateinn.sound);
+  if(!cues.some(e=>e.file===VAL_DISPOSAL_SOUND)&&(L.log||[]).some(line=>
+    line.includes('發動')&&!(laevateinn&&line.includes('發動【萊萬汀】'))))sfx('skill');
 }
 function d25AuraOf(i){
   const d=room&&room.d25&&room.d25[i];if(!d||!d.used)return null;
