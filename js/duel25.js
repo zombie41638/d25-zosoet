@@ -2173,7 +2173,7 @@ function addCounterGuard(list,rm,source,seat){list.push({source,sourceMember:rm.
 const RIEN_REPLICA_ART_MS=3000;
 // 刀刃路徑以 GIF 原始像素與時間標記，左右出場共用同一條路徑。
 const MAT_COMBAT_ART={
-  valDisposal:{file:'assets/images/characters/val/disposal-2x.webp',fallback:'assets/images/characters/val/disposal.gif',duration:6920,origin:[65,213],spriteHeight:59,
+  valDisposal:{file:'assets/images/characters/val/disposal-2x.webp?v=portrait',fallback:'assets/images/characters/val/disposal.gif',duration:6920,origin:[65,213],spriteHeight:59,
     portraitScale:.8,pushFraction:.55,returnAt:6560,returnX:58,
     // 角色腳下的座標。衝刺期間以腳下定位，十字出現後才改用命中特效定位。
     footing:[[0,65,242],[400,115,242],[880,186,242],[1200,205,242],[1640,190,242],
@@ -2184,11 +2184,11 @@ const MAT_COMBAT_ART={
     cross:[[4760,498],[4800,508],[5160,508],[5200,575],[5240,610],[5280,637],
       [5320,654],[5360,664],[5680,664]]
   },
-  matCounter:{file:'assets/images/characters/mat/counter-2x.webp',fallback:'assets/images/characters/mat/counter.gif',duration:3080,origin:[198,205],spriteHeight:101,portraitScale:.8,blade:[
+  matCounter:{file:'assets/images/characters/mat/counter-2x.webp?v=portrait',fallback:'assets/images/characters/mat/counter.gif',duration:3080,origin:[198,205],spriteHeight:101,portraitScale:.8,blade:[
     [720,306,205],[800,395,208],[1040,460,207],[1440,460,212],[1800,476,200],
     [2000,546,189],[2200,615,174],[2500,642,191],[3080,672,211]
   ]},
-  matLaevateinn:{file:'assets/images/characters/mat/laevateinn-2x.webp',fallback:'assets/images/characters/mat/laevateinn.gif',duration:8920,origin:[65,205],spriteHeight:86,portraitScale:.8,fadeAt:7320,returnAt:8880,pushFraction:.55,blade:[
+  matLaevateinn:{file:'assets/images/characters/mat/laevateinn-2x.webp?v=portrait',fallback:'assets/images/characters/mat/laevateinn.gif',duration:8920,origin:[65,205],spriteHeight:86,portraitScale:.8,fadeAt:7320,returnAt:8880,pushFraction:.55,blade:[
     [1200,274,195],[1600,274,214],[2000,273,207],[2960,271,205],[3480,365,204],
     [4000,403,205],[4400,499,200],[4800,541,194],[5200,528,202],
     [5600,596,185],[6400,625,185],[6800,713,167],[7320,755,140],[8920,755,140]
