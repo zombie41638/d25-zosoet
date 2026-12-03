@@ -2185,8 +2185,8 @@ function addCounterGuard(list,rm,source,seat){list.push({source,sourceMember:rm.
 const RIEN_REPLICA_ART_MS=3000;
 // 刀刃路徑以 GIF 原始像素與時間標記，左右出場共用同一條路徑。
 const MAT_COMBAT_ART={
-  valDisposal:{sound:VAL_DISPOSAL_SOUND,duration:6840,impact:1700,frameRate:30,
-    firstSlash:[[304,201],[291,202],[256,170]],portraitScale:.68},
+  valDisposal:{sound:VAL_DISPOSAL_SOUND,duration:6840,impact:1700,frameRate:30,maxImpactWait:3500,
+    firstSlash:[[260,226],[288,207],[283,188]],spriteHeight:59.5},
   matCounter:{sound:'assets/audio/sfx/characters/mat_counter.mp3',file:'assets/images/characters/mat/counter-2x.webp?v=costume',fallback:'assets/images/characters/mat/counter.gif',duration:3080,origin:[198,205],spriteHeight:101,portraitScale:.8,blade:[
     [720,306,205],[800,395,208],[1040,460,207],[1440,460,212],[1800,476,200],
     [2000,546,189],[2200,615,174],[2500,642,191],[3080,672,211]
@@ -2536,9 +2536,11 @@ function previewCombatOpening(kind,seat,enemy){
     sceneId:`${room.round}:${kind}:preview:${seat}`,preview:true},slot(seat,sourceMember),slot(enemy,member,kind==='valDisposal'));
 }
 function playCombatFrames(scene,assets,effect,impact,draw){
-  let started,waiting=false;
+  const layer=scene.layer;
+  let started,waitStarted;
   const tick=now=>{
-    if(!scene.layer?.isConnected)return;
+    if(scene.layer!==layer)return;
+    if(!layer.isConnected){if(scene.playing&&matCombatScenes.get(scene.id)===scene)scene.finish();return}
     if(scene.event.preview&&room?.round!==scene.round){scene.finish();return}
     if(started===undefined){started=now;scene.audio=playSfxAudio(effect.sound)}
     let at=now-started;
@@ -2546,15 +2548,32 @@ function playCombatFrames(scene,assets,effect,impact,draw){
     if(at>=impact&&(scene.event.preview||!assets.rest)){
       at=impact-1;
       started=now-at;
-      if(!waiting)scene.audio?.pause();
-      waiting=true;
-    }else if(waiting){
+      if(waitStarted===undefined){
+        waitStarted=now;
+        scene.audio?.pause();
+      }
+      if(effect.maxImpactWait&&now-waitStarted>=effect.maxImpactWait){
+        activeSfx.delete(scene.audio);
+        scene.finish();
+        return;
+      }
+    }else if(waitStarted!==undefined){
       if(activeSfx.has(scene.audio))scene.audio.play().catch(()=>{});
-      waiting=false;
+      waitStarted=undefined;
     }
     if(at>=effect.duration){scene.finish();return}
-    const index=Math.floor(at*(effect.frameRate??25)/1000),opening=assets.opening.length;
-    draw(at,index<opening?assets.opening[index]:assets.rest[index-opening],index);
+    const opening=assets.opening.length;
+    // 播放時長若長於影格時間，保留最後一幀直到正式收尾。
+    const last=opening+(assets.rest?.length??0)-1;
+    const index=Math.min(last,Math.floor(at*(effect.frameRate??25)/1000));
+    const frame=index<opening?assets.opening[index]:assets.rest?.[index-opening];
+    if(!frame){scene.finish();return}
+    try{
+      draw(at,frame,index);
+    }catch(error){
+      scene.finish();
+      throw error;
+    }
     requestAnimationFrame(tick);
   };
   requestAnimationFrame(tick);
@@ -2570,7 +2589,9 @@ function startValDisposalArt(event,scene,source,target){
   const start=()=>{
     if(matCombatScenes.get(scene.id)!==scene)return;
     if(!assets.opening){fail();return}
-    const scale=source.height/59*effect.portraitScale,ground=source.y+source.height/2;
+    // 常駐 GIF 的第一幀可見高度是原圖的 952 / 959；動畫以同樣高度和腳底對齊。
+    const scale=source.height*952/959/effect.spriteHeight;
+    const ground=source.y+source.height/2-source.height/959-1.5*scale;
     const layer=document.createElement('div'),enemy=new Image(),swing=document.createElement('canvas');
     const ctx=swing.getContext('2d');
     if(!ctx){fail();return}
@@ -2585,7 +2606,7 @@ function startValDisposalArt(event,scene,source,target){
       hitY=target.y+(body.y-.5)*target.height;
       direction=hitX<source.x?-1:1;
       const distance=Math.abs(hitX-source.x);
-      approach=Math.max(0,distance-Math.min(distance*.33,source.height*.78));
+      approach=distance-Math.min(distance*.40,scale*44);
       const space=Math.max(0,direction>0?innerWidth-hitX:hitX);
       const visible=Math.min(target.width*.22,space*.36);
       pushDistance=Math.min(space-visible,Math.max(target.width*.36,Math.min(space*.76,source.height*.58)));
@@ -2614,7 +2635,7 @@ function startValDisposalArt(event,scene,source,target){
         return p*p*(3-2*p);
       };
       // 跑位分成起手、第二刀與最後一段突進，各段沿用 GIF 的停頓。
-      const first=approach*(.58*ease(0,440)+.12*ease(760,1200)+.30*ease(1640,1960));
+      const first=approach*(.58*ease(0,440)+.12*ease(760,1200)+.30*ease(1400,effect.impact));
       const second=advance*.32*ease(2120,2440);
       const third=(advance*.68+push*.55)*.43*ease(2880,3320);
       const motion=first+second+third;
@@ -2641,23 +2662,26 @@ function startValDisposalArt(event,scene,source,target){
         ctx.restore();
       };
       const blade=effect.firstSlash[index-firstSlashFrame];
-      const [markX,markY]=crossX?[crossX,crossY]:(blade??[0,0]);
-      if(markX>footX){
+      if(blade||crossX>footX){
+        const [markX,markY]=crossX?[crossX,crossY]:blade;
         const mark=markX*2,gap=Math.max(1,(enemyX-actorX)*direction/scale);
         const shoulder=Math.min(40,((blade?.[0]??markX)*2-x)*.44,gap*.86);
-        const edgeRadius=Math.min(24,(mark-x)*.25,gap*.54);
-        const a=x+shoulder,b=mark-edgeRadius;
+        const a=x+shoulder;
         const shift=(hitY-ground)/scale+footY-markY;
         strip(0,a,-footX,shoulder/2);
-        if(blade&&crossX){
-          // 第一刀的亮刃和首道十字同幀出現，各自對到敵人的軀幹中心。
+        if(blade){
+          // 以亮刃實際發光的位置對齊軀幹；同時出現的紅十字保留自己的落點。
           const bladeX=blade[0]*2,bladeShift=(hitY-ground)/scale+footY-blade[1];
+          const split=crossX?(bladeX+mark)/2:1440;
           strip(a,bladeX,shoulder/2,gap,0,bladeShift);
-          strip(bladeX,b,gap,gap+(b-bladeX)/2,bladeShift);
+          strip(bladeX,split,gap,gap+(split-bladeX)/2,bladeShift);
+          if(crossX)strip(split,1440,gap+(split-mark)/2,gap+(1440-mark)/2,shift);
         }else{
+          const edgeRadius=Math.min(24,(mark-x)*.25,gap*.54);
+          const b=mark-edgeRadius;
           strip(a,b,shoulder/2,gap-edgeRadius/2,0,shift);
+          strip(b,1440,gap-edgeRadius/2,gap+(1440-mark)/2,shift);
         }
-        strip(b,1440,gap-edgeRadius/2,gap+(1440-mark)/2,shift);
       }else{
         strip(0,1440,-footX,720-footX);
       }
