@@ -667,26 +667,31 @@ const soloTestRoom=r=>test&&r?.cfg?.soloTest===true;
 const testDummyAt=(r,i)=>soloTestRoom(r)&&r.chars?.[i]===TEST_DUMMY;
 const draftCharVisible=(c,r)=>!!CHARS[c]&&(!CHARS[c].hidden||c===TEST_DUMMY&&soloTestRoom(r));
 const draftRoster=r=>{const ids=Object.keys(CHARS).filter(c=>draftCharVisible(c,r));return soloTestRoom(r)?[TEST_DUMMY,...ids.filter(c=>c!==TEST_DUMMY)]:ids};
-CHARS.fsfu={n:'句點事務所 希斯克立夫',t:'',f:'bus',sfx:'fsfu1',d:'【彈藥・邏輯工作室】初始5發，每發提供1層強壯。每次攻擊命中消耗1發；耗盡後可用【高速粉碎彈】令本次出牌點數+10，使用後獲得2層虛弱，隊伍額外可換人一次。若隊伍有句點事務所鴻璐，可預先啟動【我來掩護】，抵擋一次對他的致命傷害並換上希斯克立夫。',
+CHARS.fsfu={n:'句點事務所 希斯克立夫',t:'',f:'bus',sfx:'fsfu1',d:'【彈藥・邏輯工作室】初始0發，上限5發，每發提供1層強壯。每次攻擊命中獲得1發。【高速粉碎彈】滿5發時可用，每局限一次。本次出牌點數＋10，彈藥歸零，使用後獲得2層虛弱，隊伍額外可換人一次。若隊伍有句點事務所鴻璐，可預先啟動【我來掩護】，抵擋一次對他的致命傷害並換上希斯克立夫。',
   d25Skills:[
     {id:1,name:'狙殺',type:'進攻型',desc:'選擇一名存活敵方角色，造成基礎20點傷害。每發剩餘彈藥的強壯額外增加1點傷害。',can:(r,i)=>fsfuSnipeTargets(r,i).length>0,instantFx:(r,i,target)=>{
       const next=resolve(r,{},null,null,null,{fsfuSnipe:{source:i,target}}),result=next.instantResult;
       delete next.instantResult;Object.assign(r,next);return result;
     }},
-    {id:2,name:'裝填',type:'輔助型',desc:'增加5發彈藥、2層強壯，此後每擊殺一名敵方角色額外獲得1發。',instantFx:(r,i)=>{
-      const st=r.st[i];st.bulletSpent=bulletSpent('fsfu',st);st.fsfuAmmo=fsfuAmmo(st)+5;st.fsfuReloaded=true;
-      return `【裝填】獲得5發彈藥（共${st.fsfuAmmo}發）及2層強壯，此後每次擊殺回補1發。`;
+    {id:2,name:'裝填',type:'輔助型',desc:'將彈藥補至5發並獲得2層強壯，此後每擊殺一名敵方角色額外回補1發，上限5發。',instantFx:(r,i)=>{
+      const st=r.st[i];st.fsfuAmmo=FSFU_AMMO_MAX;st.fsfuReloaded=true;
+      return `【裝填】補滿${FSFU_AMMO_MAX}發彈藥並獲得2層強壯，此後每次擊殺額外回補1發（上限${FSFU_AMMO_MAX}）。`;
     }}
   ]};
-const fsfuAmmo=st=>st.fsfuAmmo??5;
+const FSFU_AMMO_MAX=5;
+const FSLU_RELOAD_MAX=2;
+const fsfuAmmo=st=>Math.max(0,Math.min(FSFU_AMMO_MAX,st.fsfuAmmo??0));
+const fsfuShellSpent=st=>!!st.fsfuShellUsed||st.fsfuWeak>0;
+const fsfuShellReady=st=>fsfuAmmo(st)===FSFU_AMMO_MAX&&!fsfuShellSpent(st);
 const fsluAmmo=st=>st.fsluAmmo??6;
+const fsluReloadsUsed=st=>Number(st.fsluReloadUsed)||0;
 const fsluSpendAmount=(st,n)=>Number.isFinite(n)?Math.min(fsluAmmo(st),Math.max(0,Math.floor(n))):0;
 const leiHeavyAmmo=st=>st.leiHeavyAmmo||st.mhu>0||st.fx?.some(f=>f.oh);
-const bulletSpent=(c,st)=>st.bulletSpent??(c==='fsfu'?Math.max(0,5-fsfuAmmo(st)):
-  c==='lei'&&st.leiInit?(leiHeavyAmmo(st)?13-(st.mhu||0):8-(st.hu||0)):0);
+const bulletSpent=(c,st)=>st.bulletSpent??(c==='lei'&&st.leiInit?
+  (leiHeavyAmmo(st)?13-(st.mhu||0):8-(st.hu||0)):0);
 function refillBulletAmmo(c,st){
   if(c==='fslu')st.fsluAmmo=Math.max(6,fsluAmmo(st));
-  else if(c==='fsfu')st.fsfuAmmo=Math.max(5,fsfuAmmo(st));
+  else if(c==='fsfu')st.fsfuAmmo=FSFU_AMMO_MAX;
   else if(leiHeavyAmmo(st))st.mhu=5;
   else{st.hu=8;st.leiInit=1}
   st.bulletSpent=0;
@@ -695,9 +700,16 @@ const isBulletPersona=c=>['fslu','fsfu','lei'].includes(c);
 const isBlackCard=card=>card[0]==='S'||card[0]==='C';
 const FSLU_SPECIAL_SOUND='assets/audio/sfx/characters/attack_fslu2.mp3';
 CHARS.fslu={n:'句點事務所 鴻璐',t:'',f:'bus',sfx:'fslu1',
-  d:'【戰術性射擊支援】隊伍有句點事務所希斯克立夫時，鴻璐獲得1層強壯。【集中精神】初始6發彈藥，出牌時可選擇消耗，每發使該牌點數＋1。【影之彼端】彈藥耗盡才可使用，每局一次，裝填6發並在當回合獲得3層虛弱。【聯合・標記目標】鴻璐傷及存活敵人時，同隊存活的句點事務所希斯克立夫追擊2點固定傷害，包含後備。',
-  ss:{n:'影之彼端',cost:0,repeat:true,can:(r,i)=>r.phase==='play'&&r.pair.includes(i)&&r.hp[i]>0&&!moves[r.round+'_'+i]&&!r.st[i].fsluReloadUsed&&fsluAmmo(r.st[i])===0,
-    fx:(r,i)=>{const st=r.st[i];st.fsluReloadUsed=true;st.fsluAmmo=6;st.fx.push({k:'w',n:3,t:1,source:'fslu'});return '【影之彼端】裝填6發，本回合虛弱＋3。'}},
+  d:'【戰術性射擊支援】隊伍有句點事務所希斯克立夫時，鴻璐獲得1層強壯。【集中精神】初始6發彈藥，出牌時可選擇消耗，每發使該牌點數＋1。【影之彼端】彈藥耗盡才可使用，每局限兩次，裝填6發並在當回合獲得2層虛弱，換彈時場上會顯示提示。【聯合・標記目標】鴻璐傷及存活敵人時，同隊存活的句點事務所希斯克立夫追擊1點固定傷害，包含後備。',
+  ss:{n:'影之彼端',cost:0,repeat:true,can:(r,i)=>r.phase==='play'&&r.pair.includes(i)&&r.hp[i]>0&&!moves[r.round+'_'+i]&&fsluReloadsUsed(r.st[i])<FSLU_RELOAD_MAX&&fsluAmmo(r.st[i])===0,
+    fx:(r,i)=>{
+      const st=r.st[i];
+      st.fsluReloadUsed=fsluReloadsUsed(st)+1;
+      st.fsluReloadRound=r.round;
+      st.fsluAmmo=6;
+      st.fx.push({k:'w',n:2,t:1,source:'fslu'});
+      return `【影之彼端】換彈完成，裝填6發，本回合虛弱＋2（第${st.fsluReloadUsed}/${FSLU_RELOAD_MAX}次）。`;
+    }},
   d25Skills:[
     {id:1,name:'命之句點',type:'進攻型',desc:'打出手上所有黑牌，對目前敵方造成牌面總點數×0.6的基礎傷害，溢出生命的傷害轉為等量彈藥。',
       instantFx:(r,i,o)=>runFsluUltimate(r,i,o,1)},
@@ -718,7 +730,7 @@ function syncFsluSupport(r){
   });
 }
 const fsfuAmmoStrength=st=>(st.fx||[]).some(x=>x.k==='ns')?0:fsfuAmmo(st);
-const fsfuShellAvailable=(r,i)=>r.chars[i]==='fsfu'&&r.hp[i]>0&&!envSilent(r)&&!r.st[i].sealT&&!r.st[i].stun&&!!r.st[i].fsfuShellReady;
+const fsfuShellAvailable=(r,i)=>r.chars[i]==='fsfu'&&r.hp[i]>0&&!envSilent(r)&&!r.st[i].sealT&&!r.st[i].stun&&fsfuShellReady(r.st[i]);
 const isFullStopHongLu=c=>['fshl','fslu'].includes(c)||!!CHARS[c]?.fullStopHongLu||((CHARS[c]?.n||'').includes('鴻璐')&&`${CHARS[c].n}${CHARS[c].t||''}`.includes('句點事務所'));
 const fsfuSnipeTargets=(r,i)=>environmentMembers(r).filter(m=>environmentEnemies(r,i).includes(m.i)&&(m.k<0||canDeploy(m.c)));
 const fsfuSnipeTarget=(r,i,target)=>fsfuSnipeTargets(r,i).find(m=>m.i===target?.seat&&m.k===target?.member);
@@ -2173,7 +2185,7 @@ function addCounterGuard(list,rm,source,seat){list.push({source,sourceMember:rm.
 const RIEN_REPLICA_ART_MS=3000;
 // 刀刃路徑以 GIF 原始像素與時間標記，左右出場共用同一條路徑。
 const MAT_COMBAT_ART={
-  valDisposal:{sound:VAL_DISPOSAL_SOUND,duration:6840,impact:1720,firstSlash:[311,194],portraitScale:.68},
+  valDisposal:{sound:VAL_DISPOSAL_SOUND,duration:6840,impact:1720,firstSlash:[[272,219],[259,166]],portraitScale:.68},
   matCounter:{sound:'assets/audio/sfx/characters/mat_counter.mp3',file:'assets/images/characters/mat/counter-2x.webp?v=costume',fallback:'assets/images/characters/mat/counter.gif',duration:3080,origin:[198,205],spriteHeight:101,portraitScale:.8,blade:[
     [720,306,205],[800,395,208],[1040,460,207],[1440,460,212],[1800,476,200],
     [2000,546,189],[2200,615,174],[2500,642,191],[3080,672,211]
@@ -2263,7 +2275,7 @@ function flushCombatFx(){
     if(e.fx==='fsluUltimate'){if(!quiet)flushFsluUltimateArt(e,source);return}
     if(e.fx==='rienReplica'){if(!quiet)startRienReplicaArt(e,source);return}
     if(e.fx==='matScene'){
-      if(!quiet)queueMatCombatArt(e,e.sourceArt||matFighterArt(source),e.targetArt||matFighterArt(target));
+      if(!quiet)queueMatCombatArt(e,e.sourceArt||matFighterArt(source),e.targetArt||matFighterArt(target,false,e.kind==='valDisposal'));
       return;
     }
     if(e.fx==='matHit'&&!quiet)return;
@@ -2397,13 +2409,38 @@ function startRienReplicaArt(event,source){
   art.src=charArtSrc('rien2',portrait.dataset.p);
 }
 const matCombatScenes=new Map();
-function matFighterArt(slot,allowOffscreen=false){
+const fighterBodyAnchors=new Map();
+function fighterBodyAnchor(art){
+  if(fighterBodyAnchors.has(art.currentSrc))return fighterBodyAnchors.get(art.currentSrc);
+  if(!art.complete||!art.naturalWidth)return null;
+  const size=64,canvas=document.createElement('canvas');
+  canvas.width=canvas.height=size;
+  const ctx=canvas.getContext('2d',{willReadFrequently:true});
+  if(!ctx)return null;
+  let pixels;
+  try{
+    ctx.drawImage(art,0,0,size,size);
+    pixels=ctx.getImageData(0,0,size,size).data;
+  }catch(e){return null}
+  const points=[];
+  for(let y=0;y<size;y++)for(let x=0;x<size;x++)if(pixels[(y*size+x)*4+3]>128)points.push({x,y});
+  if(!points.length)return null;
+  const yAt=ratio=>points[Math.floor((points.length-1)*ratio)].y;
+  const top=yAt(.18),bottom=yAt(.80);
+  // 以不透明的軀幹定位，排除武器末端與圖片留白。
+  const torso=points.filter(p=>p.y>=top&&p.y<=bottom).map(p=>p.x).sort((a,b)=>a-b);
+  const x=torso[Math.floor(torso.length/2)];
+  const anchor={x:(x+.5)/size,y:(top+bottom+1)/(2*size)};
+  fighterBodyAnchors.set(art.currentSrc,anchor);
+  return anchor;
+}
+function matFighterArt(slot,allowOffscreen=false,findBody=false){
   const art=slot?.querySelector('img.fighter-art')||slot?.querySelector('img'),rect=art?.getBoundingClientRect();
   if(!art?.currentSrc||!rect?.width||!rect.height||(!allowOffscreen&&(rect.bottom<=0||rect.top>=innerHeight)))return null;
   const ratio=art.naturalWidth/Math.max(1,art.naturalHeight);
   const width=ratio>0?Math.min(rect.width,rect.height*ratio):rect.width;
   const height=ratio>0?Math.min(rect.height,rect.width/ratio):rect.height;
-  return {url:art.currentSrc,x:rect.left+rect.width/2,y:rect.bottom-height/2,width,height};
+  return {url:art.currentSrc,x:rect.left+rect.width/2,y:rect.bottom-height/2,width,height,body:findBody?fighterBodyAnchor(art):null};
 }
 function syncMatCombatArt(){
   const hidden=new Set([...matCombatScenes.values()].filter(v=>v.playing).flatMap(v=>v.slots));
@@ -2481,14 +2518,14 @@ function preloadCombatFrames(path,tailSheets,{version='',cropRest=false}={}){
   }
   return combatFrameAssets.get(path);
 }
-const preloadValDisposal=()=>preloadCombatFrames('assets/images/characters/val/disposal-full',[1,2],{version:'?v=three-crosses',cropRest:true});
+const preloadValDisposal=()=>preloadCombatFrames('assets/images/characters/val/disposal-full',[1,2],{version:'?v=visible-contact',cropRest:true});
 const preloadLaevateinn=()=>preloadCombatFrames('assets/images/characters/mat/laevateinn-full',[1,2,3,4]);
 function previewCombatOpening(kind,seat,enemy){
   if(enemy<0||combatOpeningPreviews.has(kind)||window.matchMedia?.('(prefers-reduced-motion: reduce)').matches)return;
   const sourceMember=room.act?.[seat]??-1,member=room.act?.[enemy]??-1;
-  const slot=(i,m)=>matFighterArt(document.querySelector(`#app [data-damage-target="${i}:${m}"]`),kind==='matLaevateinn');
+  const slot=(i,m,findBody=false)=>matFighterArt(document.querySelector(`#app [data-damage-target="${i}:${m}"]`),kind==='matLaevateinn',findBody);
   queueMatCombatArt({kind,seat:enemy,source:seat,sourceMember,member,
-    sceneId:`${room.round}:${kind}:preview:${seat}`,preview:true},slot(seat,sourceMember),slot(enemy,member));
+    sceneId:`${room.round}:${kind}:preview:${seat}`,preview:true},slot(seat,sourceMember),slot(enemy,member,kind==='valDisposal'));
 }
 function playCombatFrames(scene,assets,effect,impact,draw){
   let started,waiting=false;
@@ -2532,13 +2569,18 @@ function startValDisposalArt(event,scene,source,target){
     layer.className='mat-combat-scene';
     layer.setAttribute('aria-hidden','true');
     enemy.className='mat-combat-target';
-    let direction,approach,space,advance;
+    let direction,approach,advance,hitX,hitY,pushDistance;
     scene.updateTarget=next=>{
       target=next||target;
-      direction=target.x<source.x?-1:1;
-      const distance=Math.abs(target.x-source.x);
+      const body=target.body??{x:.5,y:.5};
+      hitX=target.x+(body.x-.5)*target.width;
+      hitY=target.y+(body.y-.5)*target.height;
+      direction=hitX<source.x?-1:1;
+      const distance=Math.abs(hitX-source.x);
       approach=Math.max(0,distance-Math.min(distance*.33,source.height*.78));
-      space=direction>0?innerWidth-target.x:target.x;
+      const space=Math.max(0,direction>0?innerWidth-hitX:hitX);
+      const visible=Math.min(target.width*.22,space*.36);
+      pushDistance=Math.min(space-visible,Math.max(target.width*.36,Math.min(space*.76,source.height*.58)));
       advance=Math.min(Math.max(0,distance-approach)*.52,source.height*.40);
       enemy.style.cssText=`left:${target.x-target.width/2}px;top:${target.y-target.height/2}px;width:${target.width}px;height:${target.height}px`;
       if(enemy.getAttribute('src')!==target.url)enemy.src=target.url;
@@ -2557,8 +2599,7 @@ function startValDisposalArt(event,scene,source,target){
     const draw=(at,frame)=>{
       const progress=(from,to)=>Math.max(0,Math.min(1,(at-from)/(to-from)));
       const [sheet,sx,sy,w,h,left,top,footX,footY,crossX,crossY,knockback,bitmap]=frame;
-      const push=event.won?Math.max(Math.max(0,space-target.width/2)*.55,
-        Math.min(space*.35,target.width*.26)):0;
+      const push=event.won?pushDistance:0;
       const ease=(from,to)=>{
         const p=progress(from,to);
         return p*p*(3-2*p);
@@ -2570,7 +2611,7 @@ function startValDisposalArt(event,scene,source,target){
       const motion=first+second+third;
       // 敵人的擊退取自這一幀的十字軌跡，兩段十字間保持定位。
       const knocked=push*knockback;
-      const actorX=source.x+direction*motion,enemyX=target.x+direction*knocked;
+      const actorX=source.x+direction*motion,enemyX=hitX+direction*knocked;
       enemy.style.transform=`translateX(${direction*knocked}px)`;
       ctx.setTransform(density,0,0,density,0,0);
       ctx.clearRect(0,0,width,height);
@@ -2590,18 +2631,23 @@ function startValDisposalArt(event,scene,source,target){
           destFrom+(a-from)*ratio,y,(b-a)*ratio,h/2);
         ctx.restore();
       };
-      // 第一刀早於紅十字一幀，先將刀光尖端對到同一個命中中心。
-      const firstSlash=at>=effect.impact&&at<effect.impact+40;
-      const [markX,markY]=firstSlash?effect.firstSlash:[crossX,crossY];
+      const blade=effect.firstSlash[Math.floor((at-effect.impact)/40)];
+      const [markX,markY]=crossX?[crossX,crossY]:(blade??[0,0]);
       if(markX>footX){
         const mark=markX*2,gap=Math.max(1,(enemyX-actorX)*direction/scale);
-        const shoulder=Math.min(40,(mark-x)*.44,gap*.86);
+        const shoulder=Math.min(40,((blade?.[0]??markX)*2-x)*.44,gap*.86);
         const edgeRadius=Math.min(24,(mark-x)*.25,gap*.54);
         const a=x+shoulder,b=mark-edgeRadius;
-        const shift=(target.y-ground)/scale+footY-markY;
-        // 人物保留比例，只調整人物和命中點之間的刀光。
+        const shift=(hitY-ground)/scale+footY-markY;
         strip(0,a,-footX,shoulder/2);
-        strip(a,b,shoulder/2,gap-edgeRadius/2,0,shift);
+        if(blade&&crossX){
+          // 第一刀的亮刃和首道十字同幀出現，各自對到敵人的軀幹中心。
+          const bladeX=blade[0]*2,bladeShift=(hitY-ground)/scale+footY-blade[1];
+          strip(a,bladeX,shoulder/2,gap,0,bladeShift);
+          strip(bladeX,b,gap,gap+(b-bladeX)/2,bladeShift);
+        }else{
+          strip(a,b,shoulder/2,gap-edgeRadius/2,0,shift);
+        }
         strip(b,1440,gap-edgeRadius/2,gap+(1440-mark)/2,shift);
       }else{
         strip(0,1440,-footX,720-footX);
@@ -2955,8 +3001,19 @@ function stTxt(i){if(!room.st)return'';if(envSilent(room))return environmentStat
   if(isValorant(c)){const g=valorantGun(c,st);o.push(tip('💰',`經濟 ${room.valorantEconomy?.[i]?.credits||0}`,'經濟可於回合開始前的商店購買槍械與槍護盾。')+tip('🔫',g?g.n:'無槍械',g?g.d:'下回合開始獲得制式手槍。')+(st.gunShield?tip('🛡️','槍護盾×1','下次受到黑桃、梅花或方塊傷害時，消耗護盾保留槍械；不減少傷害。'):''))}
   if(c==='moses'){const smoke=st.smoke||newSmoke();(st.smokeCrimson?['crimson']:['red','purple','white']).forEach(color=>o.push(tip('🌫️',`煙霧-${SMOKE_NAMES[color]} ${smoke[color]}/${color==='crimson'?20:6}`,color==='crimson'?'任何花色出牌時依基本點數累積，無須成功；每回合開始增加1層，上限20；不含點數加成或倍率。消耗20層準備吐息-深紅，本回合先於萊萬汀斬殺。':`對應花色只要出牌即依基本點數累積，每回合開始再增加1層，不含點數加成或倍率，上限6；吐息消耗此色6層，混合吐息每色各消耗6層。${color==='red'?'對應♠與♣出牌。':color==='purple'?'對應♦出牌。':'對應♥出牌。'}`)));if(st.crimsonBreathRound===room.round)o.push(tip('🔴','吐息-深紅已準備','本回合結算時先於萊萬汀斬殺對手，仍遵守天殺與斬殺防護規則。'))}
   if(c==='bamboo')o.push(tip('⚔️','捨吾皮肉',`${st.bambooAny?'任何黑牌':'基礎點數10以上的黑牌'}可選擇特殊攻擊，命中固定3點，不附原黑牌效果；被方塊成功反擊且存活時，斷汝筋骨連斬4次，每擊基礎4點，逐擊結算，不限次。`)+tip('🛡️',`毅力×${st.res||0}`,'開局持有1層毅力；受到一般致命傷害時消耗1層，生命保留1點。斬殺無法阻擋，耗盡後不再保命。')+(st.bambooAny?tip('💥','大爆捨','永久解除捨吾皮肉的黑牌點數限制。'):'')+(st.bambooEgo?tip('🌸','綻放ego::金笠','斷汝筋骨永久改為全體敵人含後備的群體攻擊，常駐強壯1。'):''));
-  if(c==='fslu')o.push(tip('🎯',`彈藥 ${fsluAmmo(st)}`,'集中精神：每消耗1發，出牌點數＋1。')+(st.fsluSupport?tip('🤝','戰術性射擊支援','與句點事務所希斯克立夫同隊，強壯＋1。'):'')+(fsluAmmo(st)===0&&!st.fsluReloadUsed?tip('🔄','影之彼端已就緒','裝填6發，當回合虛弱＋3，每局一次。'):''));
-  if(c==='fsfu')o.push(tip('🎯',`彈藥 ${fsfuAmmo(st)}`,'每發彈藥提供1層強壯；每次攻擊命中消耗1發。')+(st.fsfuShellReady?tip('⚡','高速粉碎彈已就緒','出牌前勾選，本次點數＋10。使用後獲得2層虛弱及一次額外換人。'):'')+(st.fsfuReloaded?tip('🔄','已裝填','強壯＋2，擊殺敵方角色時補充1發彈藥。'):'')+(st.fsfuCoverArmed?tip('🛡️','我來掩護已就緒','抵擋句點事務所鴻璐的一次致命傷害。'):'') );
+  if(c==='fslu'){
+    const reloads=fsluReloadsUsed(st);
+    o.push(tip('🎯',`彈藥 ${fsluAmmo(st)}`,'集中精神：每消耗1發，出牌點數＋1。'));
+    if(st.fsluSupport)o.push(tip('🤝','戰術性射擊支援','與句點事務所希斯克立夫同隊，強壯＋1。'));
+    if(st.fsluReloadRound===room.round)o.push(tip('🔄',`換彈完成 ${reloads}/${FSLU_RELOAD_MAX}`,'影之彼端裝填6發，本回合虛弱＋2。'));
+    else if(fsluAmmo(st)===0&&reloads<FSLU_RELOAD_MAX)o.push(tip('🔄','影之彼端已就緒',`裝填6發，本回合虛弱＋2。剩餘${FSLU_RELOAD_MAX-reloads}次。`));
+  }
+  if(c==='fsfu'){
+    o.push(tip('🎯',`彈藥 ${fsfuAmmo(st)}/${FSFU_AMMO_MAX}`,'每發彈藥提供1層強壯；每次攻擊命中增加1發。'));
+    if(fsfuShellReady(st))o.push(tip('⚡','高速粉碎彈已就緒','出牌前勾選，本次點數＋10，彈藥歸零。每局限一次，使用後獲得2層虛弱及一次額外換人。'));
+    if(st.fsfuReloaded)o.push(tip('🔄','已裝填','強壯＋2，擊殺敵方角色時額外補充1發彈藥，最多5發。'));
+    if(st.fsfuCoverArmed)o.push(tip('🛡️','我來掩護已就緒','抵擋句點事務所鴻璐的一次致命傷害。'));
+  }
   if(c==='firefu')o.push(tip('🔥',st.firefuThirst?'渴火・唯一暗牌':`紅艷煞・第${st.firefuTurns||0}次上場`,st.firefuThirst?'牌面固定10點，仍吃點數加成；每次補回隨機花色，永久暗牌，停止燒牌。':'從第2次自己上場開始，每隔一次上場燒掉1張手牌及卡槽，最大生命-2、永久強壯+2；後備及旁觀不計次數。')+tip('💪',`毅力×${st.res||0}`,'致命傷害消耗1層並保留1點生命；開局1層，紅艷煞絕技額外1層，斬殺無法阻擋。')+tip('♨️',`已燒牌${st.firefuBurned||0}次`,'燒牌所得永久強壯保留；紅艷煞絕技恢復卡槽與最大生命。'));
   if(c==='lucio')o.push(tip('📚',`教材${st.lucioLesson||0}${st.lucioHeart?'（無上限）':'/3'}`,`有教材時，基礎點數不足5的牌轉為${st.lucioHeart?8:5}+教材層數；轉換後可拼點。`)+tip('⚔️',`搖搖欲墜的姿勢・強壯${st.lucioStrong||0}`, '雙方出黑牌且盧西奧點數至少5時拼點；拼點+目標原有高潮，當回合強壯為原有高潮÷2向上取整；本次新增不計加成。')+(st.lucioDespair?tip('🤝','絕望的決鬥','友軍含後備有瓦倫希娜：初始生命及上限×0.8、教材1、自己上場3回合的虛弱1；真正倒下後友軍瓦倫希娜獲得心-不光彩。'):''));
   if(st.duelClimax>0)o.push(tip('🔥',`決鬥高潮${st.duelClimax}/6`,'永久保留於此角色，換人不消失；盧西奧對你拼點時獲得點數與當回合強壯，解鹿對你造成4×此層數的基礎傷害。'));
@@ -3454,7 +3511,7 @@ function playFx(L){
     matScenes.forEach(e=>{
       const allowOffscreen=e.kind==='matLaevateinn';
       e.sourceArt=matFighterArt(slots.get(`${e.source}:${e.sourceMember}`),allowOffscreen);
-      e.targetArt=matFighterArt(slots.get(`${e.seat}:${e.member}`),allowOffscreen);
+      e.targetArt=matFighterArt(slots.get(`${e.seat}:${e.member}`),allowOffscreen,e.kind==='valDisposal');
     });
   }
   startWardenBeamCues(combat,L);holdWardenNailHp(combat);
@@ -4560,7 +4617,7 @@ function rewardFsfuKills(result,kills,log,seats){
     const dead=result.team?result.team[target][targetMember]?.hp<=0:result.hp[target]<=0;
     if(!dead)continue;
     const state=result.team&&sourceMember!==result.act[source]?result.team[source][sourceMember].st:result.st[source];
-    if(!state.fsfuReloaded)continue;
+    if(!state.fsfuReloaded||fsfuAmmo(state)>=FSFU_AMMO_MAX)continue;
     state.fsfuAmmo=fsfuAmmo(state)+1;
     if(result.team&&sourceMember===result.act[source])result.team[source][sourceMember].st.fsfuAmmo=state.fsfuAmmo;
     log.push(`${seats[source].name} 的【裝填】擊殺回補1發（共${state.fsfuAmmo}發）`);
@@ -4773,11 +4830,9 @@ function resolveBattle(rm0,mv,gs,sk,swaps,extra){if(wardenEndingPending(rm0))ret
     if(!(dealt>0)||kind==='burn'||!Number.isInteger(source)||!enemies(source).includes(target)||envSilent(rm))return;
     const c=profile?.c||rm.chars[source],s=profile?.s||st[source];
     if(c!=='fsfu'||s.sealT>0)return;
-    if(fsfuAmmo(s)>0){
-      s.bulletSpent=bulletSpent(c,s)+1;
-      s.fsfuAmmo=fsfuAmmo(s)-1;
-      if(!s.fsfuAmmo)s.fsfuShellReady=true;
-      log.push(`${nm(source)} 的【彈藥】命中消耗1發（剩${s.fsfuAmmo}發）${s.fsfuAmmo?'':'，高速粉碎彈已就緒'}`);
+    if(fsfuAmmo(s)<FSFU_AMMO_MAX){
+      s.fsfuAmmo=fsfuAmmo(s)+1;
+      log.push(`${nm(source)} 的【彈藥】命中增加1發（${s.fsfuAmmo}/${FSFU_AMMO_MAX}）${fsfuShellReady(s)?'，高速粉碎彈已就緒':''}`);
     }
     if(s.fsfuReloaded&&before>0&&after<=0)fsfuKills.set(`${target}:${member}`,{source,sourceMember:profile?.member??rm.act?.[source]??-1,target,targetMember:member});
   };
@@ -4854,9 +4909,9 @@ function resolveBattle(rm0,mv,gs,sk,swaps,extra){if(wardenEndingPending(rm0))ret
     })).find(Boolean);
     if(!ally)return;
     const dealt=member<0
-      ?arr[target]>0&&takeBody(arr,target,2,ally.seat,undefined,'fixed',undefined,ally,true)
-      :(rres[target]?.[member]??tcl[target][member].hp)>0&&hitRes(target,member,2,undefined,'標記目標',undefined,ally.seat,'fixed',arr,undefined,ally,true);
-    if(dealt>0)log.push(`【聯合・標記目標】${nm(ally.seat)} 的句點事務所希斯克立夫追擊2點固定傷害（實際${dealt}）`);
+      ?arr[target]>0&&takeBody(arr,target,1,ally.seat,undefined,'fixed',undefined,ally,true)
+      :(rres[target]?.[member]??tcl[target][member].hp)>0&&hitRes(target,member,1,undefined,'標記目標',undefined,ally.seat,'fixed',arr,undefined,ally,true);
+    if(dealt>0)log.push(`【聯合・標記目標】${nm(ally.seat)} 的句點事務所希斯克立夫追擊1點固定傷害（實際${dealt}）`);
   };
   let fsluOverflow=0;
   const recordFsluOverflow=amount=>{fsluOverflow+=amount};
@@ -5428,13 +5483,17 @@ const fxStart=damage.length,combatStart=combat.length,n=nut[t];const finish=()=>
     }guard();
   });
   rm.pair.forEach(i=>{if(!P[i]||P[i].none)return;
-    const shell=sk?.[i]===true&&!P[i].corrosion&&fsfuShellAvailable(rm,i)&&st[i].fsfuShellReady;
-    if(shell){st[i].fsfuShellReady=false;st[i].fsfuShellForCard=true}
+    const shell=sk?.[i]===true&&!P[i].corrosion&&fsfuShellAvailable(rm,i)&&fsfuShellReady(st[i]);
+    if(shell)st[i].fsfuShellForCard=true;
     P[i].r=effRank(rm.chars[i],commandRankState(i),mv[i],multOf(i,P[i].s),(leiU[i]?.bonus||0)+(P[i].spiderBonus||0)+(P[i].fsluBonus||0)+(extra?.wardenJointBonus?.[i]||0)+(i===1?extra?.wardenSaveBonus||0:0));
     if(shell){
-      delete st[i].fsfuShellForCard;st[i].fsfuWeak=(st[i].fsfuWeak||0)+2;
+      delete st[i].fsfuShellForCard;
+      st[i].fsfuShellUsed=true;
+      st[i].bulletSpent=bulletSpent('fsfu',st[i])+fsfuAmmo(st[i]);
+      st[i].fsfuAmmo=0;
+      st[i].fsfuWeak=(st[i].fsfuWeak||0)+2;
       if(tcl)fsfuBonusSwaps[i]=(fsfuBonusSwaps[i]||0)+1;
-      log.push(`${nm(i)} 發動【高速粉碎彈】：本張牌點數＋10，獲得2層虛弱${tcl?'及一次額外換人':''}。`);
+      log.push(`${nm(i)} 發動【高速粉碎彈】：本張牌點數＋10，彈藥歸零，獲得2層虛弱${tcl?'及一次額外換人':''}。`);
     }
     if(rm.chars[i]==='card_ish'){if(mv[i][0]===st[i].ishSet||(st[i].dualColor&&mv[i][0]===st[i].ishExtra)){st[i].light=Math.min(5,(st[i].light||0)+1);log.push(`${nm(i)} 打出組札花色，獲得1層光（共${st[i].light}/5）`)}else{st[i].ishSet=mv[i][0];log.push(`${nm(i)} 打出其他花色，組札改為【${SU[st[i].ishSet]}】`) }if(sk&&sk[i]&&st[i].light>=5){st[i].light-=5;st[i].ishSlashPending=true;log.push(`${nm(i)} 發動【光斬】，消耗5層光，回合結束連擊5次，每擊基礎傷害4點`)}}
     if(sk&&sk[i]&&rm.chars[i]==='sinclair'&&(st[i].endlessHunger||0)>=40&&!st[i].laCastrationUsed){P[i].laCastration=1;st[i].laCastrationUsed=1;log.push(`${nm(i)} 將本場唯一一次【La Castration】設為啟動`);return}
