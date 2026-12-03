@@ -5554,8 +5554,10 @@ const fxStart=damage.length,combatStart=combat.length,n=nut[t];const finish=()=>
     let v=isA(p)?Math.max(0,hp[p.o]):gunRank(p);if(target===p.i)v=xichnHeartGain(rm.chars[p.i],st[p.i],v);const mul=healingFactor(st[target]);if(mul<1)v=Math.ceil(v*mul);const heartShield=rm.chars[target]==='heathcliff'&&st[target].shieldSuit==='H'&&hp[target]>0;if(heartShield)v=Math.ceil(v/2);v=envHeal(rm,v);const b=hp[target];hp[target]=healedHp(b,mx(target),v,rm.chars[target],st[target],log,nm(target));recordHeartHeal(target,hp[target]-b,p.i);if(target===p.i&&rm.chars[p.i]==='rufo'&&hp[target]>b)rufoTaskEvents[p.i].H=true;effd[p.i]=1;if(target===p.i&&rm.chars[p.i]==='san'&&!lock[p.i]){const add=st[p.i].feastBoost?Math.round((hp[target]-b)*1.5):(hp[target]-b);st[p.i].feast+=add}log.push(`${nm(p.i)} 的♥${p.corrodeHeart?'侵蝕治療敵方':'治療'} ${nm(target)} +${hp[target]-b}${healingNote(st[target])}${heartShield?'（希斯克利夫♥盾減半）':''}${isA(p)?'（♥A：對手剩餘血量）':''}${count>1?'（第'+(hit+1)+'次觸發）':''}`)}});
   }
   rm.pair.forEach(i=>{if(st[i].crimsonBreathRound===rm.round)st[i].crimsonBreathRound=0});
-  if(!envActive(rm,'cheer')&&gs&&gs.guess>=0&&hp[gs.seat]>0){const g=gs.seat,[x,y]=rm.pair,big=P[x].r>P[y].r?x:y;
-    if(P[x].r===P[y].r){const before=hp[g];hp[g]=damagedHp(before,mx(g),5,rm.chars[g],st[g],log,nm(g));addDamageFx(damage,rm0,g,recordHpLoss(rm0.chars[g],st[g],before,hp[g]));log.push(`旁觀者 ${nm(g)} 猜了，但雙方點數相同，自損 5 點`)}
+  if(!envActive(rm,'cheer')&&gs&&gs.guess>=0&&hp[gs.seat]>0){const g=gs.seat,[x,y]=rm.pair;
+    const xRank=Number(submittedMv[x]?.slice(1)),yRank=Number(submittedMv[y]?.slice(1)),big=xRank>yRank?x:y;
+    if(!xRank||!yRank)log.push(`旁觀者 ${nm(g)} 本回合未結算猜牌，雙方須各打出一張有點數的牌`);
+    else if(xRank===yRank){const before=hp[g];hp[g]=damagedHp(before,mx(g),5,rm.chars[g],st[g],log,nm(g));addDamageFx(damage,rm0,g,recordHpLoss(rm0.chars[g],st[g],before,hp[g]));log.push(`旁觀者 ${nm(g)} 猜了，但雙方牌面點數相同，自損 5 點`)}
     else if(gs.guess===big){
       if(gs.reward==='heal'){const v=envHeal(rm,Math.ceil(healingFactor(st[g]))),before=hp[g];hp[g]=healedHp(hp[g],mx(g),v,rm.chars[g],st[g],log,nm(g));recordHeal(g,hp[g]-before);log.push(`旁觀者 ${nm(g)} 猜中，回復 ${v} 血${healingNote(st[g])}`)}
       else if(hp[big]>0){const dealt=take(hp,big,dm(g,1),g);if(dealt>0)hits.push(g);if(got[big]===undefined)guessOnly[big]=1;got[big]=g;if(rm.chars[g]==='san')ls({i:g,s:'X'},1,hp);log.push(`旁觀者 ${nm(g)} 猜中，對 ${nm(big)} 造成 1 點傷害`)}
@@ -6037,8 +6039,8 @@ function acceptEnvironmentSupport(cn,req){
 }
 function specView(s){const gm=moves['g'+room.round+'_'+s]||(room.env?.support?.round===room.round&&room.env.support.by===s?{support:room.env.support.to}:null),nm=room.seats.map(p=>esc(p.name));
   if(envActive(room,'cheer'))return gm?`<p>你已支持 ${nm[gm.support]||'出戰玩家'}，等待結果…</p>`:`<div><b>📣 上阿上阿我的朋友!・支持一名玩家</b><p class="mut">支持的人本回合強壯＋5；造成傷害時，你與他各獲得5點護盾，否則各失去5點生命。</p><div class="row">${room.pair.map(i=>`<button onclick="supportPlayer(${i})">支持 ${nm[i]}</button>`).join('')}</div></div>`;
-  if(gm)return`<div>你已選擇${gm.guess<0?'不猜':'猜 '+nm[gm.guess]+' 較大'}，等待結果…</div>`;
-  return`<div><b>你是旁觀者：猜誰出的數字較大？</b><div class="mut">猜中可選擇回 1 血，或對較大者造成 1 點傷害；雙方點數相同則自損 5 點；不猜無事發生。</div>
+  if(gm)return`<div>你已選擇${gm.guess<0?'不猜':'猜 '+nm[gm.guess]+' 的牌面較大'}，等待結果…</div>`;
+  return`<div><b>你是旁觀者：猜誰打出的牌面較大？</b><div class="mut">比較原始牌面點數（A＝1、J／Q／K＝11／12／13），不受點數增減影響。猜中可選擇回 1 血，或對牌面較大者造成 1 點傷害。牌面同點且有猜，自己損失 5 點生命。</div>
   <div class="row"><label>猜中獎勵 <select id="rw"><option value="heal">我回復 1 血</option><option value="dmg">對較大者 1 點傷害</option></select></label></div>
   <div class="row">${room.pair.map(i=>`<button onclick="guess(${i})">猜 ${nm[i]} 較大</button>`).join('')}<button onclick="guess(-1)">不猜</button></div></div>`}
 function applyD25Effect(r,i,skillId,forced=false,target){
