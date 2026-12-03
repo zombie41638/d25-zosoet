@@ -3968,7 +3968,7 @@ const ENV_EVENTS={
   fallenCrown:{n:'王權殞落',icon:'👑',d:'所有存活玩家手中的J、Q、K，立即變成相同花色的3、2、A；變換後保留至使用。'},
   uprising:{n:'小人物的逆襲',icon:'✊',d:'所有存活玩家手中的A、2、3，立即變成相同花色的K、Q、J；變換後保留至使用。'},
   kindness:{n:'善意',icon:'🤍',d:'本回合任何實際回血，都讓所有存活敵方玩家的出戰角色回復一半（向上取整）；遵守減療、禁療及生命上限，分享回血不再次連鎖，也不計入二十五之刻。'},
-  confusion:{n:'混亂',icon:'❔',d:'本回合打出的牌在結算時隨機變換花色，點數不變；結算前不揭露結果，技能與花色效果以結算花色為準。'},
+  confusion:{n:'混亂',icon:'❔',d:'本回合打出的牌在結算時隨機變換花色，點數不變；結算前不揭露結果，技能與花色效果以結算花色為準。冬柏的開花牌固定以梅花結算。'},
   resonance:{n:'臨界共鳴',icon:'⏳',d:'所有存活玩家的二十五之刻立即設為24點並解除崩壞；已發動絕技者仍不能再次發動。'},
   trade:{n:'命運交易',icon:'🩸',d:'出牌前所有存活玩家（包含旁觀者）先選擇不交易，或消耗1～5點生命來增加等量二十五之刻；全部選完後同時生效，可能達到完美決鬥或崩壞。'},
   secondChance:{n:'二次機會',icon:'🔄',d:'所有尚未發動過絕技的玩家，二十五之刻重設為0並解除崩壞，重新開放完美決鬥資格；已發動者的量表、技能及效果保留，不能再次發動。'},
@@ -3978,7 +3978,7 @@ const ENV_EVENTS={
   price:{n:'強者的代價',icon:'⚔️',d:'全場當前生命最高的存活角色（含後備）直接失去5點生命，並在本回合獲得2層虛弱；並列者都生效。'},
   mirrorResonance:{n:'鏡像共鳴',icon:'🪞',d:'本回合雙方出牌的結算花色相同時，結算後各獲得3點護盾；保留至被消耗。'},
   assassin:{n:'刺客',icon:'🗡️',d:'本回合J、Q、K點數+5；但對手打出原始點數A、2、3任一張時，自己的最終點數歸零（優先於固定點數）。'},
-  invertedStage:{n:'倒錯舞台',icon:'🔀',d:'持續本回合及下回合；揭牌後雙方交換出牌花色，原始點數不變，再結算。'},
+  invertedStage:{n:'倒錯舞台',icon:'🔀',d:'持續本回合及下回合；揭牌後雙方交換出牌花色，原始點數不變。冬柏的開花牌固定以梅花結算。'},
   ultimatum:{n:'最後通牒',icon:'📜',d:'每位存活玩家最高點數的一張手牌被公開標記；同點數只隨機選一張。接下來兩次自己出戰內未打出該牌，直接失去4點生命並解除標記。'},
   bomb:{n:'炸彈!!',icon:'💣',d:'隨機一位存活玩家的出戰角色持有炸彈；持有者出戰才倒數，5次出戰後爆炸造成15點固定傷害。主動「傳遞炸彈」取代出牌，不耗手牌；對手出♦或♥便接收炸彈，倒數不重置，出黑牌則傳遞失敗。'},
   crisis:{n:'危機就是轉機',icon:'🌟',d:'低機率事件（一般事件的1/10抽選權重）；存活玩家中生命最低者立即啟用該角色兩種25絕技，並列隨機一人。本局有人發動過25絕技後不再出現。'},
@@ -5289,11 +5289,17 @@ const fxStart=damage.length,combatStart=combat.length,n=nut[t];const finish=()=>
   }
   if(wardenFinalPriest(rm0)&&extra?.wardenLeg)rm.pair.forEach(i=>{const e=wardenMaintenance(st[i]);if(i!==1&&e.kind==='Breakpoint'&&e.n&&'SC'.includes(submittedMv[i]?.[0])&&!(extra.wardenExecution||extra.wardenShiftDelete)){const dealt=takeBody(hp,i,e.n*2,undefined,undefined,'fixed');log.push(`【釘-Breakpoint】${nm(i)} 出黑牌，受到${e.n*2}點固定傷害（實際${dealt}）`);guard0();if(hp[i]<=0){mv[i]=null;sk={...sk,[i]:false}}}});
   rm.pair.forEach(i=>{if(!mv[i])return;const card=lucioCard(rm.chars[i],st[i],mv[i]);if(card!==mv[i]){log.push(`${nm(i)} 的教材${st[i].lucioLesson}使${cs(mv[i])}基礎點數轉換為${lucioBase(st[i],mv[i])}`);mv[i]=card}});
-  if(envActive(rm,'confusion'))rm.pair.forEach(i=>{if(mv[i]){const original=mv[i];mv[i]=rnd(['S','H','C','D'])+mv[i].slice(1);
+  const environmentPlaySuit=(i,suit)=>{
+    const marks=teaBlooms(rm0,i);
+    if(!marks.length)return suit;
+    const card=teaPlayedRecord(rm0,i,submittedMv[i],extra?.sunUsed?.[i],extra?.visibility?.[i],extra?.teaCardIds?.[i]);
+    return card&&marks.some(m=>m.id===card.id)?'C':suit;
+  };
+  if(envActive(rm,'confusion'))rm.pair.forEach(i=>{if(mv[i]){const original=mv[i];mv[i]=environmentPlaySuit(i,rnd(['S','H','C','D']))+mv[i].slice(1);
     if(rm.st[i].cmd===original){rm.st[i].cmd=mv[i];st[i].cmd=mv[i]}
     rm.st.forEach((s,j)=>{if(s.markTarget===i){s.markedCards=(s.markedCards||[]).map(c=>c===original?mv[i]:c);st[j].markedCards=[...s.markedCards]}});
     log.push(`❔【混亂】${nm(i)} 的${cs(submittedMv[i])} 在結算時變為${cs(mv[i])}`)}});
-  if(envActive(rm,'invertedStage')&&rm.pair.every(i=>mv[i])){const [a,b]=rm.pair,ca=mv[a],cb=mv[b];mv[a]=cb[0]+ca.slice(1);mv[b]=ca[0]+cb.slice(1);
+  if(envActive(rm,'invertedStage')&&rm.pair.every(i=>mv[i])){const [a,b]=rm.pair,ca=mv[a],cb=mv[b];mv[a]=environmentPlaySuit(a,cb[0])+ca.slice(1);mv[b]=environmentPlaySuit(b,ca[0])+cb.slice(1);
     rm.pair.forEach(i=>{if(!soraTemporary(i)&&rm.st[i].cmd===submittedMv[i]){rm.st[i].cmd=mv[i];st[i].cmd=mv[i]}rm.st.forEach((s,j)=>{if(s.markTarget===i){s.markedCards=(s.markedCards||[]).map(c=>c===submittedMv[i]?mv[i]:c);st[j].markedCards=[...s.markedCards]}})});
     log.push(`🔀【倒錯舞台】雙方交換花色：${nm(a)} ${cs(mv[a])}；${nm(b)} ${cs(mv[b])}`)}
   if(envActive(rm,'invertedStage')&&rm.pair.every(i=>mv[i]))cueEnvironment('invertedStage','impact',rm.pair,'雙方花色交換');
