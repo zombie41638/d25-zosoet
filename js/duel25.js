@@ -2438,8 +2438,9 @@ function startMatCombatArt(event,scene,source,target){
     layer.append(enemy,swing);document.body.appendChild(layer);scene.layer=layer;scene.playing=true;syncMatCombatArt();
     const options={duration:effect.duration,fill:'both'};
     // 放大人物後沿斬擊平移畫面，讓敵人的水平位移留在戰場可見範圍。
-    const swingFrames=effect.blade.map(([at,x,y])=>({
-      transform:canvasAt([x,event.kind==='matLaevateinn'?y:yHit],target.x+travel(x),target.y),
+    const [anchorY,stageY]=event.kind==='matLaevateinn'?[effect.origin[1],source.y]:[yHit,target.y];
+    const swingFrames=effect.blade.map(([at,x])=>({
+      transform:canvasAt([x,anchorY],target.x+travel(x),stageY),
       offset:at/effect.duration,
     }));
     swing.animate([{transform:canvasAt(effect.origin,source.x,source.y),offset:0},...swingFrames],options);
