@@ -2174,11 +2174,11 @@ const RIEN_REPLICA_ART_MS=3000;
 // 刀刃路徑以 GIF 原始像素與時間標記，左右出場共用同一條路徑。
 const MAT_COMBAT_ART={
   valDisposal:{sound:VAL_DISPOSAL_SOUND,duration:4880,impact:1760},
-  matCounter:{sound:'assets/audio/sfx/characters/mat_counter.mp3',file:'assets/images/characters/mat/counter-2x.webp?v=portrait',fallback:'assets/images/characters/mat/counter.gif',duration:3080,origin:[198,205],spriteHeight:101,portraitScale:.8,blade:[
+  matCounter:{sound:'assets/audio/sfx/characters/mat_counter.mp3',file:'assets/images/characters/mat/counter-2x.webp?v=costume',fallback:'assets/images/characters/mat/counter.gif',duration:3080,origin:[198,205],spriteHeight:101,portraitScale:.8,blade:[
     [720,306,205],[800,395,208],[1040,460,207],[1440,460,212],[1800,476,200],
     [2000,546,189],[2200,615,174],[2500,642,191],[3080,672,211]
   ]},
-  matLaevateinn:{sound:'assets/audio/sfx/characters/mat_laevateinn.mp3',file:'assets/images/characters/mat/laevateinn-2x.webp?v=portrait',fallback:'assets/images/characters/mat/laevateinn.gif',duration:8920,origin:[65,205],spriteHeight:86,portraitScale:.8,fadeAt:7320,returnAt:8880,pushFraction:.55,blade:[
+  matLaevateinn:{sound:'assets/audio/sfx/characters/mat_laevateinn.mp3',file:'assets/images/characters/mat/laevateinn-2x.webp?v=costume',fallback:'assets/images/characters/mat/laevateinn.gif',duration:8920,origin:[65,205],spriteHeight:86,portraitScale:.8,fadeAt:7320,returnAt:8880,pushFraction:.55,blade:[
     [1200,274,195],[1600,274,214],[2000,273,207],[2960,271,205],[3480,365,204],
     [4000,403,205],[4400,499,200],[4800,541,194],[5200,528,202],
     [5600,596,185],[6400,625,185],[6800,713,167],[7320,755,140],[8920,755,140]
@@ -2431,7 +2431,7 @@ function preloadValDisposal(){
       fetch(VAL_DISPOSAL_DIR+'disposal-pace.json').then(response=>response.ok?response.json():null),
       ...[0,1].map(index=>{
         const sheet=new Image();
-        sheet.src=VAL_DISPOSAL_DIR+`disposal-pace-${index}.webp`;
+        sheet.src=VAL_DISPOSAL_DIR+`disposal-pace-${index}.webp?v=costume`;
         return sheet.decode().then(()=>sheet);
       }),
     ]).catch(()=>null);
