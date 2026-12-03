@@ -2174,10 +2174,11 @@ const RIEN_REPLICA_ART_MS=3000;
 // 刀刃路徑以 GIF 原始像素與時間標記，左右出場共用同一條路徑。
 const MAT_COMBAT_ART={
   valDisposal:{file:'assets/images/characters/val/disposal.gif',duration:6920,origin:[65,213],spriteHeight:59,
-    level:true,pushFraction:.55,pushAt:4560,recoverAt:6480,returnAt:6560,returnX:58,blade:[
+    portraitScale:.8,crossY:201,pushAt:4800,recoverAt:6480,returnAt:6560,returnX:58,blade:[
     [1760,300,211],[1920,340,215],[2160,406,215],[2600,306,211],[3040,505,208],
-    [3320,541,209],[3600,471,208],[4240,476,188],[4440,500,206],[4560,532,209],
-    [4800,512,209],[5000,539,209],[5160,553,209],[5280,640,208],[5440,670,208],[5600,681,207]
+    [3320,541,209],[3600,471,208],[4240,476,188],[4440,500,206],[4720,492,195],
+    [4800,492,210],[5120,492,207],[5160,520,203],[5200,573,201],[5280,637,201],
+    [5360,664,200],[5600,664,200]
   ]},
   matCounter:{file:'counter',duration:3080,origin:[198,205],spriteHeight:101,blade:[
     [720,306,205],[800,395,208],[1040,460,207],[1440,460,212],[1800,476,200],
@@ -2431,8 +2432,9 @@ function startMatCombatArt(event,scene,source,target){
   const space=direction>0?innerWidth-target.x:target.x;
   const pushX=effect.pushAt?effect.blade.find(([at])=>at===effect.pushAt)[1]:xHit;
   const bladeTravel=effect.blade.at(-1)[1]-pushX;
-  const scale=source.height/effect.spriteHeight;
-  const travelScale=Math.min(scale,Math.max(0,space-target.width/2)*(effect.pushFraction??1)/bladeTravel);
+  const scale=source.height/effect.spriteHeight*(effect.portraitScale??1);
+  const edge=effect.crossY===undefined?space-target.width/2:space+target.width*.3;
+  const travelScale=Math.min(scale,Math.max(0,edge)*(effect.pushFraction??1)/bladeTravel);
   const travel=(at,x)=>effect.pushAt&&(at<effect.pushAt||!event.won)?0:
     (effect.pushAt?Math.max(0,x-pushX):x-pushX)*travelScale*direction;
   const flip=direction<0?' scaleX(-1)':'';
@@ -2443,7 +2445,7 @@ function startMatCombatArt(event,scene,source,target){
   const layer=document.createElement('div'), enemy=new Image(), swing=new Image();
   layer.className='mat-combat-scene';
   layer.setAttribute('aria-hidden','true');
-  swing.className='mat-combat-swing';
+  swing.className=event.kind==='valDisposal'?'mat-combat-swing val-disposal-gif':'mat-combat-swing';
   enemy.className='mat-combat-target';
   swing.style.cssText=`width:${720*scale}px;height:${405*scale}px`;
   enemy.style.cssText=`left:${target.x-target.width/2}px;top:${target.y-target.height/2}px;width:${target.width}px;height:${target.height}px`;
@@ -2457,8 +2459,10 @@ function startMatCombatArt(event,scene,source,target){
     layer.append(enemy,swing);document.body.appendChild(layer);scene.layer=layer;scene.playing=true;syncMatCombatArt();
     const options={duration:effect.duration,fill:'both'};
     // 放大人物後沿斬擊平移畫面，讓敵人的水平位移留在戰場可見範圍。
-    const [anchorY,stageY]=(effect.level||event.kind==='matLaevateinn')?[effect.origin[1],source.y]:[yHit,target.y];
-    const home=canvasAt(effect.origin,source.x,source.y);
+    const [anchorY,stageY]=effect.crossY!==undefined?[effect.crossY,target.y]:
+      event.kind==='matLaevateinn'?[effect.origin[1],source.y]:[yHit,target.y];
+    const home=effect.crossY===undefined?canvasAt(effect.origin,source.x,source.y):
+      canvasAt([effect.origin[0],anchorY],source.x,stageY);
     const swingFrames=effect.blade.filter(([at])=>at<(effect.returnAt??Infinity)).map(([at,x])=>({
       transform:canvasAt([x,anchorY],target.x+travel(at,x),stageY),
       offset:at/effect.duration,
