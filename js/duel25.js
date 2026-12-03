@@ -2189,7 +2189,8 @@ const MAT_COMBAT_ART={
     spriteWidth:62.5,spriteHeight:59.5,openingSlashFrame:23,
     openingSlash:[[246,200],[243,200],[234,200],[239,200],[241,200],[238,200],[237,200],
       [239,200],[239,200],[240,200],[240,200],[241,200],[242,200]],
-    impactBlades:[[260,226],[288,207],[283,188]]},
+    impactBlades:[[260,226],[288,207],[283,188]],
+    finisher:{first:126,end:185,tailCross:[664,200],stance:[145,0,252,148]}},
   matCounter:{sound:'assets/audio/sfx/characters/mat_counter.mp3',file:'assets/images/characters/mat/counter-2x.webp?v=costume',fallback:'assets/images/characters/mat/counter.gif',duration:3080,origin:[198,205],spriteHeight:101,portraitScale:.8,blade:[
     [720,306,205],[800,395,208],[1040,460,207],[1440,460,212],[1800,476,200],
     [2000,546,189],[2200,615,174],[2500,642,191],[3080,672,211]
@@ -2530,7 +2531,7 @@ function preloadCombatFrames(path,tailSheets,{version='',cropRest=false}={}){
   }
   return combatFrameAssets.get(path);
 }
-const preloadValDisposal=()=>preloadCombatFrames('assets/images/characters/val/disposal-full',[1,2,3,4,5],{version:'?v=original-png',cropRest:true});
+const preloadValDisposal=()=>preloadCombatFrames('assets/images/characters/val/disposal-full',[1,2,3,4,5],{version:'?v=rigid-finisher',cropRest:true});
 const preloadLaevateinn=()=>preloadCombatFrames('assets/images/characters/mat/laevateinn-full',[1,2,3,4]);
 function previewCombatOpening(kind,seat,enemy){
   if(enemy<0||combatOpeningPreviews.has(kind)||window.matchMedia?.('(prefers-reduced-motion: reduce)').matches)return;
@@ -2631,6 +2632,8 @@ function startValDisposalArt(event,scene,source,target){
     document.body.appendChild(layer);scene.layer=layer;scene.playing=true;syncMatCombatArt();
     const impactFrame=Math.round(effect.impact*effect.frameRate/1000);
     const openingSlashAt=effect.openingSlashFrame*1000/effect.frameRate;
+    const finisher=effect.finisher;
+    const finisherScale=Math.min(1,width/(720*scale));
     const draw=(at,frame,index)=>{
       const progress=(from,to)=>Math.max(0,Math.min(1,(at-from)/(to-from)));
       const [sheet,sx,sy,w,h,left,top,footX,footY,crossX,crossY,knockback,bitmap]=frame;
@@ -2653,6 +2656,21 @@ function startValDisposalArt(event,scene,source,target){
       ctx.scale(direction*scale,scale);
       ctx.globalAlpha=1-progress(6720,effect.duration);
       const x=footX*2,y=top/2-footY;
+      if(index>=finisher.first&&index<finisher.end){
+        // 收尾圖集只保留刀光。人物留在原地，刀光以等比縮放跟隨十字落點。
+        const stance=assets.rest[finisher.first-1-assets.opening.length];
+        const [bodySheet,bodyX,bodyY,,,bodyLeft,bodyTop]=stance;
+        const bodyBitmap=stance[12];
+        const [bx,by,bw,bh]=finisher.stance;
+        ctx.drawImage(bodyBitmap||assets.sheets[bodySheet],bx+(bodyBitmap?0:bodyX),by+(bodyBitmap?0:bodyY),bw,bh,
+          (bodyLeft+bx)/2-footX,(bodyTop+by)/2-footY,bw/2,bh/2);
+        const [anchorX,anchorY]=crossX?[crossX,crossY]:finisher.tailCross;
+        const fxX=(enemyX-actorX)*direction/scale+(left/2-anchorX)*finisherScale;
+        const fxY=(hitY-ground)/scale+(top/2-anchorY)*finisherScale;
+        ctx.drawImage(bitmap||assets.sheets[sheet],bitmap?0:sx,bitmap?0:sy,w,h,
+          fxX,fxY,w/2*finisherScale,h/2*finisherScale);
+        return;
+      }
       const strip=(from,to,destFrom,destTo,shiftFrom=0,shiftTo=shiftFrom)=>{
         const a=Math.max(left,from),b=Math.min(left+w,to);
         if(b<=a)return;
