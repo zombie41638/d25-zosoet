@@ -2174,7 +2174,12 @@ const RIEN_REPLICA_ART_MS=3000;
 // 刀刃路徑以 GIF 原始像素與時間標記，左右出場共用同一條路徑。
 const MAT_COMBAT_ART={
   valDisposal:{file:'assets/images/characters/val/disposal.gif',duration:6920,origin:[65,213],spriteHeight:59,
-    portraitScale:.8,crossY:201,pushAt:4800,recoverAt:6480,returnAt:6560,returnX:58,blade:[
+    portraitScale:.8,pushFraction:.55,pushAt:4800,recoverAt:6480,returnAt:6560,returnX:58,
+    // 角色腳下的座標。衝刺期間以腳下定位，十字出現後才改用命中特效定位。
+    footing:[[0,65,242],[400,115,242],[880,186,242],[1200,205,242],[1640,190,242],
+      [1760,240,241],[1920,275,243],[2160,300,240],[2400,300,239],[2600,272,239],
+      [2800,272,239],[3040,392,239],[3320,419,239],[3600,418,239],[4240,418,239],[4720,418,239]],
+    blade:[
     [1760,300,211],[1920,340,215],[2160,406,215],[2600,306,211],[3040,505,208],
     [3320,541,209],[3600,471,208],[4240,476,188],[4440,500,206],[4720,492,195],
     [4800,492,210],[5120,492,207],[5160,520,203],[5200,573,201],[5280,637,201],
@@ -2433,7 +2438,7 @@ function startMatCombatArt(event,scene,source,target){
   const pushX=effect.pushAt?effect.blade.find(([at])=>at===effect.pushAt)[1]:xHit;
   const bladeTravel=effect.blade.at(-1)[1]-pushX;
   const scale=source.height/effect.spriteHeight*(effect.portraitScale??1);
-  const edge=effect.crossY===undefined?space-target.width/2:space+target.width*.3;
+  const edge=space-target.width/2;
   const travelScale=Math.min(scale,Math.max(0,edge)*(effect.pushFraction??1)/bladeTravel);
   const travel=(at,x)=>effect.pushAt&&(at<effect.pushAt||!event.won)?0:
     (effect.pushAt?Math.max(0,x-pushX):x-pushX)*travelScale*direction;
@@ -2459,16 +2464,26 @@ function startMatCombatArt(event,scene,source,target){
     layer.append(enemy,swing);document.body.appendChild(layer);scene.layer=layer;scene.playing=true;syncMatCombatArt();
     const options={duration:effect.duration,fill:'both'};
     // 放大人物後沿斬擊平移畫面，讓敵人的水平位移留在戰場可見範圍。
-    const [anchorY,stageY]=effect.crossY!==undefined?[effect.crossY,target.y]:
+    const [anchorY,stageY]=effect.footing?[effect.footing.at(-1)[2],source.y+source.height/2]:
       event.kind==='matLaevateinn'?[effect.origin[1],source.y]:[yHit,target.y];
-    const home=effect.crossY===undefined?canvasAt(effect.origin,source.x,source.y):
-      canvasAt([effect.origin[0],anchorY],source.x,stageY);
-    const swingFrames=effect.blade.filter(([at])=>at<(effect.returnAt??Infinity)).map(([at,x])=>({
+    const home=effect.footing?canvasAt(effect.footing[0].slice(1),source.x,stageY):
+      canvasAt(effect.origin,source.x,source.y);
+    const swingFrames=effect.blade.filter(([at])=>at<(effect.returnAt??Infinity)&&(!effect.footing||at>=effect.pushAt)).map(([at,x])=>({
       transform:canvasAt([x,anchorY],target.x+travel(at,x),stageY),
       offset:at/effect.duration,
     }));
+    if(effect.footing){
+      const [,settledX]=effect.footing.at(-1);
+      const strikeX=target.x+(settledX-pushX)*scale*direction;
+      const approachEnd=effect.blade[0][0];
+      swingFrames.unshift(...effect.footing.slice(1).map(([at,x,y])=>({
+        transform:canvasAt([x,y],source.x+(strikeX-source.x)*Math.min(1,at/approachEnd),stageY),
+        offset:at/effect.duration,
+      })));
+      swingFrames.push({transform:canvasAt([settledX,anchorY],source.x,stageY),offset:(effect.returnAt-40)/effect.duration});
+    }
     if(effect.returnAt){
-      // GIF 的最後一幀回到起點，同一幀把畫面對齊常駐立繪。
+      // GIF 的收招影格回到起點，同一幀把畫面對齊常駐立繪。
       swingFrames.at(-1).easing='steps(1,end)';
       const returnHome=effect.returnX===undefined?home:canvasAt([effect.returnX,anchorY],source.x,stageY);
       swingFrames.push({transform:returnHome,offset:effect.returnAt/effect.duration},{transform:returnHome,offset:1});
