@@ -2180,11 +2180,11 @@ const MAT_COMBAT_ART={
     [4800,492,210],[5120,492,207],[5160,520,203],[5200,573,201],[5280,637,201],
     [5360,664,200],[5600,664,200]
   ]},
-  matCounter:{file:'counter',duration:3080,origin:[198,205],spriteHeight:101,blade:[
+  matCounter:{file:'counter',duration:3080,origin:[198,205],spriteHeight:101,portraitScale:.8,blade:[
     [720,306,205],[800,395,208],[1040,460,207],[1440,460,212],[1800,476,200],
     [2000,546,189],[2200,615,174],[2500,642,191],[3080,672,211]
   ]},
-  matLaevateinn:{file:'laevateinn',duration:8920,origin:[65,205],spriteHeight:86,fadeAt:7320,returnAt:8880,pushFraction:.55,blade:[
+  matLaevateinn:{file:'laevateinn',duration:8920,origin:[65,205],spriteHeight:86,portraitScale:.8,fadeAt:7320,returnAt:8880,pushFraction:.55,blade:[
     [1200,274,195],[1600,274,214],[2000,273,207],[2960,271,205],[3480,365,204],
     [4000,403,205],[4400,499,200],[4800,541,194],[5200,528,202],
     [5600,596,185],[6400,625,185],[6800,713,167],[7320,755,140],[8920,755,140]
@@ -2445,7 +2445,7 @@ function startMatCombatArt(event,scene,source,target){
   const layer=document.createElement('div'), enemy=new Image(), swing=new Image();
   layer.className='mat-combat-scene';
   layer.setAttribute('aria-hidden','true');
-  swing.className=event.kind==='valDisposal'?'mat-combat-swing val-disposal-gif':'mat-combat-swing';
+  swing.className='mat-combat-swing';
   enemy.className='mat-combat-target';
   swing.style.cssText=`width:${720*scale}px;height:${405*scale}px`;
   enemy.style.cssText=`left:${target.x-target.width/2}px;top:${target.y-target.height/2}px;width:${target.width}px;height:${target.height}px`;
