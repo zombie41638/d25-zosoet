@@ -2174,17 +2174,16 @@ const RIEN_REPLICA_ART_MS=3000;
 // 刀刃路徑以 GIF 原始像素與時間標記，左右出場共用同一條路徑。
 const MAT_COMBAT_ART={
   valDisposal:{file:'assets/images/characters/val/disposal-2x.webp',fallback:'assets/images/characters/val/disposal.gif',duration:6920,origin:[65,213],spriteHeight:59,
-    portraitScale:.8,pushFraction:.55,pushAt:4800,recoverAt:6480,returnAt:6560,returnX:58,
+    portraitScale:.8,pushFraction:.55,returnAt:6560,returnX:58,
     // 角色腳下的座標。衝刺期間以腳下定位，十字出現後才改用命中特效定位。
     footing:[[0,65,242],[400,115,242],[880,186,242],[1200,205,242],[1640,190,242],
       [1760,240,241],[1920,275,243],[2160,300,240],[2400,300,239],[2600,272,239],
       [2800,272,239],[3040,392,239],[3320,419,239],[3600,418,239],[4240,418,239],[4720,418,239]],
-    blade:[
-    [1760,300,211],[1920,340,215],[2160,406,215],[2600,306,211],[3040,505,208],
-    [3320,541,209],[3600,471,208],[4240,476,188],[4440,500,206],[4720,492,195],
-    [4800,492,210],[5120,492,207],[5160,520,203],[5200,573,201],[5280,637,201],
-    [5360,664,200],[5600,664,200]
-  ]},
+    blade:[[1760,300,211]],
+    // 紅十字從亮起到消失的影格。後段有殘影，以前方的十字為準。
+    cross:[[4760,498],[4800,508],[5160,508],[5200,575],[5240,610],[5280,637],
+      [5320,654],[5360,664],[5680,664]]
+  },
   matCounter:{file:'counter',duration:3080,origin:[198,205],spriteHeight:101,portraitScale:.8,blade:[
     [720,306,205],[800,395,208],[1040,460,207],[1440,460,212],[1800,476,200],
     [2000,546,189],[2200,615,174],[2500,642,191],[3080,672,211]
@@ -2435,13 +2434,14 @@ function queueMatCombatArt(event,source,target){
 function startMatCombatArt(event,scene,source,target){
   const effect=MAT_COMBAT_ART[event.kind], [,xHit,yHit]=effect.blade[0], direction=target.x<source.x?-1:1;
   const space=direction>0?innerWidth-target.x:target.x;
-  const pushX=effect.pushAt?effect.blade.find(([at])=>at===effect.pushAt)[1]:xHit;
-  const bladeTravel=effect.blade.at(-1)[1]-pushX;
+  const path=effect.cross??effect.blade;
+  const [,pushX]=path[0];
+  const bladeTravel=path.at(-1)[1]-pushX;
   const scale=source.height/effect.spriteHeight*(effect.portraitScale??1);
   const edge=space-target.width/2;
   const travelScale=Math.min(scale,Math.max(0,edge)*(effect.pushFraction??1)/bladeTravel);
-  const travel=(at,x)=>effect.pushAt&&(at<effect.pushAt||!event.won)?0:
-    (effect.pushAt?Math.max(0,x-pushX):x-pushX)*travelScale*direction;
+  const travel=x=>(x-pushX)*travelScale*direction;
+  const crossEnd=effect.cross?.at(-1)[0];
   const flip=direction<0?' scaleX(-1)':'';
   const canvasAt=(point,x,y)=>{
     const localX=direction>0?point[0]:720-point[0];
@@ -2468,9 +2468,10 @@ function startMatCombatArt(event,scene,source,target){
       event.kind==='matLaevateinn'?[effect.origin[1],source.y]:[yHit,target.y];
     const home=effect.footing?canvasAt(effect.footing[0].slice(1),source.x,stageY):
       canvasAt(effect.origin,source.x,source.y);
-    const swingFrames=effect.blade.filter(([at])=>at<(effect.returnAt??Infinity)&&(!effect.footing||at>=effect.pushAt)).map(([at,x])=>({
-      transform:canvasAt([x,anchorY],target.x+travel(at,x),stageY),
+    const swingFrames=path.filter(([at])=>at<(effect.returnAt??Infinity)).map(([at,x])=>({
+      transform:canvasAt([x,anchorY],target.x+(effect.cross?0:travel(x)),stageY),
       offset:at/effect.duration,
+      easing:effect.cross&&at<crossEnd?'steps(1,end)':'linear',
     }));
     if(effect.footing){
       const [,settledX]=effect.footing.at(-1);
@@ -2489,13 +2490,25 @@ function startMatCombatArt(event,scene,source,target){
       swingFrames.push({transform:returnHome,offset:effect.returnAt/effect.duration},{transform:returnHome,offset:1});
     }
     swing.animate([{transform:home,offset:0},...swingFrames],options);
-    const enemyFrames=[{transform:'none',offset:0},...effect.blade.map(([at,x])=>({
-      offset:at/effect.duration,
-      transform:`translateX(${travel(at,x)}px)`,
-      opacity:at>=(effect.fadeAt??Infinity)?0:1,
-    }))];
-    if(effect.recoverAt)enemyFrames.push({transform:'none',offset:effect.recoverAt/effect.duration},{transform:'none',offset:1});
-    enemy.animate(enemyFrames,options);
+    if(effect.cross){
+      // GIF 十字的位置逐幀校正，再讓十字和敵人共用一條連續的水平擊退路徑。
+      const push=event.won?travel(path.at(-1)[1]):0;
+      const knockback=[[0,0],[path[0][0],0],[5160,.18],[5360,.9],[crossEnd,1]]
+        .map(([at,progress])=>({offset:at/effect.duration,translate:`${push*progress}px 0`}));
+      const landing={...knockback.at(-1),offset:1};
+      enemy.animate([...knockback,landing],options);
+      // 收招時只有施術者回到原位，敵人留在擊退終點直到演出結束。
+      swing.animate([...knockback,
+        {...landing,offset:(effect.returnAt-40)/effect.duration,easing:'steps(1,end)'},
+        {translate:'0px 0',offset:effect.returnAt/effect.duration},{translate:'0px 0',offset:1}
+      ],options);
+    }else{
+      enemy.animate([{transform:'none',offset:0},...path.map(([at,x])=>({
+        offset:at/effect.duration,
+        transform:`translateX(${travel(x)}px)`,
+        opacity:at>=(effect.fadeAt??Infinity)?0:1,
+      }))],options);
+    }
     scene.timer=setTimeout(scene.finish,effect.duration);
   };
   const useFallback=()=>{
