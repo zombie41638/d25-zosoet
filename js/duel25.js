@@ -2445,28 +2445,43 @@ function queueMatCombatArt(event,source,target){
   else start(event,scene,source,target);
 }
 const combatFrameAssets=new Map();
-function preloadCombatFrames(path,tailSheets){
+function preloadCombatFrames(path,tailSheets,{version='',cropRest=false}={}){
   if(!combatFrameAssets.has(path)){
     const assets={opening:null,rest:null,sheets:[]};
     const phase=(name,indices)=>Promise.all([
-      fetch(path+`-${name}.json`).then(response=>{
+      fetch(path+`-${name}.json`+version).then(response=>{
         if(!response.ok)throw Error('Combat frame data unavailable');
         return response.json();
       }),
       ...indices.map(index=>{
         const sheet=new Image();
         sheet.fetchPriority=index===0?'high':'low';
-        sheet.src=path+`-${index}.webp`;
+        sheet.src=path+`-${index}.webp`+version;
         return sheet.decode().then(()=>{assets.sheets[index]=sheet});
       }),
-    ]).then(([frames])=>assets[name]=frames).catch(()=>null);
+    ]).then(async ([frames])=>{
+      if(cropRest&&name==='rest'&&typeof createImageBitmap==='function'){
+        // 在命中前把大圖集拆成小影格，避免首次畫出十字時才上傳整張圖集。
+        const sources=await Promise.allSettled(indices.map(i=>createImageBitmap(assets.sheets[i])));
+        if(sources.every(source=>source.status==='fulfilled')){
+          const clips=await Promise.allSettled(frames.map(([i,x,y,w,h])=>
+            createImageBitmap(sources[indices.indexOf(i)].value,x,y,w,h)));
+          if(clips.every(clip=>clip.status==='fulfilled')){
+            frames.forEach((frame,i)=>frame.push(clips[i].value));
+            for(const index of indices)delete assets.sheets[index];
+          }else for(const clip of clips)if(clip.status==='fulfilled')clip.value.close();
+        }
+        for(const source of sources)if(source.status==='fulfilled')source.value.close();
+      }
+      return assets[name]=frames;
+    }).catch(()=>null);
     assets.openingReady=phase('opening',[0]);
     assets.restReady=phase('rest',tailSheets);
     combatFrameAssets.set(path,assets);
   }
   return combatFrameAssets.get(path);
 }
-const preloadValDisposal=()=>preloadCombatFrames('assets/images/characters/val/disposal-full',[1,2]);
+const preloadValDisposal=()=>preloadCombatFrames('assets/images/characters/val/disposal-full',[1,2],{version:'?v=three-crosses',cropRest:true});
 const preloadLaevateinn=()=>preloadCombatFrames('assets/images/characters/mat/laevateinn-full',[1,2,3,4]);
 function previewCombatOpening(kind,seat,enemy){
   if(enemy<0||combatOpeningPreviews.has(kind)||window.matchMedia?.('(prefers-reduced-motion: reduce)').matches)return;
@@ -2541,37 +2556,50 @@ function startValDisposalArt(event,scene,source,target){
     document.body.appendChild(layer);scene.layer=layer;scene.playing=true;syncMatCombatArt();
     const draw=(at,frame)=>{
       const progress=(from,to)=>Math.max(0,Math.min(1,(at-from)/(to-from)));
-      // 角色只向前。十字和敵人在相同時間、相同水平位置對位。
+      const [sheet,sx,sy,w,h,left,top,footX,footY,crossX,crossY,knockback,bitmap]=frame;
       const push=event.won?Math.max(Math.max(0,space-target.width/2)*.55,
         Math.min(space*.35,target.width*.26)):0;
-      const motion=approach*progress(0,effect.impact)+(advance+push*.55)*progress(effect.impact,effect.duration);
-      const knocked=push*(.24*progress(effect.impact,2380)+.22*progress(2380,4160)+
-        .15*progress(4160,5200)+.39*progress(5200,5640));
+      const ease=(from,to)=>{
+        const p=progress(from,to);
+        return p*p*(3-2*p);
+      };
+      // 跑位分成起手、第二刀與最後一段突進，各段沿用 GIF 的停頓。
+      const first=approach*(.58*ease(0,440)+.12*ease(760,1200)+.30*ease(1640,1960));
+      const second=advance*.32*ease(2120,2440);
+      const third=(advance*.68+push*.55)*(.43*ease(2880,3320)+.57*ease(4200,5360));
+      const motion=first+second+third;
+      // 敵人的擊退取自這一幀的十字軌跡，兩段十字間保持定位。
+      const knocked=push*knockback;
       const actorX=source.x+direction*motion,enemyX=target.x+direction*knocked;
       enemy.style.transform=`translateX(${direction*knocked}px)`;
-      const [sheet,sx,sy,w,h,left,top,footX,footY,crossX]=frame;
       ctx.setTransform(density,0,0,density,0,0);
       ctx.clearRect(0,0,width,height);
       ctx.translate(actorX,ground);
       ctx.scale(direction*scale,scale);
       ctx.globalAlpha=1-progress(6720,effect.duration);
       const x=footX*2,y=top/2-footY;
-      const strip=(from,to,destFrom,destTo)=>{
+      const strip=(from,to,destFrom,destTo,shiftFrom=0,shiftTo=shiftFrom)=>{
         const a=Math.max(left,from),b=Math.min(left+w,to);
         if(b<=a)return;
-        const ratio=(destTo-destFrom)/(to-from);
-        ctx.drawImage(assets.sheets[sheet],sx+a-left,sy,b-a,h,
+        const span=destTo-destFrom;
+        const ratio=span/(to-from);
+        const slope=(shiftTo-shiftFrom)/span;
+        ctx.save();
+        ctx.transform(1,slope,0,1,0,shiftFrom-slope*destFrom);
+        ctx.drawImage(bitmap||assets.sheets[sheet],(bitmap?0:sx)+a-left,bitmap?0:sy,b-a,h,
           destFrom+(a-from)*ratio,y,(b-a)*ratio,h/2);
+        ctx.restore();
       };
       if(crossX>footX){
         const cross=crossX*2,gap=Math.max(1,(enemyX-actorX)*direction/scale);
         const shoulder=Math.min(40,(cross-x)*.44,gap*.86);
         const crossEdge=Math.min(24,(cross-x)*.25,gap*.54);
         const a=x+shoulder,b=cross-crossEdge;
-        // 中間的刀光伸縮，人物所在的前段和十字本身維持原比例。
+        const shift=(target.y-ground)/scale+footY-crossY;
+        // 只調整人物與十字之間的刀光，讓十字中心貼住敵人中心。
         strip(0,a,-footX,shoulder/2);
-        strip(a,b,shoulder/2,gap-crossEdge/2);
-        strip(b,1440,gap-crossEdge/2,gap+(1440-cross)/2);
+        strip(a,b,shoulder/2,gap-crossEdge/2,0,shift);
+        strip(b,1440,gap-crossEdge/2,gap+(1440-cross)/2,shift);
       }else{
         strip(0,1440,-footX,720-footX);
       }
