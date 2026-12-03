@@ -2173,29 +2173,7 @@ function addCounterGuard(list,rm,source,seat){list.push({source,sourceMember:rm.
 const RIEN_REPLICA_ART_MS=3000;
 // 刀刃路徑以 GIF 原始像素與時間標記，左右出場共用同一條路徑。
 const MAT_COMBAT_ART={
-  valDisposal:{sound:VAL_DISPOSAL_SOUND,file:'assets/images/characters/val/disposal-2x.webp?v=portrait',fallback:'assets/images/characters/val/disposal.gif',duration:6920,origin:[65,213],spriteHeight:59,
-    portraitScale:.8,pushFraction:.55,returnAt:6560,returnX:58,
-    // 角色腳下的座標。衝刺期間以腳下定位，十字出現後才改用命中特效定位。
-    footing:[[0,65,242],[400,115,242],[880,186,242],[1200,205,242],[1640,190,242],
-      [1760,240,241],[1920,275,243],[2160,300,240],[2400,300,239],[2600,272,239],
-      [2800,272,239],[3040,392,239],[3320,419,239],[3600,418,239],[4160,418,239]],
-    blade:[[1760,300,211]],
-    // 每 40ms 一格：[最前方十字的中心 x、圖集 x/y/寬/高、原畫布 x/y]。
-    cross:{start:4200,file:'assets/images/characters/val/disposal-cross-frames.webp',frames:[
-      [478,2680,3270,526,154,647,341],[479,1618,3270,530,196,647,305],[475,2148,3270,532,190,647,305],
-      [470,1084,3270,534,206,647,305],[470,0,3270,532,240,647,293],[471,2662,2956,550,262,647,287],
-      [473,532,3270,552,236,647,283],[474,3212,2956,548,256,647,291],[474,720,2956,602,294,647,277],
-      [477,1998,2956,664,272,595,263],[474,1322,2956,676,292,593,261],[475,0,2956,720,314,543,255],
-      [476,2613,2568,776,334,477,251],[484,1761,2568,852,340,415,249],[498,2770,1758,998,402,287,227],
-      [508,1768,1758,1002,404,283,227],[508,764,1758,1004,406,281,225],[508,2038,1344,1004,408,281,225],
-      [508,3042,1344,1010,408,275,225],[508,1024,1344,1014,412,271,223],[508,2058,926,1022,414,265,223],
-      [508,0,1344,1024,414,263,223],[508,1032,926,1026,416,261,221],[508,0,926,1032,418,255,221],
-      [508,2089,476,1034,420,253,221],[575,0,476,1100,450,191,199],[615,1354,0,1208,470,123,179],
-      [637,0,0,1354,476,57,167],[654,2562,0,1432,468,1,157],[664,0,2166,965,402,475,171],
-      [664,1935,2166,1420,396,1,165],[664,0,2568,968,388,465,177],[664,965,2166,970,400,457,167],
-      [664,1100,476,989,426,451,143],[664,968,2568,793,384,647,187],[664,0,1758,764,408,647,163],
-    ]}
-  },
+  valDisposal:{sound:VAL_DISPOSAL_SOUND,duration:4880,impact:1760},
   matCounter:{sound:'assets/audio/sfx/characters/mat_counter.mp3',file:'assets/images/characters/mat/counter-2x.webp?v=portrait',fallback:'assets/images/characters/mat/counter.gif',duration:3080,origin:[198,205],spriteHeight:101,portraitScale:.8,blade:[
     [720,306,205],[800,395,208],[1040,460,207],[1440,460,212],[1800,476,200],
     [2000,546,189],[2200,615,174],[2500,642,191],[3080,672,211]
@@ -2222,7 +2200,7 @@ function scheduleCombatFx(events,chars=room?.chars,quiet=false){
     const matArt=MAT_COMBAT_ART[e.kind];
     if(matArt){
       if(!quiet&&d25Now()-e.startedAt<matArt.duration){
-        matTimings.set(e.sceneId,matDelay+matArt.blade[0][0]);
+        matTimings.set(e.sceneId,matDelay+(matArt.impact??matArt.blade[0][0]));
         out.push({...e,fx:'matScene',delay:matDelay});
         matDelay+=matArt.duration;
       }
@@ -2441,39 +2419,122 @@ function queueMatCombatArt(event,source,target){
       clearTimeout(scene.timer);scene.layer?.remove();matCombatScenes.delete(event.sceneId);syncMatCombatArt();
     }};
   matCombatScenes.set(event.sceneId,scene);
-  scene.timer=setTimeout(()=>startMatCombatArt(event,scene,source,target),event.delay);
+  const start=event.kind==='valDisposal'?startValDisposalArt:startMatCombatArt;
+  if(event.delay)scene.timer=setTimeout(()=>start(event,scene,source,target),event.delay);
+  else start(event,scene,source,target);
+}
+const VAL_DISPOSAL_DIR='assets/images/characters/val/';
+let valDisposalAssets;
+function preloadValDisposal(){
+  if(!valDisposalAssets){
+    valDisposalAssets=Promise.all([
+      fetch(VAL_DISPOSAL_DIR+'disposal-pace.json').then(response=>response.ok?response.json():null),
+      ...[0,1].map(index=>{
+        const sheet=new Image();
+        sheet.src=VAL_DISPOSAL_DIR+`disposal-pace-${index}.webp`;
+        return sheet.decode().then(()=>sheet);
+      }),
+    ]).catch(()=>null);
+  }
+  return valDisposalAssets;
+}
+function startValDisposalArt(event,scene,source,target){
+  const effect=MAT_COMBAT_ART.valDisposal;
+  const fail=()=>{if(matCombatScenes.get(event.sceneId)===scene){scene.finish();playSfxAudio(effect.sound)}};
+  scene.timer=setTimeout(fail,3500);
+  preloadValDisposal().then(assets=>{
+    if(matCombatScenes.get(event.sceneId)!==scene)return;
+    if(!assets?.[0]){fail();return}
+    const [frames,...sheets]=assets,direction=target.x<source.x?-1:1;
+    const scale=source.height/59*.8,ground=source.y+source.height/2;
+    const distance=Math.max(0,(target.x-source.x)*direction);
+    const approach=Math.max(0,distance-Math.min(distance*.33,source.height*.78));
+    const space=direction>0?innerWidth-target.x:target.x;
+    const push=event.won?Math.max(Math.max(0,space-target.width/2)*.55,
+      Math.min(space*.35,target.width*.26)):0;
+    const advance=Math.min(Math.max(0,distance-approach)*.52,source.height*.40);
+    const layer=document.createElement('div'),enemy=new Image(),swing=document.createElement('canvas');
+    const ctx=swing.getContext('2d');
+    if(!ctx){fail();return}
+    layer.className='mat-combat-scene';
+    layer.setAttribute('aria-hidden','true');
+    enemy.className='mat-combat-target';
+    enemy.style.cssText=`left:${target.x-target.width/2}px;top:${target.y-target.height/2}px;width:${target.width}px;height:${target.height}px`;
+    enemy.src=target.url;
+    swing.className='mat-combat-swing enhanced val-disposal-swing';
+    const density=Math.min(2,devicePixelRatio),width=innerWidth,height=innerHeight;
+    swing.width=Math.ceil(width*density);
+    swing.height=Math.ceil(height*density);
+    swing.style.cssText=`width:${width}px;height:${height}px`;
+    layer.append(enemy,swing);
+    clearTimeout(scene.timer);
+    document.body.appendChild(layer);scene.layer=layer;scene.playing=true;syncMatCombatArt();
+    let started;
+    const draw=now=>{
+      if(!layer.isConnected)return;
+      if(started===undefined){
+        started=now;playSfxAudio(effect.sound);
+        scene.timer=setTimeout(scene.finish,effect.duration+100);
+      }
+      const at=now-started;
+      if(at>=effect.duration){scene.finish();return}
+      const progress=(from,to)=>Math.max(0,Math.min(1,(at-from)/(to-from)));
+      // 角色只向前。十字和敵人在相同時間、相同水平位置對位。
+      const motion=approach*progress(0,effect.impact)+(advance+push*.55)*progress(effect.impact,effect.duration);
+      const knocked=push*(.24*progress(effect.impact,2380)+.22*progress(2380,3400)+
+        .15*progress(3400,4240)+.39*progress(4240,4680));
+      const actorX=source.x+direction*motion,enemyX=target.x+direction*knocked;
+      enemy.style.transform=`translateX(${direction*knocked}px)`;
+      const [sheet,sx,sy,w,h,left,top,footX,footY,crossX]=frames[Math.floor(at/40)];
+      ctx.setTransform(density,0,0,density,0,0);
+      ctx.clearRect(0,0,width,height);
+      ctx.translate(actorX,ground);
+      ctx.scale(direction*scale,scale);
+      ctx.globalAlpha=1-progress(4760,effect.duration);
+      const x=footX*2,y=top/2-footY;
+      const strip=(from,to,destFrom,destTo)=>{
+        const a=Math.max(left,from),b=Math.min(left+w,to);
+        if(b<=a)return;
+        const ratio=(destTo-destFrom)/(to-from);
+        ctx.drawImage(sheets[sheet],sx+a-left,sy,b-a,h,
+          destFrom+(a-from)*ratio,y,(b-a)*ratio,h/2);
+      };
+      if(crossX>footX){
+        const cross=crossX*2,gap=Math.max(1,(enemyX-actorX)*direction/scale);
+        const shoulder=Math.min(40,(cross-x)*.44,gap*.86);
+        const crossEdge=Math.min(24,(cross-x)*.25,gap*.54);
+        const a=x+shoulder,b=cross-crossEdge;
+        // 中間的刀光伸縮，人物所在的前段和十字本身維持原比例。
+        strip(0,a,-footX,shoulder/2);
+        strip(a,b,shoulder/2,gap-crossEdge/2);
+        strip(b,1440,gap-crossEdge/2,gap+(1440-cross)/2);
+      }else{
+        strip(0,1440,-footX,720-footX);
+      }
+      requestAnimationFrame(draw);
+    };
+    requestAnimationFrame(draw);
+  });
 }
 function startMatCombatArt(event,scene,source,target){
   const effect=MAT_COMBAT_ART[event.kind], [,xHit,yHit]=effect.blade[0], direction=target.x<source.x?-1:1;
   const space=direction>0?innerWidth-target.x:target.x;
-  const cross=effect.cross, crossEnd=cross?cross.start+cross.frames.length*40:0;
-  const path=cross?cross.frames.map(([x],i)=>[cross.start+40*i,x]):effect.blade;
-  const [,pushX]=path[0];
-  const bladeTravel=path.at(-1)[1]-pushX;
+  const bladeTravel=effect.blade.at(-1)[1]-xHit;
   const scale=source.height/effect.spriteHeight*(effect.portraitScale??1);
   const edge=space-target.width/2;
   const travelScale=Math.min(scale,Math.max(0,edge)*(effect.pushFraction??1)/bladeTravel);
-  const travel=x=>(x-pushX)*travelScale*direction;
-  const push=cross&&event.won?direction*Math.max(bladeTravel*travelScale,
-    Math.min(space*.35,target.width*.26)):0;
+  const travel=x=>(x-xHit)*travelScale*direction;
   const flip=direction<0?' scaleX(-1)':'';
   const canvasAt=(point,x,y)=>{
     const localX=direction>0?point[0]:720-point[0];
     return `translate(${x-localX*scale}px,${y-point[1]*scale}px)${flip}`;
   };
-  const layer=document.createElement('div'), enemy=new Image(), swing=new Image();
+  const layer=document.createElement('div'),enemy=new Image(),swing=new Image();
   layer.className='mat-combat-scene';
   layer.setAttribute('aria-hidden','true');
-  const visual=cross?document.createElement('div'):swing;
-  visual.className='mat-combat-swing enhanced';
+  swing.className='mat-combat-swing enhanced';
   enemy.className='mat-combat-target';
-  visual.style.cssText=`width:${720*scale}px;height:${405*scale}px`;
-  const atlas=cross?new Image():null;
-  if(atlas){
-    atlas.src=cross.file;
-    swing.style.cssText='display:block;width:100%;height:100%';
-    visual.append(swing);
-  }
+  swing.style.cssText=`width:${720*scale}px;height:${405*scale}px`;
   enemy.style.cssText=`left:${target.x-target.width/2}px;top:${target.y-target.height/2}px;width:${target.width}px;height:${target.height}px`;
   enemy.src=target.url;
   const sound=()=>{if(effect.sound)playSfxAudio(effect.sound)};
@@ -2481,48 +2542,27 @@ function startMatCombatArt(event,scene,source,target){
   swing.onload=()=>{
     if(matCombatScenes.get(event.sceneId)!==scene)return;
     clearTimeout(scene.timer);
-    layer.append(enemy,visual);document.body.appendChild(layer);scene.layer=layer;scene.playing=true;syncMatCombatArt();
+    layer.append(enemy,swing);document.body.appendChild(layer);scene.layer=layer;scene.playing=true;syncMatCombatArt();
     const options={duration:effect.duration,fill:'both'};
-    // 放大人物後沿斬擊平移畫面，讓敵人的水平位移留在戰場可見範圍。
-    const [anchorY,stageY]=effect.footing?[effect.footing.at(-1)[2],source.y+source.height/2]:
-      event.kind==='matLaevateinn'?[effect.origin[1],source.y]:[yHit,target.y];
-    const home=effect.footing?canvasAt(effect.footing[0].slice(1),source.x,stageY):
-      canvasAt(effect.origin,source.x,source.y);
-    const swingFrames=path.filter(([at])=>at<(effect.returnAt??Infinity)).map(([at,x])=>({
-      transform:canvasAt([x,anchorY],target.x+(cross?0:travel(x)),stageY),
+    const [anchorY,stageY]=event.kind==='matLaevateinn'?[effect.origin[1],source.y]:[yHit,target.y];
+    const home=canvasAt(effect.origin,source.x,source.y);
+    const swingFrames=effect.blade.filter(([at])=>at<(effect.returnAt??Infinity)).map(([at,x])=>({
+      transform:canvasAt([x,anchorY],target.x+travel(x),stageY),
       offset:at/effect.duration,
-      easing:cross?'steps(1,end)':'linear',
     }));
-    if(effect.footing){
-      const [,settledX]=effect.footing.at(-1);
-      const strikeX=target.x+(settledX-pushX)*scale*direction;
-      const approachEnd=effect.blade[0][0];
-      swingFrames.unshift(...effect.footing.slice(1).filter(([at])=>at<cross.start).map(([at,x,y])=>({
-        transform:canvasAt([x,y],source.x+(strikeX-source.x)*Math.min(1,at/approachEnd),stageY),
-        offset:at/effect.duration,
-      })));
-      swingFrames.push({transform:swingFrames.at(-1).transform,offset:crossEnd/effect.duration},
-        {transform:canvasAt([settledX,anchorY],source.x-push,stageY),offset:(effect.returnAt-40)/effect.duration});
-    }
     if(effect.returnAt){
-      // GIF 的收招影格回到起點，同一幀把畫面對齊常駐立繪。
       swingFrames.at(-1).easing='steps(1,end)';
-      const returnHome=effect.returnX===undefined?home:canvasAt([effect.returnX,anchorY],source.x,stageY);
-      swingFrames.push({transform:returnHome,offset:effect.returnAt/effect.duration},{transform:returnHome,offset:1});
+      swingFrames.push({transform:home,offset:effect.returnAt/effect.duration},{transform:home,offset:1});
     }
-    const motion=visual.animate([{transform:home,offset:0},...swingFrames],options);
+    const motion=swing.animate([{transform:home,offset:0},...swingFrames],options);
     if(effect.sound)motion.ready.then(()=>{
       if(matCombatScenes.get(event.sceneId)===scene)sound();
     });
-    if(cross){
-      playValDisposalCross(effect,visual,swing,enemy,atlas,motion,push,crossEnd);
-    }else{
-      enemy.animate([{transform:'none',offset:0},...path.map(([at,x])=>({
-        offset:at/effect.duration,
-        transform:`translateX(${travel(x)}px)`,
-        opacity:at>=(effect.fadeAt??Infinity)?0:1,
-      }))],options);
-    }
+    enemy.animate([{transform:'none',offset:0},...effect.blade.map(([at,x])=>({
+      offset:at/effect.duration,
+      transform:`translateX(${travel(x)}px)`,
+      opacity:at>=(effect.fadeAt??Infinity)?0:1,
+    }))],options);
     scene.timer=setTimeout(scene.finish,effect.duration);
   };
   const useFallback=()=>{
@@ -2535,43 +2575,6 @@ function startMatCombatArt(event,scene,source,target){
   swing.onerror=useFallback;
   scene.timer=setTimeout(swing.onerror,3500);
   swing.src=effect.file;
-}
-function playValDisposalCross(effect,visual,swing,enemy,atlas,motion,push,end){
-  const {start,frames}=effect.cross;
-  const canvas=document.createElement('canvas'),ctx=canvas.getContext('2d');
-  canvas.width=1440;
-  canvas.height=810;
-  canvas.style.cssText='position:absolute;inset:0;width:100%;height:100%';
-  let shown=-1,atlasReady=false;
-  atlas.decode().then(()=>{atlasReady=true},()=>{});
-  const draw=()=>{
-    if(!visual.isConnected)return;
-    const at=motion.currentTime??0;
-    const ramp=(from,to)=>Math.max(0,Math.min(1,(at-from)/(to-from)));
-    const offset=push*(.55*ramp(start,5160)+.35*ramp(5160,5360)+.1*ramp(5360,end));
-    enemy.style.transform=`translateX(${offset}px)`;
-    visual.style.translate=at<effect.returnAt?`${offset}px 0`:'0px 0';
-    // 用同一個播放時間選十字影格和擊退位置，避免原 WebP 和擊退在不同影格更新。
-    if(ctx&&atlasReady&&at>=start&&at<end){
-      const i=Math.floor((at-start)/40);
-      if(!canvas.isConnected){
-        swing.style.opacity='0';
-        visual.append(canvas);
-      }
-      if(i!==shown){
-        const [,x,y,width,height,left,top]=frames[i];
-        ctx.clearRect(0,0,canvas.width,canvas.height);
-        ctx.drawImage(atlas,x,y,width,height,left,top,width,height);
-        shown=i;
-      }
-    }else if(canvas.isConnected){
-      canvas.remove();
-      swing.style.opacity='';
-      shown=-1;
-    }
-    requestAnimationFrame(draw);
-  };
-  requestAnimationFrame(draw);
 }
 function syncFirefuFlightArt(){
   document.querySelectorAll('#app [data-damage-target] img[data-k^="firefu"]').forEach(art=>{
@@ -3024,7 +3027,7 @@ const AUDIO_LEVELS={
   "assets/audio/sfx/characters/attack_val.mp3":{"gain":0.785236},
   "assets/audio/sfx/characters/mat_counter.mp3":{"gain":0.342768},
   "assets/audio/sfx/characters/mat_laevateinn.mp3":{"gain":0.467735},
-  "assets/audio/sfx/characters/val_disposal.mp3":{"gain":0.416869},
+  "assets/audio/sfx/characters/val_disposal.mp3":{"gain":0.416869,"src":"assets/audio/sfx/characters/val_disposal_paced.mp3"},
   "assets/audio/sfx/characters/attack_verg.mp3":{"gain":0.60256},
   "assets/audio/sfx/characters/attack_xichun.mp3":{"gain":0.582103},
   "assets/audio/sfx/characters/attack_yisang.mp3":{"gain":0.623735},
@@ -6166,6 +6169,7 @@ function lobbyUI(){return`<main class="lobby-shell" id="lobbyShell" data-view="$
   <div id="tbox" class="lobby-test-panel" style="display:none"><p class="lobby-hint">可直接在玩家下拉選單選擇木樁（100 血）。啟用禁用或組隊模式時，請在禁用結束後的選角頁選擇。</p><div class="row">${[0,1,2].map(i=>`<label for="tc${i}">玩家 ${i+1} 角色<select id="tc${i}"><option value="">隨機</option><option value="${TEST_DUMMY}">木樁（100 血）</option>${Object.keys(CHARS).filter(k=>!CHARS[k].v3only&&!CHARS[k].hidden).map(k=>`<option value="${k}">${CHARS[k].n}</option>`).join('')}</select></label>`).join('')}</div><button type="button" class="pri" onclick="startTest()">開始測試 →</button></div>
 </main>`}
 function render(){syncWardenRewrite();scheduleWardenJoint();syncWardenAudio();try{syncBgm()}catch(e){}
+  if(room?.status==='playing'&&room.chars?.includes('val'))preloadValDisposal();
   syncWardenFinalFx();
   if(room?.cfg.warden){if(wardenIntroPending())preloadWardenStage(1);else if(room.st)preloadWardenStage(Math.min(3,wardenStage(room)+1))}
   if(document.body)document.body.classList.toggle('warden-entering',wardenIntroPending());
