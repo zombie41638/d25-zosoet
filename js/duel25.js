@@ -75,11 +75,12 @@ CHARS.umb={n:'傘神',t:'',d:'被動：每次受到攻擊疊加1層神罰，滿3
     {id:2,name:'神滅',type:'輔助型',desc:'自身獲得2回合神滅，任何牌的最終點數固定為24；旁觀與後備期間不扣回合，麻痺優先',
       instantFx:(r,i,o)=>{r.st[i].divineAnnihilation=Math.max(r.st[i].divineAnnihilation||0,2);return '獲得【神滅】2回合，任何牌的最終點數固定為24；旁觀與後備期間不扣回合！';}}
   ]};
+const VAL_DISPOSAL_SOUND='assets/audio/sfx/characters/val_disposal.mp3';
 CHARS.val={n:'瓦倫希娜',t:'拇指父輩・前拇指二老闆',d25BgmFile:'bgm.mp3',d:'擁有6層預知眼。與你同時出攻擊牌（♠/♣）時拼點：你的點數＋預知眼層數，點大者才能攻擊，平手算你贏，輸的一方攻擊無效。拼點成功：預知眼-1並獲得1層巴勒莫劍術（等效1層強壯：出牌點數永久+1，可疊加，可超過13點）。受到黑牌攻擊傷害時，若至少有2層預知眼且剩餘手牌中最大方塊的原始點數≥對方黑牌的原始點數，自動消耗2層預知眼及該方塊，閃避該次傷害並補抽一張手牌；每回合只消耗一張方塊與2層預知眼，該回合持續以該牌原始點數判定閃避，即使預知眼耗盡也能連閃，閃避不反擊，梅花斷補仍生效。被攻擊命中時預知眼-2。預知眼歸零後進入過熱3層：不再拼點或啟動新的閃避（本回合已啟動的閃避仍持續），並獲得2層虛弱（出牌點數-2）；每場自己參與的戰鬥-1層，歸零時恢復6層預知眼。優先級低於天殺。25絕技：【處置】（黑牌點數+5*巴勒莫層數與敵方黑牌拼點，勝時銷毀對方黑牌槽並造成1*5單方面攻擊）、【心-瓦倫希娜】（預知眼不再過熱，且每回合結束回復1層預知眼）。',
   d25Skills:[
     {id:1,name:'處置',type:'進攻型',desc:'黑牌點數+5*巴勒莫層數與敵方黑牌拼點，勝時銷毀對方黑牌槽並造成1*5單方面攻擊',
       instantFx:(r,i,o)=>{
-        const msgs=[],damage=[];
+        const msgs=[],damage=[],winners=[];
         const myHand=r.hands[i]||[];
         let landed=false;
         const myBlackCards=myHand.filter(c=>'SC'.includes(c[0]));
@@ -124,6 +125,7 @@ CHARS.val={n:'瓦倫希娜',t:'拇指父輩・前拇指二老闆',d25BgmFile:'bg
           const oppBlackCards=oppHand.filter(c=>'SC'.includes(c[0]));
           const oppScore=oppBlackCards.reduce((acc,c)=>acc+(+c.slice(1)),0);
           if(myScore>=oppScore){
+            winners.push(eIdx);
             const removed=[];
             oppBlackCards.forEach(c=>{
               r.hands[eIdx]=removeCardOnce(r.hands[eIdx],c);
@@ -152,7 +154,12 @@ CHARS.val={n:'瓦倫希娜',t:'拇指父輩・前拇指二老闆',d25BgmFile:'bg
             msgs.push(`⚔ vs ${eName}：瓦倫希娜 ${myScore}點 vs ${oppScore}點 → 失敗，無事發生`);
           }
         });
-        return {log:[`【處置】發動！`+msgs.join('；')],hits:landed?[i]:[],damage};
+        const target=winners.includes(o)?o:winners[0]??o??enemies[0];
+        const combat=[{kind:'valDisposal',source:i,sourceMember:r.act?.[i]??-1,seat:target,member:r.act?.[target]??-1,
+          won:winners.includes(target),sceneId:`${r.round}:valDisposal:${i}:${target}`,startedAt:Date.now()}];
+        addCombatDamage(combat,r,i,damage);
+        combat.slice(1).filter(e=>e.seat===target).forEach(e=>{e.matScene=combat[0].sceneId});
+        return {log:[`【處置】發動！`+msgs.join('；')],hits:landed?[i]:[],damage,combat};
       }
     },
     {id:2,name:'心-瓦倫希娜',type:'輔助型',desc:'獲得被動心-瓦倫希娜：預知眼不再過熱（若當前過熱則回復為3層），且每回合回復1層預知眼',
@@ -2164,6 +2171,7 @@ function addCombatDamage(list,rm,source,damage,start=0,kind='',shieldBefore=0){
 }
 function addCounterGuard(list,rm,source,seat){list.push({source,sourceMember:rm.team?rm.act[source]:-1,seat,member:rm.team?rm.act[seat]:-1,kind:'block',shield:true,amount:0,power:0,broken:false})}
 const RIEN_REPLICA_ART_MS=3000;
+const VAL_DISPOSAL_ART={duration:6920,dash:740,impact:1080,pushEnd:2240,returnStart:5560,returnEnd:6200};
 // 刀刃路徑以 GIF 原始像素與時間標記，左右出場共用同一條路徑。
 const MAT_COMBAT_ART={
   matCounter:{file:'counter',duration:3080,origin:[198,205],spriteHeight:101,blade:[
@@ -2189,10 +2197,10 @@ function scheduleCombatFx(events,chars=room?.chars,quiet=false){
       if(!quiet)out.push({...e,fx:e.kind,delay:0});
       continue;
     }
-    const matArt=MAT_COMBAT_ART[e.kind];
+    const matArt=e.kind==='valDisposal'?VAL_DISPOSAL_ART:MAT_COMBAT_ART[e.kind];
     if(matArt){
       if(!quiet&&d25Now()-e.startedAt<matArt.duration){
-        matTimings.set(e.sceneId,matDelay+matArt.blade[0][0]);
+        matTimings.set(e.sceneId,matDelay+(matArt.impact??matArt.blade[0][0]));
         out.push({...e,fx:'matScene',delay:matDelay});
         matDelay+=matArt.duration;
       }
@@ -2410,7 +2418,37 @@ function queueMatCombatArt(event,source,target){
       clearTimeout(scene.timer);scene.layer?.remove();matCombatScenes.delete(event.sceneId);syncMatCombatArt();
     }};
   matCombatScenes.set(event.sceneId,scene);
-  scene.timer=setTimeout(()=>startMatCombatArt(event,scene,source,target),event.delay);
+  const start=event.kind==='valDisposal'?startValDisposalArt:startMatCombatArt;
+  scene.timer=setTimeout(()=>start(event,scene,source,target),event.delay);
+}
+function startValDisposalArt(event,scene,source,target){
+  const {duration,dash,impact,pushEnd,returnStart,returnEnd}=VAL_DISPOSAL_ART;
+  const direction=target.x<source.x?-1:1,space=direction>0?innerWidth-target.x:target.x;
+  const push=direction*Math.min(target.width*.7,Math.max(0,space-target.width/2)*.55);
+  const run=target.x-source.x-direction*Math.min((source.width+target.width)*.26,Math.abs(target.x-source.x)*.3);
+  const layer=document.createElement('div'),actor=new Image(),enemy=new Image(),cross=document.createElement('i');
+  layer.className='mat-combat-scene';layer.setAttribute('aria-hidden','true');
+  for(const [node,art,type] of [[actor,source,'attacker'],[enemy,target,'target']]){
+    node.className='val-disposal-'+type;
+    node.style.cssText=`left:${art.x-art.width/2}px;top:${art.y-art.height/2}px;width:${art.width}px;height:${art.height}px`;
+    node.src=art.url;
+  }
+  layer.append(enemy,actor);
+  document.body.appendChild(layer);scene.layer=layer;scene.playing=true;syncMatCombatArt();
+  const animate=(node,frames)=>node.animate(frames.map(([time,x,opacity=1])=>({
+    offset:time/duration,transform:`translateX(${x}px)`,opacity
+  })),{duration,fill:'both'});
+  animate(actor,[[0,0],[180,0],[dash,run],[impact,run],[pushEnd,run+(event.won?push:0)],
+    [returnStart,run+(event.won?push:0)],[returnEnd,0],[duration,0]]);
+  if(event.won){
+    cross.className='val-disposal-cross';
+    const size=Math.max(44,target.height*.66);
+    cross.style.cssText=`left:${target.x-size/2}px;top:${target.y-size/2}px;width:${size}px;height:${size}px`;
+    layer.append(cross);
+    animate(enemy,[[0,0],[impact,0],[pushEnd,push],[returnStart,push],[returnEnd,0],[duration,0]]);
+    animate(cross,[[0,0,0],[impact-60,0,0],[impact,0],[pushEnd,push],[pushEnd+480,push,0],[duration,push,0]]);
+  }
+  scene.timer=setTimeout(scene.finish,duration);
 }
 function startMatCombatArt(event,scene,source,target){
   const effect=MAT_COMBAT_ART[event.kind], [,xHit,yHit]=effect.blade[0], direction=target.x<source.x?-1:1;
@@ -2910,6 +2948,7 @@ const AUDIO_LEVELS={
   "assets/audio/sfx/characters/attack_tkt.mp3":{"gain":0.39355},
   "assets/audio/sfx/characters/attack_umb.mp3":{"gain":0.988553,"src":"assets/audio/normalized/attack_umb.mp3"},
   "assets/audio/sfx/characters/attack_val.mp3":{"gain":0.785236},
+  "assets/audio/sfx/characters/val_disposal.mp3":{"gain":0.416869},
   "assets/audio/sfx/characters/attack_verg.mp3":{"gain":0.60256},
   "assets/audio/sfx/characters/attack_xichun.mp3":{"gain":0.582103},
   "assets/audio/sfx/characters/attack_yisang.mp3":{"gain":0.623735},
@@ -3193,7 +3232,7 @@ function playFx(L){
     if(i===1&&room?.cfg.warden&&combat.some(e=>e.attackKind==='wardenExecution')||cues.some(e=>e.seat===i&&(e.replaceAttack||k==='sad'&&e.file!==sadSoundFile(2))))return;
     attackSfx(k||'default',L.weapons?L.weapons[i]:room.st?.[i]?.gun,L.firefuSounds?.[i]);
   });
-  cues.forEach(e=>{if((!e.fsfuSnipe&&!e.fsluUltimate)||quiet)(formSoundFiles.has(e.file)?playFormSound:playSfxAudio)(e.file)});if((L.log||[]).some(x=>x.includes('發動')))sfx('skill');
+  cues.forEach(e=>{if((!e.fsfuSnipe&&!e.fsluUltimate)||quiet)(formSoundFiles.has(e.file)?playFormSound:playSfxAudio)(e.file)});if(!cues.some(e=>e.file===VAL_DISPOSAL_SOUND)&&(L.log||[]).some(x=>x.includes('發動')))sfx('skill');
 }
 function d25AuraOf(i){
   const d=room&&room.d25&&room.d25[i];if(!d||!d.used)return null;
@@ -5747,6 +5786,7 @@ function applyD25Effect(r,i,skillId,forced=false,target){
   if(c==='firefu'&&skillId===2)originalFirefuSounds[i]='assets/audio/sfx/characters/attack_firefu3.mp3';
   if(c==='lkd'&&skillId===1)soundCues.push({seat:i,file:lkdSoundFile(4),replaceAttack:true});
   if(c==='spider'&&skillId===1)soundCues.push({seat:i,file:spiderSoundFile(3),replaceAttack:true});
+  if(c==='val'&&skillId===1)soundCues.push({seat:i,file:VAL_DISPOSAL_SOUND,replaceAttack:true});
   if(c==='sad'&&skillId===1)soundCues.push({seat:i,file:sadSoundFile(4)});
   d.aura={char:c||'',start:Date.now()};
   const charSkills=(CHARS[c]&&CHARS[c].d25Skills)||[

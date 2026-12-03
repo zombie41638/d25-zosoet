@@ -1397,6 +1397,12 @@ body.in-battle #aud button{min-height:30px;font-size:10px;padding:5px 10px}
 .mat-combat-hidden{visibility:hidden}
 .mat-combat-swing,.mat-combat-target{position:absolute;left:0;top:0;object-fit:contain;transform-origin:center}
 .mat-combat-swing{z-index:1}
+.val-disposal-attacker,.val-disposal-target,.val-disposal-cross{position:absolute;object-fit:contain}
+.val-disposal-attacker{z-index:1}
+.val-disposal-cross{z-index:2;filter:drop-shadow(0 0 8px #ff1529)}
+.val-disposal-cross::before,.val-disposal-cross::after{content:"";position:absolute;top:46%;left:0;width:100%;height:8%;background:linear-gradient(90deg,transparent,#ec0028 17%,#ffcfcd 50%,#ec0028 83%,transparent);transform:rotate(43deg)}
+.val-disposal-cross::after{transform:rotate(-43deg)}
+
 @media(prefers-reduced-motion:reduce){.firefu-flight-art{display:none}.firefu-in-flight{visibility:visible}}
 .warden-nail{position:absolute;transform:translate(-50%,-50%);animation:wardenNailLife var(--nail-life) linear both;animation-delay:var(--nail-start);isolation:isolate}
 .warden-nail-motion{position:absolute;inset:0;animation:wardenNailDrop var(--nail-fall) cubic-bezier(.32,0,.92,.62) both;animation-delay:var(--nail-start)}
