@@ -2173,7 +2173,7 @@ function addCounterGuard(list,rm,source,seat){list.push({source,sourceMember:rm.
 const RIEN_REPLICA_ART_MS=3000;
 // 刀刃路徑以 GIF 原始像素與時間標記，左右出場共用同一條路徑。
 const MAT_COMBAT_ART={
-  valDisposal:{file:'assets/images/characters/val/disposal.gif',duration:6920,origin:[65,213],spriteHeight:59,
+  valDisposal:{file:'assets/images/characters/val/disposal-2x.webp',fallback:'assets/images/characters/val/disposal.gif',duration:6920,origin:[65,213],spriteHeight:59,
     portraitScale:.8,pushFraction:.55,pushAt:4800,recoverAt:6480,returnAt:6560,returnX:58,
     // 角色腳下的座標。衝刺期間以腳下定位，十字出現後才改用命中特效定位。
     footing:[[0,65,242],[400,115,242],[880,186,242],[1200,205,242],[1640,190,242],
@@ -2450,7 +2450,7 @@ function startMatCombatArt(event,scene,source,target){
   const layer=document.createElement('div'), enemy=new Image(), swing=new Image();
   layer.className='mat-combat-scene';
   layer.setAttribute('aria-hidden','true');
-  swing.className='mat-combat-swing';
+  swing.className=effect.fallback?'mat-combat-swing enhanced':'mat-combat-swing';
   enemy.className='mat-combat-target';
   swing.style.cssText=`width:${720*scale}px;height:${405*scale}px`;
   enemy.style.cssText=`left:${target.x-target.width/2}px;top:${target.y-target.height/2}px;width:${target.width}px;height:${target.height}px`;
@@ -2498,9 +2498,16 @@ function startMatCombatArt(event,scene,source,target){
     enemy.animate(enemyFrames,options);
     scene.timer=setTimeout(scene.finish,effect.duration);
   };
-  swing.onerror=fail;
-  scene.timer=setTimeout(fail,3500);
-  swing.src=event.kind==='valDisposal'?effect.file:`assets/images/characters/mat/${effect.file}.gif`;
+  const useFallback=()=>{
+    if(matCombatScenes.get(event.sceneId)!==scene)return;
+    clearTimeout(scene.timer);
+    swing.onerror=fail;
+    scene.timer=setTimeout(fail,3500);
+    swing.src=effect.fallback;
+  };
+  swing.onerror=effect.fallback?useFallback:fail;
+  scene.timer=setTimeout(swing.onerror,3500);
+  swing.src=effect.fallback?effect.file:`assets/images/characters/mat/${effect.file}.gif`;
 }
 function syncFirefuFlightArt(){
   document.querySelectorAll('#app [data-damage-target] img[data-k^="firefu"]').forEach(art=>{
