@@ -2186,7 +2186,10 @@ const RIEN_REPLICA_ART_MS=3000;
 // 刀刃路徑以 GIF 原始像素與時間標記，左右出場共用同一條路徑。
 const MAT_COMBAT_ART={
   valDisposal:{sound:VAL_DISPOSAL_SOUND,duration:6840,impact:1700,frameRate:30,maxImpactWait:3500,
-    firstSlash:[[260,226],[288,207],[283,188]],spriteHeight:59.5},
+    spriteWidth:62.5,spriteHeight:59.5,openingSlashFrame:23,
+    openingSlash:[[246,200],[243,200],[234,200],[239,200],[241,200],[238,200],[237,200],
+      [239,200],[239,200],[240,200],[240,200],[241,200],[242,200]],
+    impactBlades:[[260,226],[288,207],[283,188]]},
   matCounter:{sound:'assets/audio/sfx/characters/mat_counter.mp3',file:'assets/images/characters/mat/counter-2x.webp?v=costume',fallback:'assets/images/characters/mat/counter.gif',duration:3080,origin:[198,205],spriteHeight:101,portraitScale:.8,blade:[
     [720,306,205],[800,395,208],[1040,460,207],[1440,460,212],[1800,476,200],
     [2000,546,189],[2200,615,174],[2500,642,191],[3080,672,211]
@@ -2441,7 +2444,8 @@ function matFighterArt(slot,allowOffscreen=false,findBody=false){
   const ratio=art.naturalWidth/Math.max(1,art.naturalHeight);
   const width=ratio>0?Math.min(rect.width,rect.height*ratio):rect.width;
   const height=ratio>0?Math.min(rect.height,rect.width/ratio):rect.height;
-  return {url:art.currentSrc,x:rect.left+rect.width/2,y:rect.bottom-height/2,width,height,body:findBody?fighterBodyAnchor(art):null};
+  const visibleWidth=Math.min(width,art.closest('.portrait-frame')?.clientWidth||width);
+  return {url:art.currentSrc,x:rect.left+rect.width/2,y:rect.bottom-height/2,width,height,visibleWidth,body:findBody?fighterBodyAnchor(art):null};
 }
 function syncMatCombatArt(){
   const hidden=new Set([...matCombatScenes.values()].filter(v=>v.playing).flatMap(v=>v.slots));
@@ -2589,8 +2593,8 @@ function startValDisposalArt(event,scene,source,target){
   const start=()=>{
     if(matCombatScenes.get(scene.id)!==scene)return;
     if(!assets.opening){fail();return}
-    // 常駐 GIF 的第一幀可見高度是原圖的 952 / 959；動畫以同樣高度和腳底對齊。
-    const scale=source.height*952/959/effect.spriteHeight;
+    // 以兩張圖首幀的不透明範圍配合可見寬高，保留動畫的原始比例。
+    const scale=Math.min(source.visibleWidth*763/765/effect.spriteWidth,source.height*952/959/effect.spriteHeight);
     const ground=source.y+source.height/2-source.height/959-1.5*scale;
     const layer=document.createElement('div'),enemy=new Image(),swing=document.createElement('canvas');
     const ctx=swing.getContext('2d');
@@ -2608,8 +2612,8 @@ function startValDisposalArt(event,scene,source,target){
       const distance=Math.abs(hitX-source.x);
       approach=distance-Math.min(distance*.40,scale*44);
       const space=Math.max(0,direction>0?innerWidth-hitX:hitX);
-      const visible=Math.min(target.width*.22,space*.36);
-      pushDistance=Math.min(space-visible,Math.max(target.width*.36,Math.min(space*.76,source.height*.58)));
+      const visible=Math.min(target.width*.22,space*.32);
+      pushDistance=Math.min(space-visible,Math.max(target.width*.55,source.height*.68));
       advance=Math.min(Math.max(0,distance-approach)*.52,source.height*.40);
       enemy.style.cssText=`left:${target.x-target.width/2}px;top:${target.y-target.height/2}px;width:${target.width}px;height:${target.height}px`;
       if(enemy.getAttribute('src')!==target.url)enemy.src=target.url;
@@ -2625,22 +2629,22 @@ function startValDisposalArt(event,scene,source,target){
     layer.append(enemy,swing);
     clearTimeout(scene.timer);
     document.body.appendChild(layer);scene.layer=layer;scene.playing=true;syncMatCombatArt();
-    const firstSlashFrame=Math.round(effect.impact*effect.frameRate/1000);
+    const impactFrame=Math.round(effect.impact*effect.frameRate/1000);
+    const openingSlashAt=effect.openingSlashFrame*1000/effect.frameRate;
     const draw=(at,frame,index)=>{
       const progress=(from,to)=>Math.max(0,Math.min(1,(at-from)/(to-from)));
       const [sheet,sx,sy,w,h,left,top,footX,footY,crossX,crossY,knockback,bitmap]=frame;
-      const push=event.won?pushDistance:0;
       const ease=(from,to)=>{
         const p=progress(from,to);
         return p*p*(3-2*p);
       };
       // 跑位分成起手、第二刀與最後一段突進，各段沿用 GIF 的停頓。
-      const first=approach*(.58*ease(0,440)+.12*ease(760,1200)+.30*ease(1400,effect.impact));
+      const first=approach*(.58*ease(0,440)+.42*ease(440,openingSlashAt));
       const second=advance*.32*ease(2120,2440);
-      const third=(advance*.68+push*.55)*.43*ease(2880,3320);
+      const third=(advance*.68+pushDistance*.55)*.43*ease(2880,3320);
       const motion=first+second+third;
-      // 敵人的擊退取自這一幀的十字軌跡，兩段十字間保持定位。
-      const knocked=push*knockback;
+      // 用同一幀的十字軌跡定位敵人與十字。點數比拚只影響結算。
+      const knocked=pushDistance*knockback;
       const actorX=source.x+direction*motion,enemyX=hitX+direction*knocked;
       enemy.style.transform=`translateX(${direction*knocked}px)`;
       ctx.setTransform(density,0,0,density,0,0);
@@ -2661,7 +2665,7 @@ function startValDisposalArt(event,scene,source,target){
           destFrom+(a-from)*ratio,y,(b-a)*ratio,h/2);
         ctx.restore();
       };
-      const blade=effect.firstSlash[index-firstSlashFrame];
+      const blade=effect.openingSlash[index-effect.openingSlashFrame]??effect.impactBlades[index-impactFrame];
       if(blade||crossX>footX){
         const [markX,markY]=crossX?[crossX,crossY]:blade;
         const mark=markX*2,gap=Math.max(1,(enemyX-actorX)*direction/scale);
@@ -2670,7 +2674,7 @@ function startValDisposalArt(event,scene,source,target){
         const shift=(hitY-ground)/scale+footY-markY;
         strip(0,a,-footX,shoulder/2);
         if(blade){
-          // 以亮刃實際發光的位置對齊軀幹；同時出現的紅十字保留自己的落點。
+          // 起手與後續亮刃有獨立的逐幀座標，同幀紅十字保留自己的落點。
           const bladeX=blade[0]*2,bladeShift=(hitY-ground)/scale+footY-blade[1];
           const split=crossX?(bladeX+mark)/2:1440;
           strip(a,bladeX,shoulder/2,gap,0,bladeShift);
