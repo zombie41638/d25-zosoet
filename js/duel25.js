@@ -2173,7 +2173,7 @@ function addCounterGuard(list,rm,source,seat){list.push({source,sourceMember:rm.
 const RIEN_REPLICA_ART_MS=3000;
 // 刀刃路徑以 GIF 原始像素與時間標記，左右出場共用同一條路徑。
 const MAT_COMBAT_ART={
-  valDisposal:{sound:VAL_DISPOSAL_SOUND,duration:6840,impact:1760,portraitScale:.68},
+  valDisposal:{sound:VAL_DISPOSAL_SOUND,duration:6840,impact:1720,firstSlash:[311,194],portraitScale:.68},
   matCounter:{sound:'assets/audio/sfx/characters/mat_counter.mp3',file:'assets/images/characters/mat/counter-2x.webp?v=costume',fallback:'assets/images/characters/mat/counter.gif',duration:3080,origin:[198,205],spriteHeight:101,portraitScale:.8,blade:[
     [720,306,205],[800,395,208],[1040,460,207],[1440,460,212],[1800,476,200],
     [2000,546,189],[2200,615,174],[2500,642,191],[3080,672,211]
@@ -2546,7 +2546,7 @@ function startValDisposalArt(event,scene,source,target){
     scene.updateTarget(scene.target);
     swing.className='mat-combat-swing enhanced val-disposal-swing';
     const width=innerWidth,height=innerHeight;
-    const density=Math.min(devicePixelRatio,3,Math.sqrt(8000000/(width*height)));
+    const density=Math.min(Math.max(2,devicePixelRatio),3,Math.sqrt(8000000/(width*height)));
     swing.width=Math.ceil(width*density);
     swing.height=Math.ceil(height*density);
     swing.style.cssText=`width:${width}px;height:${height}px`;
@@ -2566,7 +2566,7 @@ function startValDisposalArt(event,scene,source,target){
       // 跑位分成起手、第二刀與最後一段突進，各段沿用 GIF 的停頓。
       const first=approach*(.58*ease(0,440)+.12*ease(760,1200)+.30*ease(1640,1960));
       const second=advance*.32*ease(2120,2440);
-      const third=(advance*.68+push*.55)*(.43*ease(2880,3320)+.57*ease(4200,5360));
+      const third=(advance*.68+push*.55)*.43*ease(2880,3320);
       const motion=first+second+third;
       // 敵人的擊退取自這一幀的十字軌跡，兩段十字間保持定位。
       const knocked=push*knockback;
@@ -2590,16 +2590,19 @@ function startValDisposalArt(event,scene,source,target){
           destFrom+(a-from)*ratio,y,(b-a)*ratio,h/2);
         ctx.restore();
       };
-      if(crossX>footX){
-        const cross=crossX*2,gap=Math.max(1,(enemyX-actorX)*direction/scale);
-        const shoulder=Math.min(40,(cross-x)*.44,gap*.86);
-        const crossEdge=Math.min(24,(cross-x)*.25,gap*.54);
-        const a=x+shoulder,b=cross-crossEdge;
-        const shift=(target.y-ground)/scale+footY-crossY;
-        // 只調整人物與十字之間的刀光，讓十字中心貼住敵人中心。
+      // 第一刀早於紅十字一幀，先將刀光尖端對到同一個命中中心。
+      const firstSlash=at>=effect.impact&&at<effect.impact+40;
+      const [markX,markY]=firstSlash?effect.firstSlash:[crossX,crossY];
+      if(markX>footX){
+        const mark=markX*2,gap=Math.max(1,(enemyX-actorX)*direction/scale);
+        const shoulder=Math.min(40,(mark-x)*.44,gap*.86);
+        const edgeRadius=Math.min(24,(mark-x)*.25,gap*.54);
+        const a=x+shoulder,b=mark-edgeRadius;
+        const shift=(target.y-ground)/scale+footY-markY;
+        // 人物保留比例，只調整人物和命中點之間的刀光。
         strip(0,a,-footX,shoulder/2);
-        strip(a,b,shoulder/2,gap-crossEdge/2,0,shift);
-        strip(b,1440,gap-crossEdge/2,gap+(1440-cross)/2,shift);
+        strip(a,b,shoulder/2,gap-edgeRadius/2,0,shift);
+        strip(b,1440,gap-edgeRadius/2,gap+(1440-mark)/2,shift);
       }else{
         strip(0,1440,-footX,720-footX);
       }
