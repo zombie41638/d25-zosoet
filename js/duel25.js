@@ -2170,7 +2170,7 @@ const MAT_COMBAT_ART={
     [720,306,205],[800,395,208],[1040,460,207],[1440,460,212],[1800,476,200],
     [2000,546,189],[2200,615,174],[2500,642,191],[3080,672,211]
   ]},
-  matLaevateinn:{file:'laevateinn',duration:8920,origin:[65,205],spriteHeight:86,fadeAt:7320,blade:[
+  matLaevateinn:{file:'laevateinn',duration:8920,origin:[65,205],spriteHeight:86,fadeAt:7320,returnAt:8880,pushFraction:.55,blade:[
     [1200,274,195],[1600,274,214],[2000,273,207],[2960,271,205],[3480,365,204],
     [4000,403,205],[4400,499,200],[4800,541,194],[5200,528,202],
     [5600,596,185],[6400,625,185],[6800,713,167],[7320,755,140],[8920,755,140]
@@ -2417,7 +2417,7 @@ function startMatCombatArt(event,scene,source,target){
   const space=direction>0?innerWidth-target.x:target.x;
   const bladeTravel=effect.blade.at(-1)[1]-xHit;
   const scale=source.height/effect.spriteHeight;
-  const travelScale=Math.min(scale,Math.max(0,space-target.width/2)/bladeTravel);
+  const travelScale=Math.min(scale,Math.max(0,space-target.width/2)*(effect.pushFraction??1)/bladeTravel);
   const travel=x=>(x-xHit)*travelScale*direction;
   const flip=direction<0?' scaleX(-1)':'';
   const canvasAt=(point,x,y)=>{
@@ -2439,11 +2439,17 @@ function startMatCombatArt(event,scene,source,target){
     const options={duration:effect.duration,fill:'both'};
     // 放大人物後沿斬擊平移畫面，讓敵人的水平位移留在戰場可見範圍。
     const [anchorY,stageY]=event.kind==='matLaevateinn'?[effect.origin[1],source.y]:[yHit,target.y];
-    const swingFrames=effect.blade.map(([at,x])=>({
+    const home=canvasAt(effect.origin,source.x,source.y);
+    const swingFrames=effect.blade.filter(([at])=>at<(effect.returnAt??Infinity)).map(([at,x])=>({
       transform:canvasAt([x,anchorY],target.x+travel(x),stageY),
       offset:at/effect.duration,
     }));
-    swing.animate([{transform:canvasAt(effect.origin,source.x,source.y),offset:0},...swingFrames],options);
+    if(effect.returnAt){
+      // GIF 的最後一幀回到起點，同一幀把畫面對齊常駐立繪。
+      swingFrames.at(-1).easing='steps(1,end)';
+      swingFrames.push({transform:home,offset:effect.returnAt/effect.duration},{transform:home,offset:1});
+    }
+    swing.animate([{transform:home,offset:0},...swingFrames],options);
     enemy.animate([{transform:'none',offset:0},...effect.blade.map(([at,x])=>({
       offset:at/effect.duration,
       transform:`translateX(${travel(x)}px)`,
