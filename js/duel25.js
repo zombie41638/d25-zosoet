@@ -2173,7 +2173,7 @@ function addCounterGuard(list,rm,source,seat){list.push({source,sourceMember:rm.
 const RIEN_REPLICA_ART_MS=3000;
 // 刀刃路徑以 GIF 原始像素與時間標記，左右出場共用同一條路徑。
 const MAT_COMBAT_ART={
-  valDisposal:{file:'assets/images/characters/val/disposal-2x.webp?v=portrait',fallback:'assets/images/characters/val/disposal.gif',duration:6920,origin:[65,213],spriteHeight:59,
+  valDisposal:{sound:VAL_DISPOSAL_SOUND,file:'assets/images/characters/val/disposal-2x.webp?v=portrait',fallback:'assets/images/characters/val/disposal.gif',duration:6920,origin:[65,213],spriteHeight:59,
     portraitScale:.8,pushFraction:.55,returnAt:6560,returnX:58,
     // 角色腳下的座標。衝刺期間以腳下定位，十字出現後才改用命中特效定位。
     footing:[[0,65,242],[400,115,242],[880,186,242],[1200,205,242],[1640,190,242],
@@ -2196,7 +2196,7 @@ const MAT_COMBAT_ART={
       [664,1100,476,989,426,451,143],[664,968,2568,793,384,647,187],[664,0,1758,764,408,647,163],
     ]}
   },
-  matCounter:{file:'assets/images/characters/mat/counter-2x.webp?v=portrait',fallback:'assets/images/characters/mat/counter.gif',duration:3080,origin:[198,205],spriteHeight:101,portraitScale:.8,blade:[
+  matCounter:{sound:'assets/audio/sfx/characters/mat_counter.mp3',file:'assets/images/characters/mat/counter-2x.webp?v=portrait',fallback:'assets/images/characters/mat/counter.gif',duration:3080,origin:[198,205],spriteHeight:101,portraitScale:.8,blade:[
     [720,306,205],[800,395,208],[1040,460,207],[1440,460,212],[1800,476,200],
     [2000,546,189],[2200,615,174],[2500,642,191],[3080,672,211]
   ]},
@@ -2435,7 +2435,7 @@ function syncMatCombatArt(){
 }
 function queueMatCombatArt(event,source,target){
   if(matCombatScenes.has(event.sceneId))return;
-  if(!source||!target){if(event.kind==='valDisposal')playSfxAudio(VAL_DISPOSAL_SOUND);return}
+  if(!source||!target){const file=MAT_COMBAT_ART[event.kind].sound;if(file)playSfxAudio(file);return}
   const scene={slots:[`${event.source}:${event.sourceMember}`,`${event.seat}:${event.member}`],
     playing:false,timer:null,layer:null,finish(){
       clearTimeout(scene.timer);scene.layer?.remove();matCombatScenes.delete(event.sceneId);syncMatCombatArt();
@@ -2476,11 +2476,10 @@ function startMatCombatArt(event,scene,source,target){
   }
   enemy.style.cssText=`left:${target.x-target.width/2}px;top:${target.y-target.height/2}px;width:${target.width}px;height:${target.height}px`;
   enemy.src=target.url;
-  const sound=()=>{if(event.kind==='valDisposal')playSfxAudio(VAL_DISPOSAL_SOUND)};
+  const sound=()=>{if(effect.sound)playSfxAudio(effect.sound)};
   const fail=()=>{if(matCombatScenes.get(event.sceneId)===scene){scene.finish();sound()}};
   swing.onload=()=>{
     if(matCombatScenes.get(event.sceneId)!==scene)return;
-    sound();
     clearTimeout(scene.timer);
     layer.append(enemy,visual);document.body.appendChild(layer);scene.layer=layer;scene.playing=true;syncMatCombatArt();
     const options={duration:effect.duration,fill:'both'};
@@ -2512,6 +2511,9 @@ function startMatCombatArt(event,scene,source,target){
       swingFrames.push({transform:returnHome,offset:effect.returnAt/effect.duration},{transform:returnHome,offset:1});
     }
     const motion=visual.animate([{transform:home,offset:0},...swingFrames],options);
+    if(effect.sound)motion.ready.then(()=>{
+      if(matCombatScenes.get(event.sceneId)===scene)sound();
+    });
     if(cross){
       playValDisposalCross(effect,visual,swing,enemy,atlas,motion,push,crossEnd);
     }else{
@@ -3020,6 +3022,7 @@ const AUDIO_LEVELS={
   "assets/audio/sfx/characters/attack_tkt.mp3":{"gain":0.39355},
   "assets/audio/sfx/characters/attack_umb.mp3":{"gain":0.988553,"src":"assets/audio/normalized/attack_umb.mp3"},
   "assets/audio/sfx/characters/attack_val.mp3":{"gain":0.785236},
+  "assets/audio/sfx/characters/mat_counter.mp3":{"gain":0.342768},
   "assets/audio/sfx/characters/val_disposal.mp3":{"gain":0.416869},
   "assets/audio/sfx/characters/attack_verg.mp3":{"gain":0.60256},
   "assets/audio/sfx/characters/attack_xichun.mp3":{"gain":0.582103},
@@ -3275,7 +3278,10 @@ function syncBgm(){
   if(t||d25Bgm)playBgmAudio();
 }
 function playFx(L){
-  const cues=L.soundCues||[],quiet=!!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+  const cues=[...(L.soundCues||[])],quiet=!!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+  for(const event of L.combat||[]){
+    if(event.kind==='matCounter')cues.push({seat:event.source,file:MAT_COMBAT_ART.matCounter.sound,sceneId:event.sceneId,replaceAttack:true});
+  }
   const combat=scheduleCombatFx(L.combat,L.chars||room?.chars,quiet),healing=scheduleHealingFx(L.healing,combat);
   const matScenes=combat.filter(e=>e.fx==='matScene');
   if(matScenes.length){
@@ -3304,7 +3310,12 @@ function playFx(L){
     if(i===1&&room?.cfg.warden&&combat.some(e=>e.attackKind==='wardenExecution')||cues.some(e=>e.seat===i&&(e.replaceAttack||k==='sad'&&e.file!==sadSoundFile(2))))return;
     attackSfx(k||'default',L.weapons?L.weapons[i]:room.st?.[i]?.gun,L.firefuSounds?.[i]);
   });
-  cues.forEach(e=>{if(e.file===VAL_DISPOSAL_SOUND&&matScenes.some(scene=>scene.kind==='valDisposal'&&scene.source===e.seat))return;if((!e.fsfuSnipe&&!e.fsluUltimate)||quiet)(formSoundFiles.has(e.file)?playFormSound:playSfxAudio)(e.file)});if(!cues.some(e=>e.file===VAL_DISPOSAL_SOUND)&&(L.log||[]).some(x=>x.includes('發動')))sfx('skill');
+  cues.forEach(e=>{
+    if(matScenes.some(scene=>MAT_COMBAT_ART[scene.kind].sound===e.file&&
+      (e.sceneId?scene.sceneId===e.sceneId:scene.source===e.seat)))return;
+    if((!e.fsfuSnipe&&!e.fsluUltimate)||quiet)(formSoundFiles.has(e.file)?playFormSound:playSfxAudio)(e.file);
+  });
+  if(!cues.some(e=>e.file===VAL_DISPOSAL_SOUND)&&(L.log||[]).some(x=>x.includes('發動')))sfx('skill');
 }
 function d25AuraOf(i){
   const d=room&&room.d25&&room.d25[i];if(!d||!d.used)return null;
