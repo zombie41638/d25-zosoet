@@ -2173,7 +2173,7 @@ function addCounterGuard(list,rm,source,seat){list.push({source,sourceMember:rm.
 const RIEN_REPLICA_ART_MS=3000;
 // 刀刃路徑以 GIF 原始像素與時間標記，左右出場共用同一條路徑。
 const MAT_COMBAT_ART={
-  valDisposal:{sound:VAL_DISPOSAL_SOUND,duration:4880,impact:1760},
+  valDisposal:{sound:VAL_DISPOSAL_SOUND,duration:6840,impact:1760},
   matCounter:{sound:'assets/audio/sfx/characters/mat_counter.mp3',file:'assets/images/characters/mat/counter-2x.webp?v=costume',fallback:'assets/images/characters/mat/counter.gif',duration:3080,origin:[198,205],spriteHeight:101,portraitScale:.8,blade:[
     [720,306,205],[800,395,208],[1040,460,207],[1440,460,212],[1800,476,200],
     [2000,546,189],[2200,615,174],[2500,642,191],[3080,672,211]
@@ -2411,14 +2411,34 @@ function syncMatCombatArt(){
     art.classList.toggle('mat-combat-hidden',hidden.has(art.closest('[data-damage-target]').dataset.damageTarget));
   });
 }
+let valDisposalPreview;
 function queueMatCombatArt(event,source,target){
+  const preview=event.kind==='valDisposal'&&!event.preview?valDisposalPreview:null;
+  if(preview&&preview.source===event.source&&event.sceneId.startsWith(`${preview.round}:valDisposal:`)){
+    valDisposalPreview=null;
+    matCombatScenes.delete(preview.id);
+    preview.id=event.sceneId;
+    Object.assign(preview.event,event,{preview:false});
+    preview.slots=[`${event.source}:${event.sourceMember}`,`${event.seat}:${event.member}`];
+    if(target)preview.target=target;
+    preview.updateTarget(preview.target);
+    matCombatScenes.set(preview.id,preview);
+    syncMatCombatArt();
+    return;
+  }
   if(matCombatScenes.has(event.sceneId))return;
-  if(!source||!target){const file=MAT_COMBAT_ART[event.kind].sound;if(file)playSfxAudio(file);return}
-  const scene={slots:[`${event.source}:${event.sourceMember}`,`${event.seat}:${event.member}`],
-    playing:false,timer:null,layer:null,finish(){
-      clearTimeout(scene.timer);scene.layer?.remove();matCombatScenes.delete(event.sceneId);syncMatCombatArt();
+  if(!source||!target){const file=MAT_COMBAT_ART[event.kind].sound;if(file&&!event.preview)playSfxAudio(file);return}
+  const scene={id:event.sceneId,source:event.source,round:room?.round,event,target,
+    slots:[`${event.source}:${event.sourceMember}`,`${event.seat}:${event.member}`],
+    playing:false,timer:null,layer:null,updateTarget(){},
+    finish(){
+      clearTimeout(scene.timer);scene.layer?.remove();matCombatScenes.delete(scene.id);
+      if(valDisposalPreview===scene)valDisposalPreview=null;
+      if(event.preview&&scene.audio){scene.audio.pause();activeSfx.delete(scene.audio)}
+      syncMatCombatArt();
     }};
-  matCombatScenes.set(event.sceneId,scene);
+  matCombatScenes.set(scene.id,scene);
+  if(event.preview)valDisposalPreview=scene;
   const start=event.kind==='valDisposal'?startValDisposalArt:startMatCombatArt;
   if(event.delay)scene.timer=setTimeout(()=>start(event,scene,source,target),event.delay);
   else start(event,scene,source,target);
@@ -2427,40 +2447,62 @@ const VAL_DISPOSAL_DIR='assets/images/characters/val/';
 let valDisposalAssets;
 function preloadValDisposal(){
   if(!valDisposalAssets){
-    valDisposalAssets=Promise.all([
-      fetch(VAL_DISPOSAL_DIR+'disposal-pace.json').then(response=>response.ok?response.json():null),
-      ...[0,1].map(index=>{
-        const sheet=new Image();
-        sheet.src=VAL_DISPOSAL_DIR+`disposal-pace-${index}.webp?v=costume`;
-        return sheet.decode().then(()=>sheet);
+    const assets={opening:null,rest:null,sheets:[]};
+    const phase=(name,indices)=>Promise.all([
+      fetch(VAL_DISPOSAL_DIR+`disposal-full-${name}.json`).then(response=>{
+        if(!response.ok)throw Error('Disposal frame data unavailable');
+        return response.json();
       }),
-    ]).catch(()=>null);
+      ...indices.map(index=>{
+        const sheet=new Image();
+        sheet.fetchPriority=index===0?'high':'low';
+        sheet.src=VAL_DISPOSAL_DIR+`disposal-full-${index}.webp`;
+        return sheet.decode().then(()=>{assets.sheets[index]=sheet});
+      }),
+    ]).then(([frames])=>assets[name]=frames).catch(()=>null);
+    assets.openingReady=phase('opening',[0]);
+    assets.restReady=phase('rest',[1,2]);
+    valDisposalAssets=assets;
   }
   return valDisposalAssets;
 }
+function previewValDisposal(seat){
+  if(valDisposalPreview||window.matchMedia?.('(prefers-reduced-motion: reduce)').matches)return;
+  const enemy=battleOpponent(room,seat),sourceMember=room.act?.[seat]??-1,member=room.act?.[enemy]??-1;
+  const slot=(i,m)=>matFighterArt(document.querySelector(`#app [data-damage-target="${i}:${m}"]`));
+  queueMatCombatArt({kind:'valDisposal',seat:enemy,source:seat,sourceMember,member,
+    sceneId:`${room.round}:valDisposal:preview:${seat}`,preview:true},slot(seat,sourceMember),slot(enemy,member));
+}
 function startValDisposalArt(event,scene,source,target){
-  const effect=MAT_COMBAT_ART.valDisposal;
-  const fail=()=>{if(matCombatScenes.get(event.sceneId)===scene){scene.finish();playSfxAudio(effect.sound)}};
+  const effect=MAT_COMBAT_ART.valDisposal,assets=preloadValDisposal();
+  const fail=()=>{
+    if(matCombatScenes.get(scene.id)!==scene)return;
+    scene.finish();
+    if(!event.preview&&!scene.audio)playSfxAudio(effect.sound);
+  };
   scene.timer=setTimeout(fail,3500);
-  preloadValDisposal().then(assets=>{
-    if(matCombatScenes.get(event.sceneId)!==scene)return;
-    if(!assets?.[0]){fail();return}
-    const [frames,...sheets]=assets,direction=target.x<source.x?-1:1;
+  const start=()=>{
+    if(matCombatScenes.get(scene.id)!==scene)return;
+    if(!assets.opening){fail();return}
     const scale=source.height/59*.8,ground=source.y+source.height/2;
-    const distance=Math.max(0,(target.x-source.x)*direction);
-    const approach=Math.max(0,distance-Math.min(distance*.33,source.height*.78));
-    const space=direction>0?innerWidth-target.x:target.x;
-    const push=event.won?Math.max(Math.max(0,space-target.width/2)*.55,
-      Math.min(space*.35,target.width*.26)):0;
-    const advance=Math.min(Math.max(0,distance-approach)*.52,source.height*.40);
     const layer=document.createElement('div'),enemy=new Image(),swing=document.createElement('canvas');
     const ctx=swing.getContext('2d');
     if(!ctx){fail();return}
     layer.className='mat-combat-scene';
     layer.setAttribute('aria-hidden','true');
     enemy.className='mat-combat-target';
-    enemy.style.cssText=`left:${target.x-target.width/2}px;top:${target.y-target.height/2}px;width:${target.width}px;height:${target.height}px`;
-    enemy.src=target.url;
+    let direction,approach,space,advance;
+    scene.updateTarget=next=>{
+      target=next||target;
+      direction=target.x<source.x?-1:1;
+      const distance=Math.abs(target.x-source.x);
+      approach=Math.max(0,distance-Math.min(distance*.33,source.height*.78));
+      space=direction>0?innerWidth-target.x:target.x;
+      advance=Math.min(Math.max(0,distance-approach)*.52,source.height*.40);
+      enemy.style.cssText=`left:${target.x-target.width/2}px;top:${target.y-target.height/2}px;width:${target.width}px;height:${target.height}px`;
+      if(enemy.getAttribute('src')!==target.url)enemy.src=target.url;
+    };
+    scene.updateTarget(scene.target);
     swing.className='mat-combat-swing enhanced val-disposal-swing';
     const density=Math.min(2,devicePixelRatio),width=innerWidth,height=innerHeight;
     swing.width=Math.ceil(width*density);
@@ -2469,34 +2511,48 @@ function startValDisposalArt(event,scene,source,target){
     layer.append(enemy,swing);
     clearTimeout(scene.timer);
     document.body.appendChild(layer);scene.layer=layer;scene.playing=true;syncMatCombatArt();
-    let started;
+    let started,waiting=false;
     const draw=now=>{
       if(!layer.isConnected)return;
       if(started===undefined){
-        started=now;playSfxAudio(effect.sound);
-        scene.timer=setTimeout(scene.finish,effect.duration+100);
+        started=now;scene.audio=playSfxAudio(effect.sound);
+        scene.timer=setTimeout(scene.finish,effect.duration+3500);
       }
-      const at=now-started;
+      let at=now-started;
+      // 先播起手，命中前再等房主確認與後段影格。
+      if(at>=effect.impact&&(event.preview||!assets.rest)){
+        at=effect.impact-1;
+        started=now-at;
+        if(!waiting)scene.audio?.pause();
+        waiting=true;
+      }else if(waiting){
+        if(activeSfx.has(scene.audio))scene.audio.play().catch(()=>{});
+        waiting=false;
+      }
       if(at>=effect.duration){scene.finish();return}
       const progress=(from,to)=>Math.max(0,Math.min(1,(at-from)/(to-from)));
       // 角色只向前。十字和敵人在相同時間、相同水平位置對位。
+      const push=event.won?Math.max(Math.max(0,space-target.width/2)*.55,
+        Math.min(space*.35,target.width*.26)):0;
       const motion=approach*progress(0,effect.impact)+(advance+push*.55)*progress(effect.impact,effect.duration);
-      const knocked=push*(.24*progress(effect.impact,2380)+.22*progress(2380,3400)+
-        .15*progress(3400,4240)+.39*progress(4240,4680));
+      const knocked=push*(.24*progress(effect.impact,2380)+.22*progress(2380,4160)+
+        .15*progress(4160,5200)+.39*progress(5200,5640));
       const actorX=source.x+direction*motion,enemyX=target.x+direction*knocked;
       enemy.style.transform=`translateX(${direction*knocked}px)`;
-      const [sheet,sx,sy,w,h,left,top,footX,footY,crossX]=frames[Math.floor(at/40)];
+      const index=Math.floor(at/40),opening=assets.opening.length;
+      const frame=index<opening?assets.opening[index]:assets.rest[index-opening];
+      const [sheet,sx,sy,w,h,left,top,footX,footY,crossX]=frame;
       ctx.setTransform(density,0,0,density,0,0);
       ctx.clearRect(0,0,width,height);
       ctx.translate(actorX,ground);
       ctx.scale(direction*scale,scale);
-      ctx.globalAlpha=1-progress(4760,effect.duration);
+      ctx.globalAlpha=1-progress(6720,effect.duration);
       const x=footX*2,y=top/2-footY;
       const strip=(from,to,destFrom,destTo)=>{
         const a=Math.max(left,from),b=Math.min(left+w,to);
         if(b<=a)return;
         const ratio=(destTo-destFrom)/(to-from);
-        ctx.drawImage(sheets[sheet],sx+a-left,sy,b-a,h,
+        ctx.drawImage(assets.sheets[sheet],sx+a-left,sy,b-a,h,
           destFrom+(a-from)*ratio,y,(b-a)*ratio,h/2);
       };
       if(crossX>footX){
@@ -2514,7 +2570,10 @@ function startValDisposalArt(event,scene,source,target){
       requestAnimationFrame(draw);
     };
     requestAnimationFrame(draw);
-  });
+  };
+  if(assets.opening)start();
+  else assets.openingReady.then(start);
+  assets.restReady.then(frames=>{if(!frames)fail()});
 }
 function startMatCombatArt(event,scene,source,target){
   const effect=MAT_COMBAT_ART[event.kind], [,xHit,yHit]=effect.blade[0], direction=target.x<source.x?-1:1;
@@ -3027,7 +3086,7 @@ const AUDIO_LEVELS={
   "assets/audio/sfx/characters/attack_val.mp3":{"gain":0.785236},
   "assets/audio/sfx/characters/mat_counter.mp3":{"gain":0.342768},
   "assets/audio/sfx/characters/mat_laevateinn.mp3":{"gain":0.467735},
-  "assets/audio/sfx/characters/val_disposal.mp3":{"gain":0.416869,"src":"assets/audio/sfx/characters/val_disposal_paced.mp3"},
+  "assets/audio/sfx/characters/val_disposal.mp3":{"gain":0.416869},
   "assets/audio/sfx/characters/attack_verg.mp3":{"gain":0.60256},
   "assets/audio/sfx/characters/attack_xichun.mp3":{"gain":0.582103},
   "assets/audio/sfx/characters/attack_yisang.mp3":{"gain":0.623735},
@@ -3071,6 +3130,7 @@ function playSfxAudio(file,fallback){
   try{const a=new Audio(audioSource(file));let failed=false;activeSfx.set(a,file);a.volume=sfxVol*audGain(file);
     const fail=error=>{if(failed)return;failed=true;activeSfx.delete(a);try{a.pause()}catch(e){}if(fallback&&sfxOn&&sfxVol>0)fallback(error)};
     a.onended=()=>activeSfx.delete(a);a.onerror=fail;a.play().catch(fail);
+    return a;
   }catch(e){if(fallback&&sfxOn&&sfxVol>0)fallback(e)}
 }
 const formSoundFiles=new Set([SORA_CHANGE_SOUND,ALBINA_CHANGE_SOUND]);
@@ -3635,6 +3695,10 @@ function triggerD25(sid){
     if(!fsfuSnipeTarget(room,s,target))return;
   }
   dismissD25Banner();
+  if(room.chars[s]==='val'&&sid===1&&room.d25?.[s]?.ready&&!room.d25[s].used&&
+    timeActionOpen(room,s)&&(test||isHost||hostConn?.open)){
+    previewValDisposal(s);
+  }
   db.doc(`rooms/${code}/moves/u25_${room.round}_${s}`).set({skill:sid,...(target?{target}:{})});
 }
 
