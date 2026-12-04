@@ -289,21 +289,31 @@ function albinaImmersionTargets(r,i){
   if(!s||r.chars[i]!=='albina'||r.phase!=='play'||r.status!=='playing'||!r.pair.includes(i)||r.hp[i]<=0||
     !albinaFascia(s)||livingMaterials('albina',s)<1||r.round<(s.albinaImmersionReady||0)||
     s.sealT>0||s.stun>0||kiraCardLocked(r,i)||moves[r.round+'_'+i]||envSilent(r)||!timeActionOpen(r,i))return [];
-  return alliedSeats(r,i).filter(j=>r.hp[j]>0&&RING_MATERIAL_CAPS[r.chars[j]]);
+  return albinaImmersionMembers(r,i).map(m=>m.k<0?m.i:`${m.i}:${m.k}`);
 }
-function applyAlbinaImmersion(r,i,j,soundCues=[]){
-  const own=r.st[i],target=r.st[j],c=r.chars[j],self=i===j,limit=self?3:2;
+function albinaImmersionMembers(r,i){
+  const allies=alliedSeats(r,i);
+  return environmentMembers(r).filter(m=>allies.includes(m.i)&&RING_MATERIAL_CAPS[m.c]);
+}
+function albinaImmersionMember(r,i,key){
+  return albinaImmersionMembers(r,i).find(m=>(m.k<0?m.i:`${m.i}:${m.k}`)===key);
+}
+function applyAlbinaImmersion(r,i,key,soundCues=[]){
+  const member=albinaImmersionMember(r,i,key);
+  if(!member)return [];
+  const {i:j,k,c,st:target}=member,own=r.st[i],self=i===j&&k<0,limit=self?3:2;
+  const name=k<0?r.seats[j].name:`${r.seats[j].name} 的後備 ${CHARS[c].n}`;
   own.albinaFascia=true;
   own.lm=livingMaterials('albina',own)-1;
   own.albinaImmersionReady=r.round+2;
   target.materialCapBonus=(target.materialCapBonus||0)+limit;
   const hadWork=ringWorks[c](target),gain=addLivingMaterials(c,target,self?2:1);
   if(c==='ring'&&target.ringAesthetic&&gain>0){
-    r.hp[j]=healedHp(r.hp[j],characterMaxHp(r,j,c,target),envHeal(r,healingGain(target,gain)),c,target);
+    setEnvironmentHp(r,member,healedHp(member.hp,characterMaxHp(r,j,c,target),envHeal(r,healingGain(target,gain)),c,target));
   }
-  const log=[`${r.seats[i].name} 發動【${ALBINA_IMMERSION}】消耗1層活體材料，${r.seats[j].name} 的活體材料上限＋${limit}，獲得${gain}層`];
+  const log=[`${r.seats[i].name} 發動【${ALBINA_IMMERSION}】消耗1層活體材料，${name} 的活體材料上限＋${limit}，獲得${gain}層`];
   if(!hadWork&&ringWorks[c](target)){
-    log.push(`${r.seats[j].name} 獲得〔作品名-${c==='ring'?'提比婭':'法西婭'}〕`);
+    log.push(`${name} 獲得〔作品名-${c==='ring'?'提比婭':'法西婭'}〕`);
     if(c==='albina')soundCues.push({seat:j,file:ALBINA_CHANGE_SOUND});
   }
   return log;
@@ -311,15 +321,20 @@ function applyAlbinaImmersion(r,i,j,soundCues=[]){
 function albinaImmersionUI(i){
   const targets=albinaImmersionTargets(room,i);
   if(!targets.length)return '';
-  return `<label>創作對象<select id="albina-immersion-target">${targets.map(j=>`<option value="${j}">${j===i?'自身':esc(room.seats[j].name+' · '+CHARS[room.chars[j]].n)}</option>`).join('')}</select></label><button type="button" onclick="playAlbinaImmersion()">${ALBINA_IMMERSION}</button>`;
+  return `<label>創作對象<select id="albina-immersion-target">${targets.map(key=>{
+    const {i:j,k,c}=albinaImmersionMember(room,i,key);
+    return `<option value="${key}">${j===i&&k<0?'自身':esc(room.seats[j].name+' · '+CHARS[c].n+(k>=0?'（後備）':''))}</option>`;
+  }).join('')}</select></label><button type="button" onclick="playAlbinaImmersion()">${ALBINA_IMMERSION}</button>`;
 }
 function playAlbinaImmersion(){
-  const i=rd(),target=Number(document.getElementById('albina-immersion-target')?.value);
+  const i=rd(),value=document.getElementById('albina-immersion-target')?.value;
+  if(!value)return;
+  const target=value.includes(':')?value:Number(value);
   if(!albinaImmersionTargets(room,i).includes(target)||battleObservationActive()||wardenPaused()||wardenJudgmentArmed()||isoPending()||valorantShopPending()||mirrorPending()||environmentTradePending())return;
   db.doc(`rooms/${code}/moves/s${room.round}_${i}`).set({s:1,albinaImmersion:target});
 }
 CHARS.albina={n:'阿爾比娜',t:'環指子輩・環指人體派學徒',f:'bus',d25Bgm:'ring',
-  d:'【活體材料】梅花命中扣敵方最大生命1，成功斷補固定扣3，按實際扣除量取得等量材料。上限6，每3層給予1強壯。【保護與抑制用甲冑】開場〔鐵處女〕提供守護5與虛弱5。材料首次達5層時永久解除甲冑並獲得〔作品名-法西婭〕與〔創作沉浸〕。法西婭使梅花命中扣除的最大生命加倍，並使黑桃命中扣除1點最大生命及具備斷補能力；成功斷補固定扣3。【創作沉浸】每隔2回合可消耗1層材料，使在場的環指人體派友軍材料上限＋2、材料＋1；對自身改為上限＋3、材料＋2。【以人體奏響的旋律】同隊卡利斯托可互收溢出材料。若隊友能活著承受致死一擊，便可轉移給隊友，含後備。追傷由原目標承受。',
+  d:'【活體材料】梅花命中扣敵方最大生命1，成功斷補固定扣3，按實際扣除量取得等量材料。上限6，每3層給予1強壯。【保護與抑制用甲冑】開場〔鐵處女〕提供守護5與虛弱5。材料首次達5層時永久解除甲冑並獲得〔作品名-法西婭〕與〔創作沉浸〕。法西婭使梅花命中扣除的最大生命加倍，並使黑桃命中扣除1點最大生命及具備斷補能力；成功斷補固定扣3。【創作沉浸】每隔2回合可消耗1層材料，使存活的環指人體派友軍（含後備）材料上限＋2、材料＋1；對自身改為上限＋3、材料＋2。【以人體奏響的旋律】同隊卡利斯托可互收溢出材料。若隊友能活著承受致死一擊，便可轉移給隊友，含後備。追傷由原目標承受。',
   d25Skills:[
     {id:1,name:ALBINA_RELEASE,type:'輔助型',desc:'對目前對手使用。對手最大生命×0.33，自身最大生命×1.33，不獲得活體材料。',can:(r,i)=>albinaOpponent(r,i)!==undefined,instantFx:albinaRelease},
     {id:2,name:ALBINA_INSPIRATION,type:'輔助型',desc:'目前對手獲得等同已扣除最大生命的易損，持續1個參戰回合。',can:(r,i)=>albinaOpponent(r,i)!==undefined,instantFx:albinaInspiration}
@@ -405,7 +420,7 @@ const kiraMatMember=(r,i)=>environmentMembers(r).find(m=>m.i===i&&m.c==='mat');
 const fingerRevengeTotal=r=>environmentMembers(r).reduce((n,m)=>n+Object.entries(m.st.fingerRevenge||{}).reduce((a,[side,v])=>a+Math.min(v,middleFingerCount(r,+side)*2),0),0);
 const kiraSoundFile=n=>`assets/audio/sfx/characters/attack_kira${n}.mp3.MP3`;
 const kiraArt=s=>(s?.kiraHeat||0)>=2?'kira3':'kira1';
-CHARS.teaflower={n:'冬柏',t:'',f:'bus',img:'teaflower',sfx:'teaflower',d:'【綻放E.G.O::山茶花】每隔一次自身參戰回合，可將本次出牌轉為同點數梅花。梅花攻擊命中，或成功反擊敵方梅花時，在對方一張尚未標記的梅花牌上施加1層〔開花〕，自身原始牌面為J、Q、K時改為2層；每張牌限一次、每名對手最多5層，無可用梅花時隨機將一張未標記手牌轉成梅花。標記牌消耗（包含出牌、換牌）而未造成傷害時，標記轉移；成功造成傷害則移除，冬柏獲得1層【落英繽紛】（上限6，每2層虛弱1）。滿6層時可消耗3層發動【水流花謝】，本回合禁止目前對手打出梅花。若手牌全被禁止，系統隨機出牌。【春風爛漫】出牌前主動引爆目前對手所有開花，當回合：1層虛弱2；2層再易損2；3層另受最低標記牌點數+2固定傷害；4層改為最高點數+5固定傷害；5層受固定5點傷害並進入〔盛放〕，本回合空過且任何傷害保留至少1血。【九人會】開局同隊李箱（鏡世界觀測）取得〔九人會-冬柏〕，所有正常治療額外回復2血。25絕技：【盛開的內心】（任何傷害皆可標記；標記牌失敗消耗另受該牌牌面點數傷害，此追加傷害不再疊開花）、【馥郁芬芳】（3層以上引爆傷害改為所有標記牌牌面點數總和，其他狀態照常）。所有引爆傷害皆固定，不受強壯、虛弱、易損、守護或減傷等數值增減影響；護盾及保命照常。',
+CHARS.teaflower={n:'冬柏',t:'',f:'bus',img:'teaflower',sfx:'teaflower',d:'【綻放E.G.O::山茶花】每隔一次自身參戰回合，可將本次出牌轉為同點數梅花。梅花攻擊命中，或成功反擊敵方梅花時，在對方一張尚未標記的梅花牌上施加1層〔開花〕，自身原始牌面為J、Q、K時改為2層；每張牌限一次、每名對手最多5層，無可用梅花時隨機將一張未標記手牌轉成梅花。標記牌消耗（包含出牌、換牌）而未造成傷害時，標記轉移；成功造成傷害則移除，冬柏獲得1層【落英繽紛】（上限6，每2層虛弱1）。至少3層即可消耗3層發動【水流花謝】，本回合禁止目前對手打出梅花，冷卻2次自身參戰回合。若手牌全被禁止，系統隨機出牌。【春風爛漫】出牌前主動引爆目前對手所有開花，當回合：1層虛弱2；2層再易損2；3層另受最低標記牌點數+2固定傷害；4層改為最高點數+5固定傷害；5層受固定5點傷害並進入〔盛放〕，本回合空過且任何傷害保留至少1血。【九人會】開局同隊李箱（鏡世界觀測）取得〔九人會-冬柏〕，所有正常治療額外回復2血。25絕技：【盛開的內心】（任何傷害皆可標記；標記牌失敗消耗另受該牌牌面點數傷害，此追加傷害不再疊開花）、【馥郁芬芳】（3層以上引爆傷害改為所有標記牌牌面點數總和，其他狀態照常）。所有引爆傷害皆固定，不受強壯、虛弱、易損、守護或減傷等數值增減影響；護盾及保命照常。',
   ss:{n:'春風爛漫',cost:0,repeat:true,can:(r,i)=>r.chars[i]==='teaflower'&&r.pair.includes(i)&&r.hp[i]>0&&!moves[r.round+'_'+i]&&teaBlooms(r,battleOpponent(r,i)).length>0,
     fx:(r,i)=>{const next=resolve(r,{},null,null,null,{teaflowerSpring:i}),result=next.instantResult;delete next.instantResult;Object.assign(r,next);r.instantFx={id:(r.instantFx?.id||0)+1,seat:i,chars:[...r.chars],...result};return result.log.join('；');}},
   d25Skills:[
@@ -471,11 +486,13 @@ const teaClubAvailable=(r,i)=>r.chars[i]==='teaflower'&&!envSilent(r)&&!(r.st[i]
 function teaWaterAvailable(r,i){
   if(r?.status!=='playing'||r.phase!=='play'||r.chars[i]!=='teaflower'||!r.pair.includes(i)||r.hp[i]<=0||envSilent(r)||moves[r.round+'_'+i])return false;
   const st=r.st[i],target=battleOpponent(r,i);
-  return target!==undefined&&r.hp[target]>0&&!teaClubBanned(r,target)&&!st.sealT&&!st.stun&&!(st.san<=-45)&&(st.teaPetals||0)>=6;
+  return target!==undefined&&r.hp[target]>0&&!teaClubBanned(r,target)&&!st.sealT&&!st.stun&&!(st.san<=-45)&&(st.teaPetals||0)>=3&&!(st.teaWaterCd>0);
 }
 function applyTeaWater(r,i){
   const target=battleOpponent(r,i);
   r.st[i].teaPetals-=3;
+  r.st[i].teaWaterCd=2;
+  r.st[i].teaWaterUsedRound=r.round;
   r.teaClubBan={...r.teaClubBan,[target]:r.round};
   return [`${r.seats[i].name} 消耗3層〔落英繽紛〕發動【水流花謝】，${r.seats[target].name} 本回合禁出梅花`];
 }
@@ -2089,7 +2106,35 @@ const nutMax=()=>Math.round(room.cfg.hp*1.2);
 const canCancel=i=>!battleObservationActive()&&room.status==='playing'&&room.phase==='play'&&!mirrorPending()&&!environmentTradePending()&&!!room.team&&!!pendSw(i)&&room.hp[i]>0&&(test||i===rd());
 function cancelSw(i){if(canCancel(i))db.doc(`rooms/${code}/moves/w${room.round}_${i}`).set({to:-1})}
 function resv(i,pos){if(!room.team)return'';const pend=pendSw(i);
-  return`<div class="resv ${pos}">${room.team[i].map((m,k)=>k===room.act[i]?'':`<div data-damage-target="${i}:${k}" class="rchip ${m.dead?'dead':''} ${m.c==='nut'?'nutc':''} ${pend&&pend.to===k?'pend':''}" title="${esc(CHARS[m.c].n)}${m.dead?'（已倒下）':'｜HP '+m.hp+(m.c==='nut'?' / '+nutMax():'')}${m.c==='jia_qiu'?'｜'+(m.st.notExpecting?'不再期待（強壯+20）'+(m.st.timeUpTurns>0?'｜剩'+m.st.timeUpTurns+'回合':''):'期待×'+(m.st.expectation||0))+(m.st.egoStanding?'｜綻放EGO：而立（強壯+1、指定單方面攻擊+2）':'')+(m.st.shield?'｜護盾×'+m.st.shield:''):''}${m.c==='xichn'?'｜待×'+(m.st.xichnWait||0)+'｜切磋琢春 '+xichnStages(m.st).join('／')+'｜余桓'+(m.st.xichnYuhuanUsed?'已使用':'可用'):''}${(m.st.rupture||0)?'｜破裂×'+m.st.rupture:''}${m.c==='zilu'&&(m.st.ziluStrong||0)?'｜強壯×'+m.st.ziluStrong:''}${pend&&pend.to===k&&canCancel(i)?'｜點擊取消換人':''}" ${canSw(i,k)?`draggable="true" ondragstart="event.dataTransfer.setData('text/plain','${k}')"`:''} ${(canSw(i,k)||(pend&&pend.to===k&&canCancel(i)))?`onclick="clickSw(${i},${k})"`:''}><img src="${charArtSrc(imgK(m.c,m.st,m.hp),pos)}" data-k="${imgK(m.c,m.st,m.hp)}" data-p="${pos}" data-s="0" onerror="imgFb(this)"><span>${CHARS[m.c].n}${m.c==='nut'?'<br>❤'+Math.max(0,m.hp)+'/'+nutMax():''}</span>${environmentTargetFxUI(i,k)}</div>`).join('')}</div>`}
+  return`<div class="resv ${pos}">${room.team[i].map((m,k)=>k===room.act[i]?'':`<div data-damage-target="${i}:${k}" class="rchip ${m.dead?'dead':''} ${m.c==='nut'?'nutc':''} ${pend&&pend.to===k?'pend':''}" title="${esc(CHARS[m.c].n)}${m.dead?'（已倒下）':'｜HP '+m.hp+(m.c==='nut'?' / '+nutMax():'')}${m.c==='jia_qiu'?'｜'+(m.st.notExpecting?'不再期待（強壯+20）'+(m.st.timeUpTurns>0?'｜剩'+m.st.timeUpTurns+'回合':''):'期待×'+(m.st.expectation||0))+(m.st.egoStanding?'｜綻放EGO：而立（強壯+1、指定單方面攻擊+2）':'')+(m.st.shield?'｜護盾×'+m.st.shield:''):''}${m.c==='xichn'?'｜待×'+(m.st.xichnWait||0)+'｜切磋琢春 '+xichnStages(m.st).join('／')+'｜余桓'+(m.st.xichnYuhuanUsed?'已使用':'可用'):''}${(m.st.rupture||0)?'｜破裂×'+m.st.rupture:''}${m.c==='zilu'&&(m.st.ziluStrong||0)?'｜強壯×'+m.st.ziluStrong:''}${pend&&pend.to===k&&canCancel(i)?'｜可取消換人':''}" role="button" tabindex="0" aria-haspopup="dialog" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();showReserveStatus(${i},${k})}" ${canSw(i,k)?`draggable="true" ondragstart="event.dataTransfer.setData('text/plain','${k}')"`:''} onclick="showReserveStatus(${i},${k})"><img src="${charArtSrc(imgK(m.c,m.st,m.hp),pos)}" data-k="${imgK(m.c,m.st,m.hp)}" data-p="${pos}" data-s="0" onerror="imgFb(this)"><span>${CHARS[m.c].n}${m.c==='nut'?'<br>❤'+Math.max(0,m.hp)+'/'+nutMax():''}</span>${environmentTargetFxUI(i,k)}</div>`).join('')}</div>`}
+function reserveStatusContent(i,k){
+  const m=room?.team?.[i]?.[k];
+  if(!m||room.act[i]===k)return '';
+  const name=esc(CHARS[m.c].n),hp=`${Math.max(0,m.hp)} / ${characterMaxHp(room,i,m.c,m.st)}`;
+  const pending=pendSw(i)?.to===k&&canCancel(i);
+  const swap=(pending||canSw(i,k))?`<button type="button" onclick="this.closest('dialog').close();clickSw(${i},${k})">${pending?'取消換人':'換上此角色'}</button>`:'';
+  return `<header><strong id="reserve-status-title">${name}</strong><span>${m.dead?'已倒下':'生命 '+hp}</span></header>${combatStatusUI(i,m)}<footer>${swap}<button type="button" onclick="this.closest('dialog').close()">關閉</button></footer>`;
+}
+function syncReserveStatus(){
+  const panel=document.getElementById('reserve-status-panel');
+  if(!panel)return;
+  const content=code===panel.dataset.room&&String(room?.roundBase)===panel.dataset.roundBase?reserveStatusContent(+panel.dataset.seat,+panel.dataset.member):'';
+  if(!content)panel.close();
+  else if(content!==panel.reserveStatusContent){panel.reserveStatusContent=content;panel.innerHTML=content}
+}
+function showReserveStatus(i,k){
+  const content=reserveStatusContent(i,k);
+  if(!content||document.getElementById('reserve-status-panel'))return;
+  const panel=document.createElement('dialog');
+  panel.id='reserve-status-panel';
+  panel.setAttribute('aria-labelledby','reserve-status-title');
+  Object.assign(panel.dataset,{room:code,roundBase:room.roundBase,seat:i,member:k});
+  panel.reserveStatusContent=content;
+  panel.innerHTML=content;
+  panel.addEventListener('close',()=>panel.remove(),{once:true});
+  document.body.appendChild(panel);
+  panel.showModal();
+}
 function teamInfo(i){if(!room.team)return'';const pend=pendSw(i),nt=nutOf(i),pvz=room.team[i].filter(m=>isPvz(m.c)).map(m=>m.c==='wood'?`🔥火炬×${m.st.torchUses||0}`:m.c==='sunflower'?`☀陽光×${m.st.sun||0}`:`🥜高堅果 ${m.dead?'倒下':'守護中 '+Math.max(0,m.hp)+'/'+nutMax()}`).join('｜');
   return`<div class="mut">換人 ${unlimitedWardenSwaps(room,i)?'∞':room.swapsLeft[i]>2?room.swapsLeft[i]+'次':room.swapsLeft[i]+'/2'}${pend?'｜⏳下回合換上 '+CHARS[room.team[i][pend.to].c].n+(canCancel(i)?'（點擊出戰角色可取消）':''):''}｜存活 ${room.team[i].filter(m=>!m.dead).length}/${room.team[i].length}${pvz?'｜'+pvz:''}</div>`}
 function dropSw(e,i){e.preventDefault();const k=+e.dataTransfer.getData('text/plain');if(canSw(i,k))requestSwap(i,k)}
@@ -3067,8 +3112,8 @@ function cpBar(i){const k=room.chars&&room.chars[i];if(!k||!CHARS[k]||!room.st)r
   const has=CHARS[k].f==='trails'||(room.team&&room.team[i].some(m=>!m.dead&&CHARS[m.c].f==='trails'));if(!has)return'';
   const cp=Math.min(200,cpOf(i));return`<div class="cpt">CP ${cp} / 200${CHARS[k].f==='trails'?'':'（隊伍保留）'}</div><div class="bar cpbar"><i style="width:${cp/2}%"></i></div>`}
 function environmentStatusTxt(i){const s=room.st?.[i],U=room.env?.ultimatums?.[i];if(!s)return'';return (room.env?.advances?.[i]||[]).map(a=>`<span title="自己出戰三次後回復10點生命；換人保留，旁觀不倒數。">🩸預支・剩${a.left}次出戰</span>`).join('　')+(s.bombs||[]).map(b=>`<span title="持有角色出戰才倒數，後備及旁觀暫停；傳遞不重置倒數。">💣炸彈剩${b.left}次出戰</span>`).join('　')+(U?`<span title="兩次自己出戰內未打出標記牌，失去4點生命。">📜最後通牒 ${cs(U.card)}・剩${U.left}次出戰</span>`:'')}
-function stTxt(i){if(!room.st)return'';if(envSilent(room))return environmentStatusTxt(i)+'<span title="主動技、被動、陣營與附加狀態暫停；既有狀態保留，持續時間不扣減，仍可正常出牌。">🔇沉默：特殊效果暫停</span>';const c=room.chars[i],st=room.st[i],o=[],tip=(icon,label,detail)=>`<span title="${esc(detail)}">${icon}${label}</span>`;
-  if(environmentStatusTxt(i))o.push(environmentStatusTxt(i));if(wardenStatusTxt(i))o.push(wardenStatusTxt(i));
+function stTxt(i,member){if(!room.st)return'';if(envSilent(room)&&!member)return environmentStatusTxt(i)+'<span title="主動技、被動、陣營與附加狀態暫停；既有狀態保留，持續時間不扣減，仍可正常出牌。">🔇沉默：特殊效果暫停</span>';const c=member?.c??room.chars[i],st=member?.st??room.st[i],hp=member?.hp??room.hp[i],o=[],tip=(icon,label,detail)=>`<span title="${esc(detail)}">${icon}${label}</span>`;
+  if(!member&&environmentStatusTxt(i))o.push(environmentStatusTxt(i));if(!member&&wardenStatusTxt(i))o.push(wardenStatusTxt(i));
   if(c==='iso'){o.push(tip('🎯','離索技能',Object.entries(ISO_SKILLS).map(([k,S])=>`${S.n} ${st.isoSkills?.[k]||0}/1`).join('；')));if(st.isoDual)o.push(tip('🛡️','雙源1',`抵擋一次傷害，不可疊加。${st.isoDualRefresh?'雙方互攻後仍可刷新一次。':'本次技能的刷新已使用。'}`));else if(st.isoDualRefresh)o.push(tip('🔄','雙源待刷新','雙方同時攻擊且存活時，回合結束補回一層；每次技能最多一次。'));if(st.isoAdapt)o.push(tip('🕊️','應變','本回合雙方黑牌攻擊傷害為0，反擊及技能追擊照常。'))}
   if(st.isoCut)o.push(tip('🎯','削減','本回合受到傷害×1.5。'));
   if(isValorant(c)){const g=valorantGun(c,st);o.push(tip('💰',`經濟 ${room.valorantEconomy?.[i]?.credits||0}`,'經濟可於回合開始前的商店購買槍械與槍護盾。')+tip('🔫',g?g.n:'無槍械',g?g.d:'下回合開始獲得制式手槍。')+(st.gunShield?tip('🛡️','槍護盾×1','下次受到黑桃、梅花或方塊傷害時，消耗護盾保留槍械；不減少傷害。'):''))}
@@ -3092,11 +3137,11 @@ function stTxt(i){if(!room.st)return'';if(envSilent(room))return environmentStat
   if(st.duelClimax>0)o.push(tip('🔥',`決鬥高潮${st.duelClimax}/6`,'永久保留於此角色，換人不消失；盧西奧對你拼點時獲得點數與當回合強壯，解鹿對你造成4×此層數的基礎傷害。'));
   if(c==='val'&&st.valDishonor)o.push(tip('💔','心-不光彩','友軍盧西奧真正倒下後獲得的永久被動：強壯1。'));
   if(c==='yisang')o.push(tip('🪞',st.mirrorSearch?'鏡世界搜索':'鏡世界觀測',`每三個全局回合出牌前${st.mirrorSearch?'從完整可用事件清單自選':'從4個不同的隨機場地事件中選1個'}；存活的後備及旁觀李箱也會觸發，選擇期間全員停止行動與倒數。`));
-  if(st.mirrorHp&&room.hp[i]>maxHp(i))o.push(tip('🪞','強制平等・超額生命','目前血量可超過生命上限；超額生命保留至受到傷害，普通治療不增加或削減超額生命。'));
+  if(st.mirrorHp&&hp>characterMaxHp(room,i,c,st))o.push(tip('🪞','強制平等・超額生命','目前血量可超過生命上限；超額生命保留至受到傷害，普通治療不增加或削減超額生命。'));
   if(c==='leo'&&room.team)o.push(tip('👥',`存活分身×${room.team[i].filter((m,k)=>m.c==='leoc'&&(k===room.act[i]?room.hp[i]>0:!m.dead&&m.hp>0)).length}`,'分身各有5點生命，不具劍帝被動；可換上作戰。'));
   if(st.laDemande)o.push(tip('🔥','la demande（永久）','自身出戰且存活時，每回合結束對目前對戰的敵方角色追加基礎3點單方面追擊；並隨機附加1層虛弱或易損，每層各自持續3回合。'));
-  if(teaClubBanned(room,i))o.push(tip('🚫','禁出梅花','受水流花謝影響，本回合不能打出梅花'));
-  if(diamondBanned(room,i))o.push(tip('🚫','禁出方塊','連續兩回合出方塊且未反擊成功，本回合無法出方塊牌！'));
+  if(!member&&teaClubBanned(room,i))o.push(tip('🚫','禁出梅花','受水流花謝影響，本回合不能打出梅花'));
+  if(!member&&diamondBanned(room,i))o.push(tip('🚫','禁出方塊','連續兩回合出方塊且未反擊成功，本回合無法出方塊牌！'));
   else if(st.dDefFail===1&&!(c==='sad'&&!(st.sealT>0)))o.push(tip('🛡️','空防×1','已連續 1 回合出方塊未反擊成功；若本回合再次出方塊未反擊，下回合無法出方塊牌！'));
   if(room.cfg.boss&&i!==1)o.push(tip('🤝','挑戰者',room.cfg.warden?'與另一位挑戰者互為友軍。':'與另一位挑戰者互為友軍；基礎生命值為房主設定生命值的1.5倍。'));
   if(c==='heathcliff'&&st.shieldSuit)o.push(tip('🛡',`${SU[st.shieldSuit]}盾`,`本回合的${SU[st.shieldSuit]}盾：${{C:'被梅花斷補時仍恢復原治療量的一半。',S:'受到黑桃傷害減半。',D:'受到方塊反擊傷害減半。',H:'對手的治療量減半。'}[st.shieldSuit]}`));if(c==='heathcliff')o.push(tip('⚰',`棺×${st.coffin||0}/7`,'對手未打出與本回合盾相同花色的牌時，棺+1；每滿7層獲得1層毅力。')+'　'+tip('💪',`毅力×${st.will||0}`,'受到一般致命傷害時消耗1層毅力並鎖血至1點；斬殺無法阻擋。')+(st.dullahan?tip('🐎','杜拉罕','永久使自身對敵人的攻擊傷害成為群體攻擊，含反擊與敵方後備；各目標分別結算護盾與減傷。'):''));
@@ -3110,7 +3155,7 @@ function stTxt(i){if(!room.st)return'';if(envSilent(room))return environmentStat
   if(st.urgentHunger)o.push(tip('🩸','迫切的飢餓','生命值不低於30%時出牌，消耗當前生命值10%（向上取整），該牌點數增加消耗生命值+1；消耗量增加辛克萊的無盡飢餓。'));if(c==='sinclair')o.push(tip('🍖',`無盡的飢餓×${st.endlessHunger||0}`,'由迫切的飢餓消耗生命或隊友陣亡累積。每20層額外獲得1層強壯；20層獲得高貴的品格；40層可發動一次 La Castration。')+(st.noble?tip('👑','高貴的品格','獲得毅力；永久增加3層強壯。'):'' )+((st.resolve||0)>0?tip('💪',`毅力×${st.resolve||0}`,'受到一般致命傷害時消耗1層毅力並鎖血至1點；斬殺無法阻擋。'):'')+((st.endlessHunger||0)>=40?tip('⚡',st.laCastrationUsed?'La Castration已使用':'La Castration可用',st.laCastrationUsed?'本場已發動過一次，不能再次使用。':'無盡的飢餓達40層時可發動一次，對敵方全體造成15點單方面傷害。'):''));
   if(c==='verg')o.push(tip('🧠','理智 ?', '維吉里烏斯的理智值固定顯示為「?」，不套用Limbus共通理智加減傷、侵蝕或理智變化。')+(st.vergSword?tip('🗡','超高溫羅馬短劍','黑牌攻擊命中時，目標獲得⌈出牌點數×0.3⌉層炎傷；回合結束受到等同炎傷層數的傷害，然後炎傷-1。'):'' )+(st.vergEgo?tip('🌹','綻放EGO：血之洗禮','獲得3層強壯；反擊命中時使攻擊者獲得3層流血。首次護盾破裂時獲得基礎生命值×0.2護盾。')+tip('🛡',`血之洗禮護盾計時 ${st.vergEgoTurns||0}/3`,st.vergShieldStack?'每完成3回合，累加固定5點護盾。':'每完成3回合，護盾刷新為固定5點，不疊加。'):'')+(st.vergShieldStack?tip('🩸','血幕-極','永久使血之洗禮後每3回合獲得的5點護盾可疊加。'):'') );
   else if(c&&CHARS[c]&&CHARS[c].f==='bus')o.push(tip('🧠',`理智 ${st.san||0}`,`理智影響Limbus陣營的傷害加減機率，也會依角色規則在攻擊、反擊及擊殺時變化。${room.cfg.warden&&wardenStage(room)===1&&i!==1?'第一階段挑戰者的理智不低於-30。':room.cfg.warden&&wardenStage(room)===2&&i===1?'審判之日：理智不低於30。':''}${st.san>=45?'理智45：造成傷害額外+2。':st.san<=-45?'理智-45：本回合進入侵蝕，系統隨機出牌；黑牌70%攻擊自己、♦牌70%失效、♥牌70%治療敵人。本回合結算後，下回合理智重置為0。':''}`));
-  if(c==='teaflower'){o.push(tip('🌺','落英繽紛'+(st.teaPetals||0)+'/6','每2層獲得1虛弱；滿6層可消耗3層發動水流花謝'));o.push(tip('♣',st.teaClubCd>0?'轉梅花冷卻1次參戰':'轉梅花可用','使用後跳過一次自身參戰回合'));if(st.teaInner)o.push(tip('🌸','盛開的內心','所有傷害皆可加開花；失敗消耗追加牌面傷害，不再疊開花'));if(st.teaFragrance)o.push(tip('🌸','馥郁芬芳','3層以上引爆固定傷害改為所有標記牌點數總和，不受傷害增減影響'))}if(st.nineTea)o.push(tip('🌺','九人會-冬柏','正常治療額外回復2血'));if(teaBlooms(room,i).length)o.push(tip(teaFlowerIcon(true),'開花'+teaBlooms(room,i).length+'/5','標記牌失敗消耗會轉移；成功造成傷害使冬柏獲得落英繽紛'));if(st.teaBloomSafe&&st.teaBloomRound===room.round)o.push(tip('🌺','盛放','本回合空過，所有傷害保留至少1血'));
+  if(c==='teaflower'){o.push(tip('🌺','落英繽紛'+(st.teaPetals||0)+'/6','每2層獲得1虛弱；至少3層可消耗3層發動水流花謝'));if(st.teaWaterCd>0)o.push(tip('⏳',`水流花謝冷卻 ${st.teaWaterCd} 回合`,'施放後接下來2次自身參戰回合不可使用。'));o.push(tip('♣',st.teaClubCd>0?'轉梅花冷卻1次參戰':'轉梅花可用','使用後跳過一次自身參戰回合'));if(st.teaInner)o.push(tip('🌸','盛開的內心','所有傷害皆可加開花；失敗消耗追加牌面傷害，不再疊開花'));if(st.teaFragrance)o.push(tip('🌸','馥郁芬芳','3層以上引爆固定傷害改為所有標記牌點數總和，不受傷害增減影響'))}if(st.nineTea)o.push(tip('🌺','九人會-冬柏','正常治療額外回復2血'));if(teaBlooms(room,i).length)o.push(tip(teaFlowerIcon(true),'開花'+teaBlooms(room,i).length+'/5','標記牌失敗消耗會轉移；成功造成傷害使冬柏獲得落英繽紛'));if(st.teaBloomSafe&&st.teaBloomRound===room.round)o.push(tip('🌺','盛放','本回合空過，所有傷害保留至少1血'));
   {const B=calcBuffs(c,st),bt=[B.strong&&tip(statusIcon('strong'),`強壯${B.strong}`,'出牌點數增加對應層數，可超過13點；麻痺與神滅的固定點數優先。'),B.weak&&tip(statusIcon('weak'),`虛弱${B.weak}`,'出牌點數減少對應層數。'),B.vuln&&tip(statusIcon('vuln'),`易損${B.vuln}`,'受到傷害增加對應層數。'),B.guard&&tip(statusIcon('guard'),`守護${B.guard}`,'受到傷害減少對應層數，最低為0。')].filter(Boolean);if(bt.length)o.push(bt.join('　'))}
   if(st.paralysis>0)o.push(tip('⚡',`麻痺（剩${st.paralysis}回合）`,'任何牌的最終點數固定為1，優先於神滅與其他點數增減；參與戰鬥後扣除回合，旁觀與後備期間不扣。'));
   if(st.divineAnnihilation>0)o.push(tip('🌩',`神滅（剩${st.divineAnnihilation}回合）`,'任何牌的最終點數固定為24；參與戰鬥後扣除回合，旁觀與後備期間不扣，麻痺優先。'));
@@ -3147,7 +3192,7 @@ function stTxt(i){if(!room.st)return'';if(envSilent(room))return environmentStat
     else{
       o.push(tip('✦','作品名-法西婭','黑桃命中扣1點最大生命且可斷補，梅花命中扣除的最大生命加倍。斷補固定扣3點。'));
       const left=Math.max(0,(st.albinaImmersionReady||0)-room.round);
-      o.push(tip('✎',ALBINA_IMMERSION+(left?`（${left}回合後可用）`:''),'消耗1層材料，提升在場環指人體派友軍的材料上限並給予材料。對自身效果更強。'));
+      o.push(tip('✎',ALBINA_IMMERSION+(left?`（${left}回合後可用）`:''),'消耗1層材料，提升環指人體派友軍（含後備）的材料上限並給予材料。對自身效果更強。'));
     }
   }
   if(c==='ring'){
@@ -3155,15 +3200,15 @@ function stTxt(i){if(!room.st)return'';if(envSilent(room))return environmentStat
     o.push(tip('◈',`眺望 ${ringGaze(st)}/${RING_GAZE_START}`,st.ringClosingUsed?'閉館已使用。':'自身及友方環指命中扣1層，持有作品改扣2層。歸零時解鎖閉館。'));
     if(st.ringAesthetic)o.push(tip('🔬','在現場獲取並加工材料的美學','【25絕技被動】活體材料同時提升自身最大生命值與當前生命值。'));
   }
-  if(c==='tkt'){const H=tktHealth(room.hp[i],maxHp(i),st);o.push(tip('⏳',`血條 ${H.bars}/5・當前 ${H.current}/${Math.max(0,H.cap-Math.floor((H.bars-1)*H.unit+1e-9))}`,'單次傷害最多打掉當前血條。治療只補當前血條；原本滿條時可補回1條、該條1血。剩餘5／4／3／2／1條對應強壯4／強壯2／無加減成／虛弱2／虛弱4。'))}
+  if(c==='tkt'){const H=tktHealth(hp,characterMaxHp(room,i,c,st),st);o.push(tip('⏳',`血條 ${H.bars}/5・當前 ${H.current}/${Math.max(0,H.cap-Math.floor((H.bars-1)*H.unit+1e-9))}`,'單次傷害最多打掉當前血條。治療只補當前血條；原本滿條時可補回1條、該條1血。剩餘5／4／3／2／1條對應強壯4／強壯2／無加減成／虛弱2／虛弱4。'))}
   if(c==='mat'){o.push(tip('🎁',`包裝紙×${st.wrap}`,room.cfg.warden?'方塊反擊成功時獲得；集滿3層獲得毅力，可搭配出牌對看守發動萊萬汀，不要求復仇層數。':'方塊反擊成功時獲得；集滿3層獲得毅力並可發動萊萬汀。')+'　'+(st.superRes?tip('💪','超毅力'+((st.superResTimer||0)>0?`（保護中 剩${st.superResTimer}回合）`:st.superResUsed?'（已生效過）':'（待觸發）'),'【25絕技被動】受到致命傷害後3回合內血量不低於1，全場僅限發動一次。'):tip('💪',`毅力×${st.res}`,'受到致命傷害時消耗1層並將生命固定為1；部分斬殺效果無法阻擋。')));
     if(st.hellFire)o.push(tip('🔥','地獄之火','【25絕技被動】每回合初對所有敵方施加3層炎傷。'));
   }
   if(c==='lei'){o.push(tip('🐅',st.mhu>0?'猛虎標彈 ×'+st.mhu:'虎標彈 ×'+(st.hu||0),'消耗彈藥可提高出牌點數；消耗5枚猛虎標彈會發動快刀亂麻。'));o.push(tip('🩸',`累積生命損失 ${st.leiHpLost||0}`,'從戰鬥第一回合記錄實際扣除的生命，包含自損與後備受傷；回血不抵銷，護盾損失不計。'));if(st.xinLei)o.push(tip('💖',`心-雷橫（強壯×${Math.floor((st.leiHpLost||0)/5)}）`,'每累積損失5點生命獲得1層永久強壯，包含發動絕技前的損失；換人保留。'))}
   if(isMiddleFinger(c))o.push(tip('🖕','中指',`受到黑牌單方面傷害，對攻擊者施加復仇對象；友方共用，上限${middleFingerCount(room,i)*2}層（存活中指${middleFingerCount(room,i)}人，含後備）。`));
   if(c==='kira')o.push(tip('🔥',`熱絲${st.kiraHeat||0}/2`,'對有友方復仇對象的敵人實際造成傷害時獲得1層永久強壯，最大2層。')+tip('👊',`反擊累積${st.kiraCounters||0}/2・老爸技${st.kiraDadUses||0}次`,'每反擊成功兩次獲得一次資格；立即造成固定5點傷害，只受護盾與毅力影響；有後備中指則免費自動換人並使對手本回合無法出牌；換上的成員本回合造成的傷害會等量反傷綺羅。'));
-  if((room.kiraRelays||[]).some(x=>x.round===room.round&&x.seat===i&&x.member===room.act?.[i]&&!room.team[i][x.kira].dead))o.push(tip('🔗','綺羅連動','本回合自己造成的實際傷害，會同步對後備綺羅造成等量傷害。'));
-  if(kiraCardLocked(room,i))o.push(tip('🚫','本回合無法出牌','受到綺羅的老爸技能影響，該回合不能出牌。'));
+  if(!member&&(room.kiraRelays||[]).some(x=>x.round===room.round&&x.seat===i&&x.member===room.act?.[i]&&!room.team[i][x.kira].dead))o.push(tip('🔗','綺羅連動','本回合自己造成的實際傷害，會同步對後備綺羅造成等量傷害。'));
+  if(!member&&kiraCardLocked(room,i))o.push(tip('🚫','本回合無法出牌','受到綺羅的老爸技能影響，該回合不能出牌。'));
   if(lkdRedrawRemaining(room,i)>0)o.push(tip('🃏',`全體集合・免費換牌${lkdRedrawRemaining(room,i)}次`,'玩家整隊共用，換人或里卡多倒下仍保留；封鎖及沉默時暫停，不增加付費次數、不消耗補給。'));
   if(c==='spider')o.push(tip('👁',`赤曈${st.spiderEye||0}`,`黑牌成功按最終點數獲得，失敗一半；獲取倍率×${st.spiderGain||1}。每5層使本張黑牌點數+1。`)+tip('💀',`懺悔${st.spiderPenitence||0}`,'紅牌成功按最終點數獲得，失敗一半；每5層立即獲得1點護盾。')+tip('🕷',`蛛•頭 ${st.spiderEyeSpent||0}／骷•頭 ${st.spiderPenitenceSpent||0}`,'各自累計消耗每滿15層額外獲得5層對應資源，受獲取倍率影響；各滿15層後永久切換對應立繪。'));
   if(c==='lkd')o.push(tip('👊',`反擊累積${st.lkdCounters||0}/2・理髮卷${st.lkdHaircuts||0}次`,'每反擊成功兩次獲得一次理髮卷資格，立即造成10點固定傷害。')+tip('🛡','全體集合','開局有其他友方中指時自身獲得5盾；每名其他中指提供玩家1次免費換牌，整隊共用。')+tip('↩','償還','受到黑牌單方面傷害時，對攻擊者造成基礎2點傷害，受威力與復仇增傷及防護影響。'));
@@ -3174,7 +3219,7 @@ function stTxt(i){if(!room.st)return'';if(envSilent(room))return environmentStat
     if(st.markTarget!==null&&st.markTarget!==undefined)o.push(tip('🎯',`本回合標記手牌 ${((st.markedCards)||[]).length} 張`,'被標記的牌會顯示標記提示。'))}
   if(c==='ailan'&&st.superChase)o.push(tip('⚔','超追擊','【25絕技被動】夜錐追擊最終傷害固定5；不受增減傷影響，仍可被護盾、高堅果或大地之牆抵擋。'));
   if(st.superDeepTrauma)o.push(tip('🚫','超深度創傷（永久禁療）','本局永久無法回復生命，包含紅心、吸血與絕技；換人、復活或艾蘭離場皆不會解除。'));else if(st.deepTrauma)o.push(tip('🩸','深度創傷（治療×0.33）','獲得治療量乘以0.33，向上取整。'));else if(st.trauma>0)o.push(tip('🩸',`創傷×${st.trauma}（治療×0.66）${st.traumaPending?'→下回合轉為深度創傷':''}`,'獲得治療量乘以0.66，向上取整；創傷達2層後於下回合開始轉為深度創傷。'));
-  room.seats.forEach((_,m)=>{if(room.chars[m]==='dihui'&&room.st[m].markTarget===i){const n=Math.floor(((room.st[m].shunxing||0)+(room.st[m].nixing||0))/2);o.push(tip('🎯',`被地彗星標記：已確定的對手×${n}`,'你本回合手牌正受到地彗星標記效果影響。'))}});
+  if(!member)room.seats.forEach((_,m)=>{if(room.chars[m]==='dihui'&&room.st[m].markTarget===i){const n=Math.floor(((room.st[m].shunxing||0)+(room.st[m].nixing||0))/2);o.push(tip('🎯',`被地彗星標記：已確定的對手×${n}`,'你本回合手牌正受到地彗星標記效果影響。'))}});
   if(c==='shi_faust')o.push(tip('🏹',st.bow?'拉弓中（非紅心點數-70%）':'未拉弓','拉弓期間非紅心牌點數降低70%，回合結束累積矢；放矢依層數施加易損、虛弱。')+'　'+tip('➶',`矢×${st.arrow||0}`,`拉弓期間每回合結束累積${st.fastBow?4:1}層，最多4層。`)+(st.fastBow?tip('⚡','高速矢裝填（每回合矢+4）','永久使拉弓每回合獲得4層矢，上限仍為4層。'):'')+(st.rarrow>0?tip('🔴',`紅矢×${st.rarrow}（下一張♠×3／♣×5）`,'下一張黑桃或梅花牌分別獲得3倍或5倍點數，每次發動消耗1層。'):''));
   {const ex2=[],fx=st.fx||[],dmS=fx.filter(x=>x.k==='dm').reduce((a,x)=>a+x.n,0),rdS=fx.filter(x=>x.k==='rd').reduce((a,x)=>a+x.n,0)+(st.asura>0?.5:0);
     if(st.burn)ex2.push(tip('🔥',`炎傷×${st.burn}`,'回合結束時受到等同層數的傷害，之後層數減1。'));if(st.sealT>0)ex2.push(tip('🚫',`技能封鎖（剩${st.sealT}回合）`,'期間無法使用主動技能，被動效果也會被封鎖。'));if(shinActive(st))ex2.push(tip('🌀',st.musouShin?'無想神氣合一（永久）':`神氣合一（剩${st.shin}回合）`,`${st.musouShin?'造成傷害倍率1.8':'造成傷害增加50%'}，受到傷害減少50%，並強化軌跡戰技。`));
@@ -4043,8 +4088,8 @@ function clock25PanelUI(){
   return`<section class="clock25-panel" aria-label="全場二十五之刻"><div class="clock25-title"><span>二十五之刻${envSilent(room)?' · 暫停':''}</span><small>25</small></div><div class="clock25-rows">${room.seats.map((_,i)=>clock25UI(i)).join('')}</div></section>`;
 }
 
-function combatStatusUI(i){
-  const rows=Array.from(stTxt(i).matchAll(/<span(?: class="([^"]*)")? title="([^"]*)">([\s\S]*?)<\/span>/g));
+function combatStatusUI(i,member){
+  const rows=Array.from(stTxt(i,member).matchAll(/<span(?: class="([^"]*)")? title="([^"]*)">([\s\S]*?)<\/span>/g));
   return`<div class="status-items" aria-label="狀態與被動">${rows.length?rows.map(m=>`<details class="status-item ${m[1]||''}"><summary>${m[3]}</summary><div class="status-description">${m[2]}</div></details>`).join(''):'<span class="status-empty">狀態正常</span>'}</div>`;
 }
 function healthBarUI(i,animated=false){const hp=Math.max(0,room.hp[i]),limit=maxHp(i),tkt=room.chars[i]==='tkt',unit=tkt?tktHealth(hp,limit,room.st[i]).unit:0;return`<div class="bar ${tkt?'tkt-bar':''}"><i ${animated?`data-bar="${i}"`:''} style="width:${Math.min(100,hp/limit*100)}%"></i>${tkt?[1,2,3,4].filter(n=>n*unit<limit).map(n=>`<span class="tkt-divider" style="left:${Math.floor(n*unit+1e-9)/limit*100}%" aria-hidden="true"></span>`).join(''):''}</div>`}
@@ -5788,6 +5833,7 @@ const fxStart=damage.length,combatStart=combat.length,n=nut[t];const finish=()=>
   upkeepPair.forEach(i=>{if((st[i].sealT||0)>0)st[i].sealT--;if((st[i].shin||0)>0&&!st[i].musouShin){st[i].shin--;if(!st[i].shin)log.push(`${nm(i)} 的神氣合一結束`)}
     tickTimeUp(st[i],i);if(rm.chars[i]==='lucio')st[i].lucioStrong=0;
     if(rm.chars[i]==='teaflower'&&st[i].teaClubUsedRound!==rm.round&&st[i].teaClubTickRound!==rm.round&&st[i].teaClubCd>0){st[i].teaClubCd--;st[i].teaClubTickRound=rm.round;}
+    if(rm.chars[i]==='teaflower'&&st[i].teaWaterUsedRound!==rm.round&&st[i].teaWaterCd>0)st[i].teaWaterCd--;
     st[i].fx=(st[i].fx||[]).map(x=>x.permanent||x.source==='teaflower'?x:{...x,t:x.t-1}).filter(x=>x.permanent||x.t>0);['stun','asura','cpg','yoshiCd','paralysis','divineAnnihilation'].forEach(k=>{if((st[i][k]||0)>0)st[i][k]--});
     // 超毅力計時器遞減
     if(rm.chars[i]==='mat'&&st[i].superRes&&(st[i].superResTimer||0)>0){st[i].superResTimer--;if(!st[i].superResTimer)log.push(`${nm(i)} 的【超毅力】保護期結束`)}});
@@ -6502,7 +6548,7 @@ function lobbyUI(){return`<main class="lobby-shell" id="lobbyShell" data-view="$
   <footer class="lobby-table-edge"><span>♠ 進攻　♣ 干擾　♥ 回復　♦ 反擊</span><button type="button" class="lobby-test-entry" onclick="unlockTest()">單人測試區</button></footer>
   <div id="tbox" class="lobby-test-panel" style="display:none"><p class="lobby-hint">可直接在玩家下拉選單選擇木樁（100 血）。啟用禁用或組隊模式時，請在禁用結束後的選角頁選擇。</p><div class="row">${[0,1,2].map(i=>`<label for="tc${i}">玩家 ${i+1} 角色<select id="tc${i}"><option value="">隨機</option><option value="${TEST_DUMMY}">木樁（100 血）</option>${Object.keys(CHARS).filter(k=>!CHARS[k].v3only&&!CHARS[k].hidden).map(k=>`<option value="${k}">${CHARS[k].n}</option>`).join('')}</select></label>`).join('')}</div><button type="button" class="pri" onclick="startTest()">開始測試 →</button></div>
 </main>`}
-function render(){syncWardenRewrite();scheduleWardenJoint();syncWardenAudio();try{syncBgm()}catch(e){}
+function render(){syncReserveStatus();syncWardenRewrite();scheduleWardenJoint();syncWardenAudio();try{syncBgm()}catch(e){}
   if(room?.status==='playing'){
     if(room.chars?.includes('val'))preloadValDisposal();
     if(room.chars?.some((char,i)=>char==='mat'&&room.st?.[i]?.wrap>=2&&(test||room.seats[i].id===uid))){

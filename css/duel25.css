@@ -2220,3 +2220,23 @@ body #aud .audio-control button[aria-pressed="false"]{
   background:#67362f;
   border-color:#e68f7d;
 }
+
+.rchip[aria-haspopup="dialog"]{cursor:pointer}
+.rchip[aria-haspopup="dialog"]:focus-visible{outline:2px solid #a5cfb2;outline-offset:2px}
+#reserve-status-panel{
+  width:min(340px,calc(100vw - 24px));
+  max-height:min(65vh,400px);
+  box-sizing:border-box;
+  padding:14px;
+  overflow:auto;
+  border:1px solid #829381;
+  border-radius:8px;
+  background:#18241d;
+  color:#ecf0e8;
+  box-shadow:0 12px 38px #0009;
+}
+#reserve-status-panel::backdrop{background:#0007}
+#reserve-status-panel header,#reserve-status-panel footer{display:flex;align-items:center;gap:8px}
+#reserve-status-panel header{justify-content:space-between}
+#reserve-status-panel footer{justify-content:flex-end;margin-top:9px}
+#reserve-status-panel header span{font-size:12px;color:#bac8b6}

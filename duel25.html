@@ -5,11 +5,11 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>決鬥25點</title>
 <script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"></script>
-<link rel="stylesheet" href="css/duel25.css?v=audio-switches">
+<link rel="stylesheet" href="css/duel25.css?v=reserve-status">
 </head>
 <body>
 <div id="aud" class="row"><div class="audio-control"><button type="button" id="b1" aria-label="BGM" aria-pressed="false" onclick="toggleBgm()">BGM OFF</button><label for="bgmVolume" class="audio-label">音樂音量</label><input id="bgmVolume" type="range" min="0" max="100" step="1" value="65" oninput="setBgmVol(this.valueAsNumber)"><output id="bgmVolumeValue" for="bgmVolume">65%</output></div><div class="audio-control"><button type="button" id="b2" aria-label="音效" aria-pressed="true" onclick="toggleSfx()">音效 ON</button><label for="sfxVolume" class="audio-label">音效音量</label><input id="sfxVolume" type="range" min="0" max="100" step="1" value="65" oninput="setSfxVol(this.valueAsNumber)"><output id="sfxVolumeValue" for="sfxVolume">65%</output></div></div>
 <div id="app"><div class="box">載入中…</div></div>
-<script src="js/duel25.js?v=team-ban-option"></script>
+<script src="js/duel25.js?v=reserve-status"></script>
 </body>
 </html>
