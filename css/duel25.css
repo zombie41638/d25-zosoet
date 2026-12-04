@@ -4,6 +4,10 @@
 :root[data-theme="dark"]{--bg:#181a1b;--fg:#ececec;--card:#25282a;--line:#3a3f42;--mut:#9a9a9a;--acc:#58b383;--red:#ff6b5b;--hp:#4cb872}
 html,body{margin:0}body{background:var(--bg);color:var(--fg);font:16px/1.5 system-ui,-apple-system,"Noto Sans TC",sans-serif}
 #app{max-width:1440px;margin:0 auto;padding:20px clamp(16px,2vw,32px)}
+#roomConnection{box-sizing:border-box;width:min(400px,calc(100% - 32px));padding:22px;border:1px solid var(--line);border-radius:12px;background:var(--card);color:var(--fg);box-shadow:0 12px 36px #0006}
+#roomConnection::backdrop{background:#0008}
+#roomConnection h2{margin:0;font-size:20px}
+#roomConnection .row{justify-content:flex-end;margin:16px 0 0}
 h1{font-size:22px;margin:4px 0 12px}
 .box{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px;margin-bottom:12px}
 button,input,select{font:inherit;color:inherit;background:var(--card);border:1px solid var(--line);border-radius:8px;padding:8px 12px}
@@ -2240,3 +2244,5 @@ body #aud .audio-control button[aria-pressed="false"]{
 #reserve-status-panel header{justify-content:space-between}
 #reserve-status-panel footer{justify-content:flex-end;margin-top:9px}
 #reserve-status-panel header span{font-size:12px;color:#bac8b6}
+
+#forceNextRound{position:fixed;right:max(8px,env(safe-area-inset-right));bottom:max(8px,env(safe-area-inset-bottom));z-index:100010;padding:4px 8px;font-size:12px}
