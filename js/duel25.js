@@ -225,7 +225,7 @@ const ringClosingReady=s=>ringGaze(s)===0&&!s.ringClosingUsed;
 const ringWorks={ring:ringTibia,albina:albinaFascia,rufo:s=>s.rufoWolf>0};
 
 CHARS.ring={n:'卡利斯托',t:'環指父輩・環指人體派大師',
-  d:'【材料獲取-大師】攻擊命中使敵方最大生命-1（傷害為0也會觸發），梅花命中改為-2，成功斷補固定-5。按實際扣除量獲得等量〔活體材料〕，上限9，每3層給予1強壯。【一生之作-提比婭】活體材料達5層獲得〔作品名-提比婭〕，梅花牌傷害不再減半，攻擊降低最大生命的量加倍，斷補仍固定扣5。敵方最大生命最低1。【超越人體】開場21層〔眺望〕，自身及友方環指單位每次命中扣1層，命中時持有作品則扣2層。層數歸零可發動一次閉館，對所有存活敵人含後備連擊5次，每擊基礎1點，單敵改為2點。命中按每擊基礎值扣除最大生命。',
+  d:'【材料獲取-大師】攻擊命中使敵方最大生命-1（傷害為0也會觸發），梅花命中改為-2，成功斷補固定-5。按實際扣除量獲得等量〔活體材料〕，上限9，每3層給予1強壯。【一生之作-提比婭】活體材料達5層獲得〔作品名-提比婭〕，梅花牌傷害不再減半，攻擊降低最大生命的量加倍，斷補仍固定扣5。敵方最大生命最低1。【超越人體】開場21層〔眺望〕，自身及友方環指單位每次攻擊命中扣1層，持有作品則扣2層。牌攻擊與爆裂呈現命中時，傷害為0也會扣。層數歸零可發動一次閉館，對所有存活敵人含後備連擊5次，每擊基礎1點，單敵改為2點。命中按每擊基礎值扣除最大生命。',
   ss:{n:RING_CLOSING,cost:0,can:(r,i)=>r.pair.includes(i)&&r.hp[i]>0&&ringClosingReady(r.st[i]),
       fx:(r,i)=>{const next=resolve(r,{},null,null,null,{ringClosing:i}),result=next.instantResult;delete next.instantResult;Object.assign(r,next);r.instantFx={id:(r.instantFx?.id||0)+1,seat:i,chars:[...r.chars],...result};return result.log.join('；')}},
   d25Skills:[
@@ -3217,7 +3217,7 @@ function stTxt(i,member){if(!room.st)return'';if(envSilent(room)&&!member)return
   }
   if(c==='ring'){
     if(ringTibia(st))o.push(tip('✦','作品名-提比婭','梅花傷害不再減半，攻擊扣除敵方最大生命的量加倍，斷補維持固定扣5。'));
-    o.push(tip('◈',`眺望 ${ringGaze(st)}/${RING_GAZE_START}`,st.ringClosingUsed?'閉館已使用。':'自身及友方環指命中扣1層，持有作品改扣2層。歸零時解鎖閉館。'));
+    o.push(tip('◈',`眺望 ${ringGaze(st)}/${RING_GAZE_START}`,st.ringClosingUsed?'閉館已使用。':'自身及友方環指命中扣1層，持有作品改扣2層。牌攻擊與爆裂呈現命中但傷害為0時也會扣。歸零時解鎖閉館。'));
     if(st.ringAesthetic)o.push(tip('🔬','在現場獲取並加工材料的美學','【25絕技被動】活體材料同時提升自身最大生命值與當前生命值。'));
   }
   if(c==='tkt'){const H=tktHealth(hp,characterMaxHp(room,i,c,st),st);o.push(tip('⏳',`血條 ${H.bars}/5・當前 ${H.current}/${Math.max(0,H.cap-Math.floor((H.bars-1)*H.unit+1e-9))}`,'單次傷害最多打掉當前血條。治療只補當前血條；原本滿條時可補回1條、該條1血。剩餘5／4／3／2／1條對應強壯4／強壯2／無加減成／虛弱2／虛弱4。'))}
@@ -4960,7 +4960,7 @@ function resolveBattle(rm0,mv,gs,sk,swaps,extra){if(wardenEndingPending(rm0))ret
   const ringHit=(arr,source,target,dealt,kind,profile,member)=>{
     const c=profile?.c||rm.chars[source],state=profile?.s||st[source],work=ringWorks[c];
     if(!work||state.sealT>0||kind==='burn'||envSilent(rm)||!enemies(source).includes(target))return;
-    if(dealt>0)for(const ally of alliedSeats(rm,source)){
+    if(dealt>0||isCardAttackKind(kind)||kind==='rufoBlast')for(const ally of alliedSeats(rm,source)){
       const update=(character,s,name)=>{
         if(character!=='ring'||s.sealT>0||ringGaze(s)===0)return;
         const before=ringGaze(s);
@@ -5631,15 +5631,15 @@ const fxStart=damage.length,combatStart=combat.length,n=nut[t];const finish=()=>
       let target=null,dealt=0;const raw=base+(k<extraHits?1:0),v=dm(i,raw);
       if(colored){
         let count=0;enemies(i).forEach(es=>{
-          if(hp[es]>0){const n=takeBody(hp,es,v,i,factor);if(v>0)got[es]=i;count++;log.push(`　【爆裂呈現】第${k+1}擊 → ${nm(es)}（群體×${factor}）：${v} 點，實際${n}`)}
-          if(tcl)tcl[es].forEach((m,j)=>{const cur=m.c==='nut'?(nut[es]?.hp||0):(rres[es]?.[j]??m.hp);if(j===rm.act[es]||j===xichnPrimary[es]||m.dead||cur<=0)return;const n=hitRes(es,j,v,factor,'爆裂呈現・群體攻擊','S',i);count++;log.push(`　【爆裂呈現】第${k+1}擊 → ${nm(es)} 的後備 ${CHARS[m.c].n}（群體×${factor}）：${v} 點，實際${n}`)});
+          if(hp[es]>0){const n=takeBody(hp,es,v,i,factor,'rufoBlast');if(v>0)got[es]=i;count++;log.push(`　【爆裂呈現】第${k+1}擊 → ${nm(es)}（群體×${factor}）：${v} 點，實際${n}`)}
+          if(tcl)tcl[es].forEach((m,j)=>{const cur=m.c==='nut'?(nut[es]?.hp||0):(rres[es]?.[j]??m.hp);if(j===rm.act[es]||j===xichnPrimary[es]||m.dead||cur<=0)return;const n=hitRes(es,j,v,factor,'爆裂呈現・群體攻擊','S',i,'rufoBlast');count++;log.push(`　【爆裂呈現】第${k+1}擊 → ${nm(es)} 的後備 ${CHARS[m.c].n}（群體×${factor}）：${v} 點，實際${n}`)});
         });
         count+=hitAllCandles(i,v,'skill',factor);
         if(!count)log.push(`　【爆裂呈現】第${k+1}擊：沒有存活的敵方目標`);
         guard();continue;
       }
-      if(rm.team){const cands=[];enemies(i).forEach(e=>{if(hp[e]>0)cands.push({e,k:-1});tcl[e].forEach((m,j)=>{const cur=rres[e]?.[j]??m.hp;if(j===rm.act[e]||m.dead||cur<=0||m.c==='nut'&&!(nut[e]&&nut[e].hp>0))return;cands.push({e,k:j})})});enemyCandles(i).forEach(c=>cands.push({e:1,candle:c.id}));if(cands.length){const chosen=rnd(cands),e=chosen.e;if(chosen.candle){target='刑罰之燭台';dealt=candleHit(i,v,'skill',chosen.candle)}else if(chosen.k===-1){target=nm(e);dealt=takeBody(hp,e,v,i);if(v>0)got[e]=i}else{target=`${nm(e)} 的後備 ${CHARS[tcl[e][chosen.k].c].n}`;dealt=hitRes(e,chosen.k,v,undefined,'爆裂呈現・廣域亂射','S',i)}}}
-      else{const cands=rm.seats.map((_,j)=>j).filter(j=>j!==i&&hp[j]>0);if(cands.length){const t=rm.seats.length===2?cands[0]:rnd(cands);target=nm(t);dealt=take(hp,t,v,i);if(v>0)got[t]=i}}
+      if(rm.team){const cands=[];enemies(i).forEach(e=>{if(hp[e]>0)cands.push({e,k:-1});tcl[e].forEach((m,j)=>{const cur=rres[e]?.[j]??m.hp;if(j===rm.act[e]||m.dead||cur<=0||m.c==='nut'&&!(nut[e]&&nut[e].hp>0))return;cands.push({e,k:j})})});enemyCandles(i).forEach(c=>cands.push({e:1,candle:c.id}));if(cands.length){const chosen=rnd(cands),e=chosen.e;if(chosen.candle){target='刑罰之燭台';dealt=candleHit(i,v,'skill',chosen.candle)}else if(chosen.k===-1){target=nm(e);dealt=takeBody(hp,e,v,i,undefined,'rufoBlast');if(v>0)got[e]=i}else{target=`${nm(e)} 的後備 ${CHARS[tcl[e][chosen.k].c].n}`;dealt=hitRes(e,chosen.k,v,undefined,'爆裂呈現・廣域亂射','S',i,'rufoBlast')}}}
+      else{const cands=rm.seats.map((_,j)=>j).filter(j=>j!==i&&hp[j]>0);if(cands.length){const t=rm.seats.length===2?cands[0]:rnd(cands);target=nm(t);dealt=take(hp,t,v,i,undefined,'rufoBlast');if(v>0)got[t]=i}}
       if(dealt>0)hits.push(i);log.push(`　【爆裂呈現】第${k+1}擊 → ${target||'沒有存活的敵方目標'}：${v} 點傷害${target?`（實際 ${dealt}）`:''}`);
     }guard();
   });
