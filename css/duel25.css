@@ -2191,3 +2191,32 @@ body[data-warden-ending-quake="on"] #app{animation:wardenBeamQuake 110ms steps(1
   .warden-shell .combat-actions{margin-top:32px}
   .warden-shell .warden-record{grid-column:1/-1}
 }
+
+/* Keep the native slider's track usable inside compact audio controls. */
+body #aud .audio-control input[type="range"]{
+  appearance:auto;
+  box-sizing:border-box;
+  min-width:44px;
+  height:28px;
+  padding:0;
+  border:0;
+  background:transparent;
+  touch-action:pan-y;
+}
+body.warden-battle #aud .audio-control input[type="range"],
+body.in-battle:not(.warden-battle) #aud .audio-control input[type="range"]{min-width:44px}
+body #aud .audio-control button[aria-pressed]{
+  flex:none;
+  white-space:nowrap;
+  font-weight:750;
+}
+body #aud .audio-control button[aria-pressed="true"]{
+  color:#eaffef;
+  background:#205a3c;
+  border-color:#67ce91;
+}
+body #aud .audio-control button[aria-pressed="false"]{
+  color:#fff0eb;
+  background:#67362f;
+  border-color:#e68f7d;
+}

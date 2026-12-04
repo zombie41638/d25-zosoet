@@ -3469,13 +3469,27 @@ const ATTACK_SYNTH={
 function attackSfx(charId,weapon,customFile){if(!sfxOn)return;const val=isValorant(charId),id=val?weapon||'default':(charId&&CHARS[charId]&&CHARS[charId].sfx)||charId||'default',file=customFile||(charId==='warden'&&room?.cfg.warden?WARDEN_SOUND.attack:null)||(charId==='kira'?kiraSoundFile(1):null)||(charId==='lkd'?lkdSoundFile(1):null)||(charId==='sad'?sadSoundFile(1):null)||(charId==='firefu'?firefuAttackFile(room?.st?.[room.chars?.indexOf('firefu')]):null)||(charId==='sora'?soraAttackFile(room?.st?.[room.chars?.indexOf('sora')]):null)||(charId==='albina'?albinaAttackFile(room?.st?.[room.chars?.indexOf('albina')]):null)||(val?VALORANT_GUNS[weapon]?.sfx:'assets/audio/sfx/characters/attack_'+id+'.mp3');
   const synth=()=>{if(!sfxOn||sfxVol<=0)return;try{const AC=window.AudioContext||window.webkitAudioContext;if(!AC)return;const ctx=new AC(),cfg=ATTACK_SYNTH[id]||ATTACK_SYNTH.default,osc=ctx.createOscillator(),gain=ctx.createGain(),now=ctx.currentTime,voice={ctx,gain,start:now,end:now+cfg[2],base:cfg[3]};osc.type=cfg[1];osc.frequency.setValueAtTime(cfg[0],now);osc.frequency.exponentialRampToValueAtTime(Math.max(40,cfg[0]*.42),now+cfg[2]);osc.connect(gain);gain.connect(ctx.destination);activeSynth.add(voice);applySynthVolume(voice);osc.start(now);osc.stop(now+cfg[2]);osc.onended=()=>{activeSynth.delete(voice);ctx.close()}}catch(e){}};
   if(file)playSfxAudio(file,synth);else synth()}
-function updAud(){const locked=wardenAudioLocked(),music=document.getElementById('b1'),effects=document.getElementById('b2');music.textContent='🎵 BGM：'+(bgmOn?'開':'關');effects.textContent='🔊 音效：'+(sfxOn?'開':'關');music.disabled=locked;effects.disabled=locked;[['bgm',bgmVol],['sfx',sfxVol]].forEach(([kind,v])=>{const input=document.getElementById(kind+'Volume'),output=document.getElementById(kind+'VolumeValue');if(input){input.min=locked?'1':'0';input.value=Math.round(v*100)}if(output)output.textContent=Math.round(v*100)+'%'})}
+function updAud(){
+  const locked=wardenAudioLocked(),min=locked?'1':'0';
+  for(const [kind,id,label,on,volume] of [['bgm','b1','BGM',bgmOn,bgmVol],['sfx','b2','音效',sfxOn,sfxVol]]){
+    const toggle=document.getElementById(id),slider=document.getElementById(kind+'Volume'),output=document.getElementById(kind+'VolumeValue');
+    const percent=String(Math.round(volume*100));
+    toggle.textContent=label+(on?' ON':' OFF');
+    toggle.setAttribute('aria-pressed',String(on));
+    toggle.disabled=locked;
+    if(slider){
+      if(slider.min!==min)slider.min=min;
+      if(slider.value!==percent)slider.value=percent;
+    }
+    if(output)output.value=percent+'%';
+  }
+}
 function toggleBgm(){bgmOn=wardenAudioLocked()?true:!bgmOn;if(!bgmOn){if(bgm)bgm.pause();if(d25Bgm)d25Bgm.audio.pause()}else syncBgm();updAud()}
 function toggleSfx(){sfxOn=wardenAudioLocked()?true:!sfxOn;updateSfxVolume();updAud()}
 function updateBgmVolume(){if(bgm)bgm.volume=bgmVol*audGain(bgmSrc);if(d25Bgm)d25Bgm.audio.volume=bgmVol*audGain(d25Bgm.src)}
 function saveAudioVolumes(){try{localStorage.setItem(AUDIO_VOLUME_KEY,JSON.stringify({bgm:Math.round(bgmVol*100),sfx:Math.round(sfxVol*100)}))}catch(e){}}
-function setBgmVol(v){bgmVol=Math.max(wardenAudioLocked()?1:0,validAudioLevel(Number(v),bgmVol*100))/100;updateBgmVolume();if(wardenAudioLocked())playBgmAudio();saveAudioVolumes();updAud()}
-function setSfxVol(v){sfxVol=Math.max(wardenAudioLocked()?1:0,validAudioLevel(Number(v),sfxVol*100))/100;updateSfxVolume();saveAudioVolumes();updAud()}
+function setBgmVol(v){bgmVol=Math.max(wardenAudioLocked()?1:0,validAudioLevel(v,bgmVol*100))/100;updateBgmVolume();if(wardenAudioLocked())playBgmAudio();saveAudioVolumes();updAud()}
+function setSfxVol(v){sfxVol=Math.max(wardenAudioLocked()?1:0,validAudioLevel(v,sfxVol*100))/100;updateSfxVolume();saveAudioVolumes();updAud()}
 /* BGM 優先度：看守戰固定0最高；一般角色最高1。25絕技為2，播放一次後恢復戰鬥BGM。 */
 const BGM_PRIORITY={'assets/audio/bgm/battle/silverwill.mp3':1,'assets/audio/bgm/battle/verg2.mp3':1,'assets/audio/bgm/battle/jia_qiu.mp3':1,'assets/audio/bgm/battle/red_god.mp3':2,'assets/audio/bgm/battle/enforcer.mp3':2,'assets/audio/bgm/battle/verg.mp3':2,...Object.fromEntries(Object.values(WARDEN_STAGES).map(s=>[s.bgm,0])),...Object.fromEntries(BATTLE_BGM.map(src=>[src,3])),...Object.fromEntries(Object.values(D25_BGM).map(x=>[x.src,x.priority]))};
 const BGM_FAILED=new Set();
@@ -4614,14 +4628,14 @@ function finishBan(rm){return rm.cfg.v3?startDraft(rm,rm.ban.picks):startNormalP
 function canBanChar(rm,c){return !!CHARS[c]&&!CHARS[c].hidden&&singleSlotDraftAllowed(rm,c)&&(rm.cfg.v3||!CHARS[c].v3only)&&!(rm.ban.picks||[]).includes(c)&&(!rm.cfg.factions||rm.cfg.factions[CHARS[c].f]!==false)}
 function startRoom(seats,cfg,roundBase=1){if(cfg.warden){seats=[...seats].sort((a,b)=>Number(b.id===cfg.hostId)-Number(a.id===cfg.hostId));cfg={...cfg,boss:false,warden:false,events:cfg.wardenEvents??cfg.events};delete cfg.wardenEvents}
   if(cfg.boss){const shuffled=[...seats];for(let i=shuffled.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[shuffled[i],shuffled[j]]=[shuffled[j],shuffled[i]]}return{status:'bossDraft',cfg,seats:shuffled,hostId:cfg.hostId||seats[0].id,roundBase,round:roundBase,draft:{order:[0,1,2,1,1],step:0,picks:seats.map(()=>[])}}}
-  if(cfg.v3)return{status:'ban',cfg,seats,roundBase,round:roundBase,ban:{order:shuffledSeats(seats),step:0,picks:seats.map(()=>null)}};
+  if(cfg.v3){const rm={cfg,seats,roundBase,round:roundBase};return cfg.ban===false?startDraft(rm,[]):{...rm,status:'ban',ban:{order:shuffledSeats(seats),step:0,picks:seats.map(()=>null)}}}
   if(cfg.chars){const rm={cfg,seats,roundBase,round:roundBase};if(cfg.ban)return{...rm,status:'ban',ban:{order:shuffledSeats(seats),step:0,picks:seats.map(()=>null)}};return startNormalPick(rm)}
   return startStandardBattle({cfg,seats,roundBase,round:roundBase},seats.map(()=>null))}
 function startStandardBattle(rm,selected){const cfg=rm.cfg,seats=rm.seats,deck=newDeck(),hands={},up={},chars=selected?[...selected]:seats.map(()=>null);
   const bans=rm.bans||[],pool=Object.keys(CHARS).filter(x=>!bans.includes(x)&&!CHARS[x].v3only&&!CHARS[x].hidden&&(!cfg.factions||cfg.factions[CHARS[x].f]!==false)).sort(()=>Math.random()-.5);if(cfg.chars){chars.forEach((c,i)=>{if(bans.includes(c)||c===TEST_DUMMY&&!soloTestRoom(rm))chars[i]=null});const rest=pool.filter(c=>!chars.includes(c));chars.forEach((c,i)=>{if(!c)chars[i]=rest.shift()||null})}else chars.fill(null);
   seats.forEach((_,i)=>{hands[i]=deck.splice(0,cfg.hand);up[i]=hands[i].slice(0,cfg.open)});
   return beginRound(initXichn(initMiddleFinger(initLucio({status:'playing',battleBgm:rnd(BATTLE_BGM),cfg,seats,env:newEnvironment(seats.length),oc:Object.fromEntries(seats.map((_,i)=>[i,cfg.open])),chars,st:seats.map(newSt),rdw:seats.map(()=>0),cp:seats.map(()=>0),hp:chars.map(c=>c===TEST_DUMMY&&soloTestRoom(rm)?100:cfg.hp),...(soloTestRoom(rm)?{testInitialChars:[...chars]}:{}),bans:[...bans],d25:seats.map(()=>({val:0,bust:false,ready:false,used:false})),d25Claimed:false,d25Banner:null,hands,up,deck,round:rm.roundBase,roundBase:rm.roundBase,turn:0,last:null,winner:null}))))}
-function startDraft(rm,bans){const lastSeat=rm.cfg.hostLastDraft&&rm.cfg.n===3&&rm.cfg.v3&&!rm.cfg.boss?rm.seats.findIndex(s=>s.id===(rm.hostId||rm.cfg.hostId||rm.seats[0].id)):-1,order=lastSeat>=0?[...rm.ban.order.filter(i=>i!==lastSeat),lastSeat]:rm.ban.order,[a,b,c]=order;return{...rm,status:'draft',bans:bans.filter(Boolean),draft:{order:rm.seats.length===3?[a,b,c,c,b,a,a,b,c]:[a,b,b,a,a,b],...(lastSeat>=0?{lastSeat}:{}),step:0,picks:rm.seats.map(()=>[])}}}
+function startDraft(rm,bans){const lastSeat=rm.cfg.hostLastDraft&&rm.cfg.n===3&&rm.cfg.v3&&!rm.cfg.boss?rm.seats.findIndex(s=>s.id===(rm.hostId||rm.cfg.hostId||rm.seats[0].id)):-1,seatsInOrder=rm.ban?.order||shuffledSeats(rm.seats),order=lastSeat>=0?[...seatsInOrder.filter(i=>i!==lastSeat),lastSeat]:seatsInOrder,[a,b,c]=order;return{...rm,status:'draft',bans:bans.filter(Boolean),draft:{order:rm.seats.length===3?[a,b,c,c,b,a,a,b,c]:[a,b,b,a,a,b],...(lastSeat>=0?{lastSeat}:{}),step:0,picks:rm.seats.map(()=>[])}}}
 function startBattle(rm){hostSunCards={};hostPrivateMoves={};hostSunRequests={};hostZiluWaits={};privateSunCards=[];sunPending=false;const cfg=rm.cfg,seats=rm.seats,deck=newDeck(),hands={},up={};
   seats.forEach((_,i)=>{hands[i]=deck.splice(0,cfg.hand+(cfg.warden&&i===1?4:0));up[i]=hands[i].slice(0,cfg.open+(cfg.warden&&i===1?3:0))});
   const team=rm.draft.picks.map((p,i)=>(p.includes('warden')?['warden']:p).map(c=>({c,hp:c===TEST_DUMMY&&soloTestRoom(rm)?100:c==='nut'?Math.round(cfg.hp*(bossHealthFactor(cfg,i))*(c==='san'?1.2:1)*1.2):Math.ceil(cfg.hp*(bossHealthFactor(cfg,i))*(c==='warden'?WARDEN_STAGES[1].factor:c==='san'?1.2:1)),st:c==='warden'?{...newSt(),wardenStage:1,wardenBroken:0}:newSt(),dead:false}))),act0=team.map(t=>Math.max(0,t.findIndex(m=>canDeploy(m.c))));
@@ -6091,7 +6105,7 @@ async function createRoom(){
   if(roomConnecting)return;
   const hand=num('hand',3,8,6),mode=val('mode'),cfg=modeConfig(val('n'),{hostId:uid,events:!!document.getElementById('events')?.checked,ban:!!document.getElementById('ban')?.checked,hp:num('hp',5,100,25),hand,open:mode==='open'?num('open',1,hand,4):0,time:num('time',0,300,0),chars:document.getElementById('chars').checked,factions:{bus:document.getElementById('fac_bus').checked,pvz:document.getElementById('fac_pvz').checked,trails:document.getElementById('fac_trails').checked,valorant:document.getElementById('fac_valorant')?.checked!==false}});
   if(cfg.boss&&Object.keys(CHARS).filter(c=>!CHARS[c].hidden&&!isPvz(c)&&(!cfg.factions||cfg.factions[CHARS[c].f]!==false)).length<5){alert('Boss挑戰賽需要至少5名已啟用且可選的角色，才能讓三方選滿角色槽。');return}
-  if(cfg.v3&&!cfg.boss&&!v3RosterOk(cfg.factions,cfg.n)){alert(v3RosterMessage(cfg.n));return}
+  if(cfg.v3&&!cfg.boss&&!v3RosterOk(cfg.factions,cfg.n,cfg.ban)){alert(v3RosterMessage(cfg.n,cfg.ban));return}
   if(!cfg.v3&&cfg.chars&&!normalRosterOk(cfg.factions,cfg.n*(cfg.ban?2:1))){alert(`目前啟用陣營中可選角色不足 ${cfg.n*(cfg.ban?2:1)} 名${cfg.ban?'（需要預留每人各禁用一名的名額）':''}，請多啟用一些陣營。`);return}
   const custom=readRoomCode('hostCode');if(custom===null)return;
   const c=custom||Math.floor(Math.random()*36**4).toString(36).padStart(4,'0').toUpperCase();
@@ -6104,11 +6118,12 @@ async function joinRoom(){if(roomConnecting)return;const c=readRoomCode('code');
   try{await netJoin(c);await db.doc(`rooms/${c}/joins/${uid}`).set({name:val('name'),t:Date.now()+1e12});enter(c)} // +1e12：確保房主一定排在最前面
   catch(e){netClose();alert('找不到這個房間，或連線失敗')}
   finally{setRoomConnecting(false)}}
-const v3RosterOk=(f,n=2)=>Object.keys(CHARS).filter(c=>!CHARS[c].hidden&&canDeploy(c)&&dwt(c)===1&&(!f||f[CHARS[c].f]!==false)).length>=n*4;
-const ROSTER_MSG='3v3 目前勾選的陣營，可上場的一格角色不足（至少需要 8 名，以供雙方各禁用一名後仍可選滿），請多勾選幾個陣營（建議保留 Limbus）。';
-const v3RosterMessage=n=>n===3?'3v3v3 需要至少 12 名可上場的一格角色，以供三方各禁用一名後仍可選滿，請多啟用一些陣營。':ROSTER_MSG;
+const teamRosterMinimum=(n,ban)=>n*(ban===false?3:4);
+const v3RosterOk=(f,n=2,ban)=>Object.keys(CHARS).filter(c=>!CHARS[c].hidden&&canDeploy(c)&&dwt(c)===1&&(!f||f[CHARS[c].f]!==false)).length>=teamRosterMinimum(n,ban);
+const v3RosterMessage=(n,ban)=>`至少需要 ${teamRosterMinimum(n,ban)} 名可上場的一格角色${ban===false?'':'，以供每人禁用一名後仍可選滿'}。請多啟用一些陣營。`;
 const normalRosterOk=(f,n)=>Object.keys(CHARS).filter(c=>!CHARS[c].hidden&&!CHARS[c].v3only&&(!f||f[CHARS[c].f]!==false)).length>=n;
 let lobbyView='home',lobbyNormalChars=true,lobbyFixedMode=false;
+let lobbyBanMode='normal',lobbyBanChoices={normal:false,team:true};
 const LOBBY_MODES=[{id:'2',n:'兩人戰',d:'一對一決鬥'},{id:'3',n:'三人戰',d:'輪流交鋒與猜牌'},{id:'33',n:'3v3',d:'雙人・角色隊伍'},{id:'333',n:'3v3v3',d:'三人・隊伍與猜牌'},{id:'boss',n:'Boss 挑戰',d:'三人・協力迎戰'}];
 const roomMode=cfg=>cfg.boss?'boss':cfg.v3?(cfg.n===3?'333':'33'):String(cfg.n);
 const modeConfig=(value,cfg)=>{const boss=value==='boss',v3=boss||value==='33'||value==='333';return{...cfg,warden:false,n:boss||value==='333'?3:value==='33'?2:+value,v3,boss,chars:v3||!!cfg.chars}};
@@ -6121,7 +6136,7 @@ function acceptHostLastDraft(cn,req){const j=sortedJoins(),host=j[0];if(!isHost|
   const {id,...join}=host;db.doc(`rooms/${code}/joins/${id}`).set({...join,cfg:{...host.cfg,hostLastDraft:true,singleSlotDraft:true,factions}});return true}
 function setRoomMode(value){const j=sortedJoins(),host=j[0];if(room||!host||host.id!==uid||!LOBBY_MODES.some(m=>m.id===value))return;const cfg=modeConfig(value,host.cfg);
   if(cfg.boss&&Object.keys(CHARS).filter(c=>!CHARS[c].hidden&&!isPvz(c)&&(!cfg.factions||cfg.factions[CHARS[c].f]!==false)).length<5){alert('Boss挑戰賽需要至少5名已啟用且可選的角色。');render();return}
-  if(cfg.v3&&!cfg.boss&&!v3RosterOk(cfg.factions,cfg.n)){alert(v3RosterMessage(cfg.n));render();return}
+  if(cfg.v3&&!cfg.boss&&!v3RosterOk(cfg.factions,cfg.n,cfg.ban)){alert(v3RosterMessage(cfg.n,cfg.ban));render();return}
   if(!cfg.v3&&cfg.chars&&!normalRosterOk(cfg.factions,cfg.n*(cfg.ban?2:1))){alert('啟用陣營的可選角色不足，請多啟用一些陣營。');render();return}
   const {id,...join}=host;db.doc(`rooms/${code}/joins/${id}`).set({...join,cfg});}
 function setLobbyView(view){if(roomConnecting||!['home','create','join'].includes(view))return;lobbyView=view;
@@ -6131,12 +6146,23 @@ function setLobbyView(view){if(roomConnecting||!['home','create','join'].include
 function setLobbyMode(value){if(roomConnecting||!LOBBY_MODES.some(m=>m.id===value))return;document.getElementById('n').value=value;updateLobbyOptions()}
 function updateLobbyOptions(){const mode=document.getElementById('n').value,chars=document.getElementById('chars'),ban=document.getElementById('ban'),fixed=mode==='33'||mode==='333'||mode==='boss';
   if(fixed){if(!lobbyFixedMode)lobbyNormalChars=!!chars.checked;chars.checked=true}else if(lobbyFixedMode)chars.checked=lobbyNormalChars;else lobbyNormalChars=!!chars.checked;
-  lobbyFixedMode=fixed;ban.disabled=fixed||!chars.checked;chars.disabled=fixed;
+  lobbyFixedMode=fixed;chars.disabled=fixed;
+  lobbyBanMode=mode==='boss'?'boss':fixed?'team':'normal';
+  ban.checked=lobbyBanMode!=='boss'&&lobbyBanChoices[lobbyBanMode];
+  ban.disabled=lobbyBanMode==='boss'||!chars.checked;
   LOBBY_MODES.forEach(m=>{const button=document.getElementById('lobbyMode'+m.id);if(button)button.setAttribute('aria-pressed',String(mode===m.id))});
   const hint=document.getElementById('lobbyCharacterHint');if(hint)hint.textContent=fixed?'此模式固定啟用角色選角。':'兩人戰、三人戰可自由開關。';
   const open=document.getElementById('open');if(open)open.disabled=document.getElementById('mode').value==='hidden';
 }
-function setLobbyBan(enabled){const j=sortedJoins(),host=j[0];if(room||!host||host.id!==uid||!host.cfg.chars||host.cfg.v3||host.cfg.boss)return;const cfg={...host.cfg,ban:!!enabled};if(!normalRosterOk(cfg.factions,cfg.n*(enabled?2:1))){alert('啟用角色禁用需要至少每人兩名可選角色，請多啟用一些陣營。');render();return}const {id,...join}=host;db.doc(`rooms/${code}/joins/${id}`).set({...join,cfg})}
+function setLobbyBan(enabled){
+  const host=sortedJoins()[0];
+  if(room||!host||host.id!==uid||!host.cfg.chars||host.cfg.boss)return;
+  const cfg={...host.cfg,ban:!!enabled};
+  if(cfg.v3&&!v3RosterOk(cfg.factions,cfg.n,cfg.ban)){alert(v3RosterMessage(cfg.n,cfg.ban));render();return}
+  if(!cfg.v3&&!normalRosterOk(cfg.factions,cfg.n*(enabled?2:1))){alert('啟用角色禁用需要至少每人兩名可選角色，請多啟用一些陣營。');render();return}
+  const {id,...join}=host;
+  db.doc(`rooms/${code}/joins/${id}`).set({...join,cfg});
+}
 function val(id){const v=document.getElementById(id).value.trim();
   if(id==='name'){myName=v||'玩家'+Math.floor(Math.random()*90+10);try{localStorage.setItem('d25name',myName)}catch(e){}return myName}return v}
 function startGame(){const j=sortedJoins(),host=j[0];if(room||!host||host.id!==uid||j.length<host.cfg.n)return;const cfg=host.cfg;db.doc('rooms/'+code).set(startRoom(j.slice(0,cfg.n).map(x=>({id:x.id,name:x.name})),cfg))}
@@ -6328,11 +6354,11 @@ function playTeaWater(){
   db.doc(`rooms/${code}/moves/s${room.round}_${i}`).set({s:1,teaWater:true});
 }
 function playS(key){if(key&&!soraActive(room,rd(),key))return;if(wardenJudgmentArmed()||wardenPaused()||isoPending()||valorantShopPending()||mirrorPending()||environmentTradePending())return;db.doc(`rooms/${code}/moves/s${room.round}_${rd()}`).set({s:1,...(key?{soraSkill:key}:{})})}
-function leave(){cleanup();netClose();test=false;code=null;lobbyView='home';lobbyNormalChars=true;lobbyFixedMode=false;render()}
+function leave(){cleanup();netClose();test=false;code=null;lobbyView='home';lobbyNormalChars=true;lobbyFixedMode=false;lobbyBanMode='normal';lobbyBanChoices={normal:false,team:true};render()}
 function unlockTest(){if(prompt('請輸入測試區密碼')==='1234'){setLobbyView('create');document.getElementById('tbox').style.display=''}else alert('密碼錯誤')}
 function startTest(){const hand=num('hand',3,8,6),mode=val('mode'),cfg=modeConfig(val('n'),{events:!!document.getElementById('events')?.checked,ban:!!document.getElementById('ban')?.checked,hp:num('hp',5,100,25),hand,open:mode==='open'?num('open',1,hand,4):0,time:0,chars:document.getElementById('chars').checked,factions:{bus:document.getElementById('fac_bus').checked,pvz:document.getElementById('fac_pvz').checked,trails:document.getElementById('fac_trails').checked,valorant:document.getElementById('fac_valorant')?.checked!==false}});
   if(cfg.boss&&Object.keys(CHARS).filter(c=>!CHARS[c].hidden&&!isPvz(c)&&(!cfg.factions||cfg.factions[CHARS[c].f]!==false)).length<5){alert('Boss挑戰賽需要至少5名已啟用且可選的角色，才能讓三方選滿角色槽。');return}
-  if(cfg.v3&&!cfg.boss&&!v3RosterOk(cfg.factions,cfg.n)){alert(v3RosterMessage(cfg.n));return}
+  if(cfg.v3&&!cfg.boss&&!v3RosterOk(cfg.factions,cfg.n,cfg.ban)){alert(v3RosterMessage(cfg.n,cfg.ban));return}
   if(!cfg.v3&&cfg.chars&&!normalRosterOk(cfg.factions,cfg.n*(cfg.ban?2:1))){alert(`目前啟用陣營中可選角色不足 ${cfg.n*(cfg.ban?2:1)} 名${cfg.ban?'（需要預留每人各禁用一名的名額）':''}，請多啟用一些陣營。`);return}
   cfg.soloTest=true;
   const pick=[0,1,2].slice(0,cfg.n).map(i=>document.getElementById('tc'+i).value);
@@ -6464,7 +6490,7 @@ function lobbyUI(){return`<main class="lobby-shell" id="lobbyShell" data-view="$
     <div class="lobby-fields"><label for="mode">牌面模式<select id="mode" onchange="updateLobbyOptions()"><option value="open">明牌</option><option value="hidden">暗牌</option></select></label><label for="hp">起始血量<input id="hp" type="number" value="25" inputmode="numeric"></label><label for="hand">手牌張數<input id="hand" type="number" value="6" inputmode="numeric"></label></div>
     <details class="lobby-options"><summary>進階設定</summary><div class="lobby-options-body">
       <div class="lobby-fields"><label for="open">明牌張數<input id="open" type="number" value="4" inputmode="numeric"></label><label for="time">回合限時（秒）<input id="time" type="number" value="0" inputmode="numeric"><small>0 為不限時</small></label></div>
-      <div class="lobby-checks"><label class="lobby-check"><input id="chars" type="checkbox" checked onchange="updateLobbyOptions()"><span>啟用角色選角<small id="lobbyCharacterHint">兩人戰、三人戰可自由開關。</small></span></label><label class="lobby-check"><input id="ban" type="checkbox"><span>開局角色禁用<small>一般角色戰每人禁用 1 名，順序隨機。</small></span></label><label class="lobby-check"><input id="events" type="checkbox" checked><span>環境事件<small>每 3～5 回合隨機發生。</small></span></label></div>
+      <div class="lobby-checks"><label class="lobby-check"><input id="chars" type="checkbox" checked onchange="updateLobbyOptions()"><span>啟用角色選角<small id="lobbyCharacterHint">兩人戰、三人戰可自由開關。</small></span></label><label class="lobby-check"><input id="ban" type="checkbox" onchange="lobbyBanChoices[lobbyBanMode]=this.checked"><span>開局角色禁用<small>啟用時每人可禁用 1 名，順序隨機。</small></span></label><label class="lobby-check"><input id="events" type="checkbox" checked><span>環境事件<small>每 3～5 回合隨機發生。</small></span></label></div>
       <fieldset class="lobby-factions"><legend>啟用陣營</legend><div class="lobby-faction-list"><label><input id="fac_bus" type="checkbox" checked> Limbus</label><label><input id="fac_pvz" type="checkbox" checked> PVZ</label><label><input id="fac_trails" type="checkbox" checked> 軌跡</label><label><input id="fac_valorant" type="checkbox" checked> Valorant</label></div></fieldset>
     </div></details>
     <div class="lobby-room-code"><label for="hostCode"><span>房間代碼 <small class="lobby-hint">・選填</small></span><input class="lobby-code-input" id="hostCode" placeholder="留空自動產生" maxlength="16" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-describedby="roomCodeHint"></label><button type="submit" id="createRoomBtn" class="pri">建立房間 →</button></div>
@@ -6512,7 +6538,7 @@ function render(){syncWardenRewrite();scheduleWardenJoint();syncWardenAudio();tr
     A.innerHTML=top+`<div class="box"><b>${battleModeName(cfg)}</b>　${Math.min(j.length,cfg.n)}/${cfg.n} 人
     <div class="row"><label for="roomMode">對戰模式 <select id="roomMode" ${host?'':'disabled'} onchange="setRoomMode(this.value)">${LOBBY_MODES.map(m=>`<option value="${m.id}" ${roomMode(cfg)===m.id?'selected':''}>${m.n}</option>`).join('')}</select></label><span class="mut">${host?'開始遊戲前可切換模式':'由房主選擇模式'}</span></div>
     <div class="mut">血量 ${cfg.hp}｜手牌 ${cfg.hand}｜${cfg.open?'明牌 '+cfg.open+' 張':'暗牌模式'}｜${cfg.time?'限時 '+cfg.time+' 秒':'不限時'}${cfg.chars?'｜角色選角':''}｜環境事件${cfg.events?'開啟（每3～5回合）':'關閉'}</div>
-    ${cfg.chars&&!cfg.v3&&!cfg.boss?`<div class="row"><label><input type="checkbox" ${cfg.ban?'checked':''} ${host?'':'disabled'} onchange="setLobbyBan(this.checked)"> 角色禁用（每人1名，順序隨機）</label></div>`:''}
+    ${cfg.chars&&!cfg.boss?`<div class="row"><label><input type="checkbox" ${(cfg.v3?cfg.ban!==false:cfg.ban)?'checked':''} ${host?'':'disabled'} onchange="setLobbyBan(this.checked)"> 角色禁用（每人1名，順序隨機）</label></div>`:''}
     ${j.map((p,i)=>`<div>${i>=cfg.n?'（旁觀）':''}${esc(p.name)}${p.id===uid?'（你）':''}${i===0?' 👑':''}</div>`).join('')}
     <div class="row">${host?`<button class="pri" ${j.length>=cfg.n?'':'disabled'} onclick="startGame()">開始遊戲</button>`:'<span class="mut">等待房主開始…</span>'}</div>
     <div class="mut">把房間代碼傳給朋友，請他們開同一個網頁並輸入代碼。</div></div>`+lobbyDraftCornerUI();return}
