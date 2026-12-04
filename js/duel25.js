@@ -2375,7 +2375,7 @@ function flushCombatFx(){
     if(e.fx==='fsluUltimate'){if(!quiet)flushFsluUltimateArt(e,source);return}
     if(e.fx==='rienReplica'){if(!quiet)startRienReplicaArt(e,source);return}
     if(e.fx==='matScene'){
-      if(!quiet)queueMatCombatArt(e,e.sourceArt||matFighterArt(source),e.targetArt||matFighterArt(target,false,e.kind==='valDisposal'));
+      if(!quiet)queueMatCombatArt(e,e.sourceArt||matScenePortrait(source,e.kind),e.targetArt||matScenePortrait(target,e.kind,true));
       return;
     }
     if(e.fx==='matHit'&&!quiet)return;
@@ -2542,6 +2542,9 @@ function matFighterArt(slot,allowOffscreen=false,findBody=false){
   const height=ratio>0?Math.min(rect.height,rect.width/ratio):rect.height;
   const visibleWidth=Math.min(width,art.closest('.portrait-frame')?.clientWidth||width);
   return {url:art.currentSrc,x:rect.left+rect.width/2,y:rect.bottom-height/2,width,height,visibleWidth,body:findBody?fighterBodyAnchor(art):null};
+}
+function matScenePortrait(slot,kind,target=false){
+  return matFighterArt(slot,kind==='matCounter'||kind==='matLaevateinn',target&&kind==='valDisposal');
 }
 function syncMatCombatArt(){
   const hidden=new Set([...matCombatScenes.values()].filter(v=>v.playing).flatMap(v=>v.slots));
@@ -2810,7 +2813,7 @@ function startValDisposalArt(event,scene,source,target){
   assets.restReady.then(frames=>{if(!frames)fail()});
 }
 function matCombatMotion(effect,kind,source,target,swing,enemy){
-  if(kind==='matLaevateinn'&&[source,target].some(art=>art.y-art.height/2<0||art.y+art.height/2>innerHeight)){
+  if([source,target].some(art=>art.y-art.height/2<0||art.y+art.height/2>innerHeight)){
     // 出牌按鈕可能在立繪下方。沿用兩側位置，把演出移到目前的可視範圍。
     const fit=Math.min(1,innerHeight*.72/Math.max(source.height,target.height));
     [source,target]=[source,target].map(art=>({
@@ -3689,9 +3692,8 @@ function playFx(L){
   if(matScenes.length){
     const slots=new Map(Array.from(document.querySelectorAll('#app [data-damage-target]'),slot=>[slot.dataset.damageTarget,slot]));
     matScenes.forEach(e=>{
-      const allowOffscreen=e.kind==='matLaevateinn';
-      e.sourceArt=matFighterArt(slots.get(`${e.source}:${e.sourceMember}`),allowOffscreen);
-      e.targetArt=matFighterArt(slots.get(`${e.seat}:${e.member}`),allowOffscreen,e.kind==='valDisposal');
+      e.sourceArt=matScenePortrait(slots.get(`${e.source}:${e.sourceMember}`),e.kind);
+      e.targetArt=matScenePortrait(slots.get(`${e.seat}:${e.member}`),e.kind,true);
     });
   }
   startWardenBeamCues(combat,L);holdWardenNailHp(combat);
