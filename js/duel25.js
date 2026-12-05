@@ -2302,7 +2302,13 @@ const MAT_COMBAT_ART={
     [720,306,205],[800,395,208],[1040,460,207],[1440,460,212],[1800,476,200],
     [2000,546,189],[2200,615,174],[2500,642,191],[3080,672,211]
   ]},
-  matLaevateinn:{sound:'assets/audio/sfx/characters/mat_laevateinn.mp3',file:'assets/images/characters/mat/laevateinn-2x.webp?v=costume',fallback:'assets/images/characters/mat/laevateinn.gif',duration:8920,origin:[65,205],spriteHeight:86,portraitScale:.8,fadeAt:7320,returnAt:8880,pushFraction:.55,blade:[
+  matLaevateinn:{sound:'assets/audio/sfx/characters/mat_laevateinn.mp3',file:'assets/images/characters/mat/laevateinn-2x.webp?v=costume',fallback:'assets/images/characters/mat/laevateinn.gif',
+    duration:8920,impact:1200,frameRate:30,maxImpactWait:3500,origin:[65,205],spriteHeight:86,portraitScale:907/912,fadeAt:7320,returnAt:8880,pushFraction:.55,
+    remakeHome:[60,254],remakeReturnFrame:266,
+    targetTrack:[[0,285],[1200,285],[1800,278],[2520,272],[3200,272],[3440,283],
+      [3560,395],[3720,398],[4000,405],[4320,453],[4640,493],[4800,529],[4920,539],
+      [5400,543],[5720,586],[5800,596],[6200,596],[6520,611],[6720,626],
+      [6920,620],[7080,610],[7200,599],[7520,599],[8920,599]],blade:[
     [1200,274,195],[1600,274,214],[2000,273,207],[2960,271,205],[3480,365,204],
     [4000,403,205],[4400,499,200],[4800,541,194],[5200,528,202],
     [5600,596,185],[6400,625,185],[6800,713,167],[7320,755,140],[8920,755,140]
@@ -2616,7 +2622,7 @@ function matFighterArt(slot,allowOffscreen=false,findBody=false){
   return {url:art.currentSrc,x:rect.left+rect.width/2,y:rect.bottom-height/2,width,height,visibleWidth,body:findBody?fighterBodyAnchor(art):null};
 }
 function matScenePortrait(slot,kind,target=false,configured=false){
-  return matFighterArt(slot,configured||kind==='matCounter'||kind==='matLaevateinn',target&&(kind==='valDisposal'||kind==='matCounter'));
+  return matFighterArt(slot,configured||kind==='matCounter'||kind==='matLaevateinn',target&&(kind==='valDisposal'||kind==='matCounter'||kind==='matLaevateinn'));
 }
 function syncMatCombatArt(){
   const hidden=new Set([...matCombatScenes.values()].filter(v=>v.playing).flatMap(v=>v.slots));
@@ -2654,7 +2660,7 @@ function queueMatCombatArt(event,source,target){
   if(event.preview)combatOpeningPreviews.set(event.kind,scene);
   const start=event.kind==='valDisposal'?startValDisposalArt:
     event.kind==='matCounter'?startMatCounterArt:
-    event.kind==='matLaevateinn'&&event.preview?startLaevateinnOpening:startMatCombatArt;
+    event.kind==='matLaevateinn'?startLaevateinnArt:startMatCombatArt;
   const show=()=>{
     if(event.kind==='configuredEffect')startCustomCombatArt(event,scene,source,target,scene.finish);
     else if(event.profile?.art)startCustomCombatArt(event,scene,source,target,()=>start(event,scene,source,target));
@@ -2755,15 +2761,15 @@ function preloadCombatFrames(path,tailSheets,{version='',cropRest=false}={}){
   return combatFrameAssets.get(path);
 }
 const preloadValDisposal=()=>preloadCombatFrames('assets/images/characters/val/disposal-full',[1,2,3,4,5],{version:'?v=rigid-finisher',cropRest:true});
-const preloadLaevateinn=()=>preloadCombatFrames('assets/images/characters/mat/laevateinn-full',[1,2,3,4]);
+const preloadLaevateinn=()=>preloadCombatFrames('assets/images/characters/mat/laevateinn-remake',[1,2,3,4,5,6,7]);
 const preloadMatCounter=()=>preloadCombatFrames('assets/images/characters/mat/counter-remake',[1,2,3,4],{cropRest:true});
 function previewCombatOpening(kind,seat,enemy){
   if(enemy<0||combatOpeningPreviews.has(kind)||window.matchMedia?.('(prefers-reduced-motion: reduce)').matches)return;
   if(combatProfile({kind,won:true})||kind==='valDisposal'&&combatProfile({kind,won:false}))return;
   const sourceMember=room.act?.[seat]??-1,member=room.act?.[enemy]??-1;
-  const slot=(i,m,findBody=false)=>matFighterArt(document.querySelector(`#app [data-damage-target="${i}:${m}"]`),kind==='matLaevateinn',findBody);
+  const slot=(i,m,findBody=false)=>matScenePortrait(document.querySelector(`#app [data-damage-target="${i}:${m}"]`),kind,findBody);
   queueMatCombatArt({kind,seat:enemy,source:seat,sourceMember,member,
-    sceneId:`${room.round}:${kind}:preview:${seat}`,preview:true},slot(seat,sourceMember),slot(enemy,member,kind==='valDisposal'));
+    sceneId:`${room.round}:${kind}:preview:${seat}`,preview:true},slot(seat,sourceMember),slot(enemy,member,true));
 }
 function playCombatFrames(scene,assets,effect,impact,draw){
   const layer=scene.layer;
@@ -2783,8 +2789,11 @@ function playCombatFrames(scene,assets,effect,impact,draw){
         scene.audio?.pause();
       }
       if(effect.maxImpactWait&&now-waitStarted>=effect.maxImpactWait){
-        activeSfx.delete(scene.audio);
-        scene.finish();
+        if(scene.frameTimeout)scene.frameTimeout();
+        else{
+          activeSfx.delete(scene.audio);
+          scene.finish();
+        }
         return;
       }
     }else if(waitStarted!==undefined){
@@ -2955,7 +2964,7 @@ function fitCombatPortraits(source,target){
   }
   return [source,target];
 }
-function sampleCounterTrack(points,at){
+function sampleCombatTrack(points,at){
   const next=points.findIndex(point=>point[0]>at);
   if(next<1)return points[next===0?0:points.length-1].slice(1);
   const [start,...from]=points[next-1], [end,...to]=points[next];
@@ -3009,11 +3018,11 @@ function startMatCounterArt(event,scene,source,target){
       // 前段只平移畫布補齊兩側距離，最後突進時讓馬蒂亞斯留在畫面內。
       const approach=Math.max(0,Math.min(1,(at-220)/340));
       const progress=approach*approach*(3-2*approach);
-      const [actorX]=sampleCounterTrack(effect.actorTrack,at);
+      const [actorX]=sampleCombatTrack(effect.actorTrack,at);
       const x=Math.min(homeX+(contactX-homeX)*progress,actorLimit-actorX*scale);
       const y=homeY+(contactY-homeY)*progress;
       // 有敵人版本逐段取樣，保留第一次踉蹌與第二次飛退的不同方向和停頓。
-      const [dx,dy]=sampleCounterTrack(effect.targetTrack,at);
+      const [dx,dy]=sampleCombatTrack(effect.targetTrack,at);
       const custom=profile?.motion==='keyframes'?CombatEffects.sample(profile,effect.duration,at):null;
       const push=targetScale*(profile?.push??100)/100;
       enemy.style.transform=`translate(${(custom?custom.x*target.width/100:dx*push)*direction}px,${custom?custom.y*target.width/100:dy*push}px)`;
@@ -3098,7 +3107,7 @@ function startMatCombatArt(event,scene,source,target){
   scene.timer=setTimeout(swing.onerror,3500);
   swing.src=effect.file;
 }
-function startLaevateinnOpening(event,scene,source,target){
+function startLaevateinnArt(event,scene,source,target){
   const effect=MAT_COMBAT_ART.matLaevateinn,assets=preloadLaevateinn();
   let fallingBack=false;
   const fallback=()=>{
@@ -3110,6 +3119,7 @@ function startLaevateinnOpening(event,scene,source,target){
     scene.layer?.remove();scene.playing=false;syncMatCombatArt();
     startMatCombatArt(event,scene,source,scene.target);
   };
+  scene.frameTimeout=fallback;
   scene.timer=setTimeout(fallback,3500);
   const start=()=>{
     if(fallingBack||matCombatScenes.get(scene.id)!==scene)return;
@@ -3122,24 +3132,43 @@ function startLaevateinnOpening(event,scene,source,target){
     layer.setAttribute('aria-hidden','true');
     swing.className='mat-combat-swing enhanced mat-laevateinn-swing';
     enemy.className='mat-combat-target';
-    const impact=effect.blade[0][0];
-    let motions=[],frameTime=0,lastFrame;
+    const [originX,footY]=effect.remakeHome,referenceX=effect.targetTrack[0][1];
+    const peakTravel=Math.max(...effect.targetTrack.map(([,x])=>x-referenceX));
+    let geometry,lastFrame;
     scene.updateTarget=next=>{
-      motions.forEach(motion=>motion.cancel());
-      motions=matCombatMotion(effect,event.kind,source,next,swing,enemy);
-      motions.forEach(motion=>{motion.pause();motion.currentTime=frameTime});
+      const [actor,victim]=fitCombatPortraits(source,next);
+      const body=victim.body??{x:.5,y:.5},hitX=victim.x+(body.x-.5)*victim.width;
+      const direction=hitX<actor.x?-1:1,scale=actor.height*effect.portraitScale/effect.spriteHeight;
+      const edge=Math.max(0,direction>0?innerWidth-hitX:hitX);
+      const margin=Math.min(victim.width*.48,edge*.44);
+      const targetScale=Math.min(scale,(edge-margin)/peakTravel);
+      geometry={direction,scale,targetScale,width:victim.width,
+        home:actor.x*direction-originX*scale,contact:hitX*direction-referenceX*scale,
+        top:actor.y+actor.height/2-actor.height/912-footY*scale};
+      enemy.src=victim.url;
+      enemy.style.cssText=`left:${victim.x-victim.width/2}px;top:${victim.y-victim.height/2}px;width:${victim.width}px;height:${victim.height}px`;
+      swing.style.cssText=`width:${720*scale}px;height:${405*scale}px;transform-origin:0 0`;
     };
     layer.append(enemy,swing);
     clearTimeout(scene.timer);
     document.body.appendChild(layer);scene.layer=layer;scene.playing=true;syncMatCombatArt();
     scene.updateTarget(scene.target);
-    playCombatFrames(scene,assets,effect,impact,(at,frame)=>{
-      frameTime=at;
-      motions.forEach(motion=>motion.currentTime=at);
+    playCombatFrames(scene,assets,effect,effect.impact,(at,frame,index)=>{
+      const {direction,scale,targetScale,width,home,contact,top}=geometry;
+      const profile=event.profile;
+      const [targetX]=sampleCombatTrack(effect.targetTrack,at);
+      const travel=targetX-referenceX,push=travel*targetScale*(profile?.push??100)/100;
+      const advance=Math.max(0,Math.min(1,(at-220)/900));
+      const progress=advance*advance*(3-2*advance);
+      // 用持盾角色的水平位置帶動對手。調整舞台原點，整張影格維持等比。
+      const x=index>=effect.remakeReturnFrame?home:home+(contact-home)*progress+push-travel*scale;
+      swing.style.transform=`translate(${x*direction}px,${top}px) scaleX(${direction})`;
+      const custom=profile?.motion==='keyframes'?CombatEffects.sample(profile,effect.duration,at):null;
+      enemy.style.transform=custom?`translate(${custom.x*width*direction/100}px,${custom.y*width/100}px)`:`translateX(${push*direction}px)`;
       if(lastFrame===frame)return;
-      const [sheet,sx,sy,w,h,left,top]=frame;
+      const [sheet,sx,sy,w,h,left,frameTop,bitmap]=frame;
       ctx.clearRect(0,0,swing.width,swing.height);
-      ctx.drawImage(assets.sheets[sheet],sx,sy,w,h,left,top,w,h);
+      ctx.drawImage(bitmap||assets.sheets[sheet],bitmap?0:sx,bitmap?0:sy,w,h,left,frameTop,w,h);
       lastFrame=frame;
     });
   };
@@ -7025,7 +7054,7 @@ function render(){document.getElementById('forceNextRound').hidden=!canForceNext
   if(room?.status==='playing'){
     if(room.chars?.includes('val'))preloadValDisposal();
     if(room.chars?.includes('mat'))preloadMatCounter();
-    if(room.chars?.some((char,i)=>char==='mat'&&room.st?.[i]?.wrap>=2&&(test||room.seats[i].id===uid))){
+    if(room.chars?.some((char,i)=>char==='mat'&&room.st?.[i]?.wrap>=2)){
       preloadLaevateinn();
     }
   }
