@@ -7612,6 +7612,28 @@ function lobbyUI(){return`<main class="lobby-shell" id="lobbyShell" data-view="$
   <footer class="lobby-table-edge"><span>♠ 進攻　♣ 干擾　♥ 回復　♦ 反擊</span><button type="button" class="lobby-test-entry" onclick="unlockTest()">單人測試區</button></footer>
   <div id="tbox" class="lobby-test-panel" style="display:none"><p class="lobby-hint">可直接在玩家下拉選單選擇木樁（100 血）。啟用禁用或組隊模式時，請在禁用結束後的選角頁選擇。</p><div class="row">${[0,1,2].map(i=>`<label for="tc${i}">玩家 ${i+1} 角色<select id="tc${i}"><option value="">隨機</option><option value="${TEST_DUMMY}">木樁（100 血）</option>${Object.keys(CHARS).filter(k=>!CHARS[k].v3only&&!CHARS[k].hidden).map(k=>`<option value="${k}">${CHARS[k].n}</option>`).join('')}</select></label>`).join('')}</div><button type="button" class="pri" onclick="startTest()">開始測試 →</button></div>
 </main>`}
+const battleCharacterProfiles=new Map(
+  (typeof RULE_CHARACTERS==='undefined'?[]:RULE_CHARACTERS).map(profile=>[profile.id,profile])
+);
+function battleGuideList(title,entries){
+  if(!entries.length)return '';
+  return `<section class="battle-guide-group"><h3>${title}</h3><ul>${entries.map(([name,description])=>
+    `<li><strong>${esc(name)}</strong><p>${esc(description)}</p></li>`).join('')}</ul></section>`;
+}
+function battleCharacterGuideUI(characterId,openGuides){
+  const character=CHARS[characterId];
+  if(!character)return '';
+  const faction=FAC[character.f],rules=FACD[character.f];
+  const factionGuide='faction:'+character.f,characterGuide='character:'+characterId;
+  const profile=battleCharacterProfiles.get(characterId);
+  const fallbackPrefix=`【${faction}陣營】`;
+  const content=profile
+    ?`<p class="battle-guide-lead">${esc(profile.summary)}</p>${battleGuideList('技能',profile.skills)}${battleGuideList('專有名詞',profile.terms)}${battleGuideList('25絕技',profile.ultimates)}`
+    :`<p class="battle-guide-lead">${character.d.startsWith(fallbackPrefix)?character.d.slice(fallbackPrefix.length).trimStart():character.d}</p>`;
+  const factionPanel=rules?`<details class="box" data-battle-guide="${esc(factionGuide)}"${openGuides.has(factionGuide)?' open':''}><summary>陣營：${esc(faction)}</summary><div class="mut">${rules}</div></details>`:'';
+  const characterPanel=`<details class="box" data-battle-guide="${esc(characterGuide)}"${openGuides.has(characterGuide)?' open':''}><summary><span class="character-heading">${characterTitleUI(character)}我的角色：${esc(character.n)}</span></summary><div class="battle-guide-content">${content}</div></details>`;
+  return factionPanel+characterPanel;
+}
 function renderBattleApp(app,html){
   // 保留每個戰鬥位置的圖片節點，換牌時沿用已解碼的立繪與目前影格。
   const key=art=>art.closest('[data-damage-target]').dataset.damageTarget;
@@ -7722,7 +7744,10 @@ function render(){syncCombatActionLock();document.getElementById('forceNextRound
   if(!cfg.warden)h+=cfg.n===3?`<div class="box players-summary"><b>全場玩家狀態</b>${pls}</div>`:`<div class="players-summary players-summary-hidden">${pls}</div>`;
   if(room.last&&!cfg.warden){const L=room.last;
     h+=`<details class="box"><summary>第 ${shownRound(L.round)} 回合詳細結果</summary><div class="log">${L.plays.map(p=>`<div>${esc(names[p.i])} 出了 <b>${drunkCardTxt(p.card,p.i,true)}</b></div>`).join('')}<hr style="border:0;border-top:1px solid var(--line)">${L.log.map(x=>`<div>${esc(x)}</div>`).join('')}</div></details>`}
-  if(!cfg.warden&&s>=0&&room.chars[s]){const C=CHARS[room.chars[s]],fd=room.chars[s]==='verg'?'維吉里烏斯理智固定顯示「?」，不套用Limbus共通理智增減傷、侵蝕或理智變化。':FACD[C.f];h+=`<details class="box"><summary><span class="character-heading">${characterTitleUI(C)}我的角色：${esc(C.n)}</span></summary><div class="mut">陣營【${FAC[C.f]}】：${fd}<br>${C.d}</div></details>`}
+  if(!cfg.warden&&s>=0&&room.chars[s]){
+    const openGuides=new Set(Array.from(A.querySelectorAll('details[data-battle-guide][open]'),panel=>panel.dataset.battleGuide));
+    h+=battleCharacterGuideUI(room.chars[s],openGuides);
+  }
   const handKey=JSON.stringify([code,room.roundBase,room.round,s,room.act?.[s]]),
     previousHand=A.querySelector('.hand-workspace .hand'),
     handOffset=previousHand?.dataset.handKey===handKey?previousHand.scrollLeft:0;

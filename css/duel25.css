@@ -350,6 +350,16 @@ details.box > summary::after {
 details[open].box > summary::after { content: "−"; }
 details.box > summary + div { padding: 0 21px 21px; }
 
+.battle-guide-content{max-width:82ch;color:var(--mut);line-height:1.6}
+.battle-guide-lead{margin:0;color:var(--fg)}
+.battle-guide-group{margin-top:14px;padding-top:12px;border-top:1px solid var(--line)}
+.battle-guide-group h3{margin:0 0 6px;color:var(--fg);font-size:13px}
+.battle-guide-group ul{margin:0;padding-inline-start:19px}
+.battle-guide-group li::marker{color:var(--acc)}
+.battle-guide-group li+li{margin-top:8px}
+.battle-guide-group strong{color:var(--fg)}
+.battle-guide-group p{margin:1px 0 0;overflow-wrap:anywhere}
+
 /* Arena / combat presentation */
 .battlefield {
   position: relative;
