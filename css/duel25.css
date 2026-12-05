@@ -753,6 +753,13 @@ details.box > summary + div { padding: 0 21px 21px; }
   .draft-art img{position:absolute;inset:0}
   .draft-card-info{align-self:center}
 }
+@media (max-width:760px) and (orientation:portrait), (max-width:1100px) and (max-height:540px) and (orientation:landscape){
+  .draft-art:has(>img[data-k="ring"]){position:relative}
+  .draft-art>img[data-k="ring"]{
+    position:absolute;inset:0 auto auto 50%;width:auto;max-width:none;
+    translate:-50% 0;
+  }
+}
 
 /* ========================================================
    二十五之刻 垂直計量表 & 完美決鬥 / 25絕技 UI
@@ -1041,6 +1048,11 @@ details.box > summary + div { padding: 0 21px 21px; }
 }
 .combat-shell .portrait-frame .fighter-art{
   width:auto;max-width:none;height:100%!important;object-position:center bottom;
+}
+/* The animated Teaflower portraits have a shared shoe baseline at y=1026 of 1267. */
+.combat-shell .portrait-frame .fighter-art[data-k="teaflower"][data-p]{
+  height:120%!important;
+  translate:0 calc(100% * (1267 - 1026) / 1267);
 }
 .combat-shell .portrait-frame:has([data-k="albina2"][data-p="left"]){justify-items:start}
 .combat-shell .portrait-frame:has([data-k="albina2"][data-p="right"]){justify-items:end}
