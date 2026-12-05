@@ -735,7 +735,7 @@ details.box > summary + div { padding: 0 21px 21px; }
   filter:drop-shadow(0 5px 8px #0007);
 }
 /* Faust's head starts below the top of her bow, so size the frame to her body. */
-:is(.draft-art,.portrait-frame)>img[data-k="shi_faust"][data-p="right"]{--shi-body-center:-71%}
+.draft-art>img[data-k="shi_faust"][data-p="right"]{--shi-body-center:-71%}
 .draft-art>img[data-k="shi_faust"]{height:155%;translate:var(--shi-body-center,-29%) 0}
 .draft-art>img[data-k="teaflower"]{height:120%;--portrait-ground-shift:19.02%}
 .draft-art>img[data-k="teaflower"][src$="-card.webp"]{--portrait-ground-shift:18.8%}
@@ -1046,28 +1046,22 @@ details.box > summary + div { padding: 0 21px 21px; }
 .fighter-role{color:var(--duel-gold)}.fighter.enemy .fighter-role{color:var(--duel-red)}
 .combat-shell .art-wrap{width:100%;min-width:0;height:clamp(180px,24vh,270px);margin:0;isolation:isolate}
 .combat-shell .fighter-art{width:100%;height:100%!important;max-width:100%;object-fit:contain;object-position:center bottom;filter:drop-shadow(0 9px 9px #0007)}
-/* Active portraits share a height and baseline even when the source image is wider. */
+/* Fit the whole sprite in the battle area, using the same floor on both sides. */
 .combat-shell .portrait-frame{
   position:relative;display:grid;min-width:0;width:100%;height:100%;
   grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr);
-  place-items:end center;overflow:clip;z-index:1;
+  place-items:end center;z-index:1;
 }
-.combat-shell .portrait-frame>.fighter-art{
-  width:auto;max-width:none;height:100%!important;min-height:0;
-  --portrait-x-offset:calc(var(--portrait-body-shift,0%) + var(--portrait-origin-offset,0%));
-  translate:var(--portrait-x-offset) var(--portrait-ground-shift,0%);
-}
-.combat-shell .portrait-frame>.fighter-art[data-k="shi_faust"]{
-  position:absolute;bottom:0;left:50%;height:155%!important;
-  --portrait-x-offset:var(--shi-body-center,-29%);
-}
-/* The animated Teaflower portraits have a shared shoe baseline at y=1026 of 1267. */
-.combat-shell .portrait-frame .fighter-art[data-k="teaflower"][data-p]{
-  position:absolute;bottom:0;left:50%;height:120%!important;
-  --portrait-origin-offset:-50%;
+.combat-shell .portrait-frame>.fighter-art{width:auto;min-height:0}
+/* Teaflower's flower effects extend below the shoes, which set the floor contact. */
+.combat-shell .portrait-frame:has(>.fighter-art[data-k="teaflower"][data-p]){overflow:clip}
+.combat-shell .portrait-frame>.fighter-art[data-k="teaflower"][data-p]{
+  position:absolute;bottom:0;left:50%;height:120%!important;max-width:none;
+  --portrait-x-offset:calc(var(--portrait-body-shift,0%) - 50%);
   --portrait-ground-shift:19.02%;
+  translate:var(--portrait-x-offset) var(--portrait-ground-shift);
 }
-.combat-shell .portrait-frame .fighter-art[data-k="teaflower"][src$=".png"]{
+.combat-shell .portrait-frame>.fighter-art[data-k="teaflower"][src$=".png"]{
   --portrait-ground-shift:19.14%;
 }
 .combat-shell .fighter.dead .fighter-art{opacity:.35;filter:grayscale(1)}
@@ -1093,12 +1087,25 @@ details.box > summary + div { padding: 0 21px 21px; }
 .status-list{list-style:none;max-height:230px;overflow:auto;padding:0 8px 0 0;margin:10px 0 0;scrollbar-width:thin}
 .status-list li{padding:7px 0;border-bottom:1px solid #ffffff0c;line-height:1.6;font-size:11px}.status-list b{display:block;color:#ddd9cb;font-weight:600}.status-list small{display:block;font-size:11px;color:var(--duel-muted)}
 .combat-shell .fighter-info .mut{font-size:10px;color:var(--duel-muted);line-height:1.6;text-shadow:none;overflow-wrap:anywhere}
-.combat-shell .fighter-cards{display:flex;align-items:center;gap:5px;flex-wrap:wrap;margin-top:7px;padding-top:6px;border-top:1px solid #354037;font-size:10px;color:var(--duel-muted)}
-.combat-shell .fighter-cards .chip{padding:1px 5px;margin:0;border:1px solid #626b5b;border-radius:3px;background:#e0ddcf;color:#26392e;font-size:12px;box-shadow:none}.combat-shell .fighter-cards .chip.r{color:#9b443f}
-.hidden-card-slots{display:inline-flex;justify-content:flex-end;flex-wrap:wrap;gap:3px;max-width:100%;margin-left:auto}
+.combat-shell .fighter-cards{
+  --summary-card-width:34px;--summary-card-height:22px;
+  display:flex;align-items:center;gap:5px;flex-wrap:wrap;
+  margin-top:7px;padding-top:6px;border-top:1px solid #354037;
+  font-size:10px;color:var(--duel-muted);
+}
+.combat-shell .fighter-cards :is(.chip,.hidden-card-back){
+  box-sizing:border-box;flex:none;width:var(--summary-card-width);height:var(--summary-card-height);
+}
+.combat-shell .fighter-cards .chip{
+  display:inline-flex;align-items:center;justify-content:center;white-space:nowrap;
+  padding:0 2px;margin:0;border:1px solid #626b5b;border-radius:3px;
+  background:#e0ddcf;color:#26392e;font-size:12px;box-shadow:none;
+}
+.combat-shell .fighter-cards .chip.r{color:#9b443f}
+.hidden-card-slots{display:inline-flex;flex-wrap:wrap;gap:inherit;max-width:100%}
 .hidden-card-back{
-  position:relative;box-sizing:border-box;flex:none;width:12px;height:17px;
-  border:1px solid #897a57;border-radius:2px;background:#21372d;box-shadow:inset 0 0 0 1px #17271f;
+  position:relative;border:1px solid #897a57;border-radius:3px;
+  background:#21372d;box-shadow:inset 0 0 0 1px #17271f;
 }
 .hidden-card-back::after{
   content:'';position:absolute;top:50%;left:50%;width:4px;height:4px;
@@ -1153,7 +1160,7 @@ details.box > summary + div { padding: 0 21px 21px; }
 @keyframes duelModalIn{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:translateY(0)}}
 @media(min-width:950px) and (max-height:850px){.combat-shell .battlefield{padding:17px 28px!important;gap:12px 34px}.combat-shell .art-wrap{height:150px}.combat-shell .fighter-name{font-size:22px}.combat-shell .fighter-hp{font-size:21px}.combat-shell .c{height:96px;flex-basis:72px;width:72px}.combat-shell .combat-actions{padding:14px 24px}.combat-actions .hand{padding-top:12px;padding-bottom:10px}.combat-shell .clock25-container{height:138px}.table-heading{padding-bottom:10px}}
 @media(max-width:950px){.combat-shell .battlefield{grid-template-columns:minmax(170px,1fr) minmax(145px,.7fr) minmax(170px,1fr);gap:16px;padding:18px!important}.combat-shell .battlefield .pc{width:66px;height:96px}.combat-shell .battle-mid{gap:9px}.combat-shell .clock25-container{height:140px}.combat-shell .fighter-faction{display:none}.combat-shell .art-wrap{height:190px}.combat-shell .fighter-name{font-size:20px}.suit-guide{gap:7px;font-size:9px}.combat-shell .combat-actions{padding:16px 20px}.combat-shell .art-wrap.v3.left{padding-left:54px}.combat-shell .art-wrap.v3.right{padding-right:54px}.combat-shell .art-wrap.v3.left>.d25-aura{left:54px}.combat-shell .art-wrap.v3.right>.d25-aura{right:54px}}
-@media(max-width:650px){.combat-shell .battlefield{grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;padding:14px!important}.table-heading{gap:12px}.table-brand{font-size:18px}.table-mode{font-size:9px}.round-label{gap:7px;font-size:10px}.round-label b{font-size:23px}.round-phase{display:none}.combat-shell .battle-core{grid-column:1/-1;grid-row:3;padding:9px 0;display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:12px;border-top:1px solid #3b443e}.clash-eyebrow{display:none}.combat-shell .battlefield .pc{width:54px;height:78px}.clash-slot{gap:4px}.clash-slot>small{font-size:9px}.clash-note{margin:0;max-width:110px;font-size:10px}.suit-guide{display:none}.combat-shell .art-wrap{height:160px}.combat-shell .fighter-info{padding-top:10px}.fighter-identity{gap:6px;margin-bottom:10px}.combat-shell .fighter-name{font-size:18px}.combat-shell .fighter-hp{font-size:18px}.fighter-owner{font-size:10px}.fighter-label{font-size:9px}.fighter-cards .chip{font-size:10px!important}.hidden-card-slots{margin-left:0}.combat-shell .clock25-container{top:26px;height:104px;width:20px}.combat-shell .clock25-header{font-size:6px}.combat-shell .clock25-badge{font-size:7px}.combat-shell .clock25-markers span{font-size:5px}.combat-shell .combat-actions{padding:15px 14px}.combat-shell .c{flex-basis:65px;width:65px;height:93px}.card-pip{font-size:29px!important}.card-corner{font-size:14px!important;top:6px;left:6px}.card-corner.reverse{right:6px;bottom:6px}.card-visibility{font-size:7px}.combat-actions .hand{gap:10px}.selection-row{gap:10px}.selection-preview{font-size:10px}.combat-shell .commit-card{min-width:83px!important;font-size:12px!important;padding:10px!important}.skill-controls{gap:7px}.skill-controls label{flex-wrap:wrap;font-size:10px}.combat-shell .fighter-info .mut{font-size:9px}.combat-shell .rchip{width:42px}.combat-shell .rchip img{width:40px;height:39px}.combat-shell .art-wrap.v3.left{padding-left:46px}.combat-shell .art-wrap.v3.right{padding-right:46px}.combat-shell .art-wrap.v3.left>.d25-aura{left:46px}.combat-shell .art-wrap.v3.right>.d25-aura{right:46px}.perfect-duel-modal.combat-ultimate{padding:12px}.combat-ultimate .pd-content{grid-template-columns:1fr;max-height:calc(100dvh - 24px)}.ultimate-portrait{display:none}.ultimate-body{padding:30px 18px 20px}.combat-ultimate .pd-title{font-size:29px}.ultimate-options{gap:9px}.combat-ultimate .pd-btn{padding:13px 11px;min-height:185px}.combat-ultimate .pd-btn b{font-size:17px}.ultimate-effect{font-size:11px}.ultimate-note{max-width:none}}
+@media(max-width:650px){.combat-shell .battlefield{grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;padding:14px!important}.table-heading{gap:12px}.table-brand{font-size:18px}.table-mode{font-size:9px}.round-label{gap:7px;font-size:10px}.round-label b{font-size:23px}.round-phase{display:none}.combat-shell .battle-core{grid-column:1/-1;grid-row:3;padding:9px 0;display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:12px;border-top:1px solid #3b443e}.clash-eyebrow{display:none}.combat-shell .battlefield .pc{width:54px;height:78px}.clash-slot{gap:4px}.clash-slot>small{font-size:9px}.clash-note{margin:0;max-width:110px;font-size:10px}.suit-guide{display:none}.combat-shell .art-wrap{height:160px}.combat-shell .fighter-info{padding-top:10px}.fighter-identity{gap:6px;margin-bottom:10px}.combat-shell .fighter-name{font-size:18px}.combat-shell .fighter-hp{font-size:18px}.fighter-owner{font-size:10px}.fighter-label{font-size:9px}.fighter-cards .chip{font-size:10px!important}.combat-shell .clock25-container{top:26px;height:104px;width:20px}.combat-shell .clock25-header{font-size:6px}.combat-shell .clock25-badge{font-size:7px}.combat-shell .clock25-markers span{font-size:5px}.combat-shell .combat-actions{padding:15px 14px}.combat-shell .c{flex-basis:65px;width:65px;height:93px}.card-pip{font-size:29px!important}.card-corner{font-size:14px!important;top:6px;left:6px}.card-corner.reverse{right:6px;bottom:6px}.card-visibility{font-size:7px}.combat-actions .hand{gap:10px}.selection-row{gap:10px}.selection-preview{font-size:10px}.combat-shell .commit-card{min-width:83px!important;font-size:12px!important;padding:10px!important}.skill-controls{gap:7px}.skill-controls label{flex-wrap:wrap;font-size:10px}.combat-shell .fighter-info .mut{font-size:9px}.combat-shell .rchip{width:42px}.combat-shell .rchip img{width:40px;height:39px}.combat-shell .art-wrap.v3.left{padding-left:46px}.combat-shell .art-wrap.v3.right{padding-right:46px}.combat-shell .art-wrap.v3.left>.d25-aura{left:46px}.combat-shell .art-wrap.v3.right>.d25-aura{right:46px}.perfect-duel-modal.combat-ultimate{padding:12px}.combat-ultimate .pd-content{grid-template-columns:1fr;max-height:calc(100dvh - 24px)}.ultimate-portrait{display:none}.ultimate-body{padding:30px 18px 20px}.combat-ultimate .pd-title{font-size:29px}.ultimate-options{gap:9px}.combat-ultimate .pd-btn{padding:13px 11px;min-height:185px}.combat-ultimate .pd-btn b{font-size:17px}.ultimate-effect{font-size:11px}.ultimate-note{max-width:none}}
 @media(prefers-reduced-motion:reduce){.combat-shell .c,.combat-ultimate .pd-content{animation:none;transition:none}}
 
 
@@ -2041,12 +2048,11 @@ body[data-warden-ending-quake="on"] #app{animation:wardenBeamQuake 110ms steps(1
   .combat-shell .status-icon{width:15px;height:15px;margin-right:2px}
   .combat-shell .status-description{font-size:11px;padding:0 5px 5px}
   .combat-shell .fighter-cards{
+    --summary-card-width:30px;--summary-card-height:20px;
     margin-top:3px;padding-top:3px;gap:3px;flex-wrap:nowrap;min-width:0;
     overflow-x:auto;scrollbar-width:thin;white-space:nowrap;
   }
-  .combat-shell .fighter-cards .chip{padding:0 3px;flex:none}
   .combat-shell .hidden-card-slots{flex:none;flex-wrap:nowrap;max-width:none}
-  .combat-shell .hidden-card-back{width:11px;height:15px}
   .combat-shell .time-death-clock{margin:2px 0;padding:2px 3px;font-size:10px}
   .combat-shell .resv{padding-top:2px;gap:2px}
   .combat-shell .reserve-swaps{font-size:9px}
@@ -2379,5 +2385,4 @@ body #aud .audio-control button[aria-pressed="false"]{
     linear-gradient(transparent,#000 3%,#000 97%,transparent);
 }
 #combatPlaybackStatus{position:fixed;z-index:1201;bottom:max(12px,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);width:max-content;max-width:calc(100vw - 24px);padding:7px 12px;border:1px solid var(--line);border-radius:8px;background:#171a19;color:#f4dfaa;text-align:center;pointer-events:none}
-.combat-shell .portrait-frame:has(>.rien-replica-positioned){overflow:visible}
 .rien-replica-positioned{transform:translate(var(--rien-stop-x),var(--rien-stop-y)) scale(var(--rien-stop-scale));transform-origin:center bottom}
