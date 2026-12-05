@@ -2158,8 +2158,8 @@ body[data-warden-ending-quake="on"] #app{animation:wardenBeamQuake 110ms steps(1
   .combat-shell{
     --mobile-card-width:clamp(46px,14vw,64px);--mobile-card-height:clamp(63px,19vw,86px);
   }
-  .combat-shell:not(.warden-shell) .art-wrap{height:clamp(140px,46vw,238px)}
-  .warden-shell .warden-fighter .art-wrap{height:clamp(112px,35vw,192px)}
+  .combat-shell:not(.warden-shell) .art-wrap{height:clamp(102px,34vw,164px)}
+  .warden-shell .warden-fighter .art-wrap{height:clamp(88px,27vw,144px)}
   .combat-shell .combat-actions:has(.hand-workspace){
     bottom:env(safe-area-inset-bottom);max-height:44dvh;
   }
