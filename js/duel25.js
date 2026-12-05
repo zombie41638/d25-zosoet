@@ -2304,7 +2304,7 @@ const MAT_COMBAT_ART={
     [2000,546,189],[2200,615,174],[2500,642,191],[3080,672,211]
   ]},
   matLaevateinn:{sound:'assets/audio/sfx/characters/mat_laevateinn.mp3',file:'assets/images/characters/mat/laevateinn-2x.webp?v=costume',fallback:'assets/images/characters/mat/laevateinn.gif',
-    duration:8920,impact:1200,frameRate:30,maxImpactWait:3500,origin:[65,205],spriteHeight:86,portraitScale:907/912,fadeAt:7320,returnAt:8880,pushFraction:.55,
+    duration:8920,impact:1200,frameRate:30,maxImpactWait:450,origin:[65,205],spriteHeight:86,portraitScale:907/912,fadeAt:7320,returnAt:8880,pushFraction:.55,
     remakeHome:[60,254],remakeReturnFrame:266,
     actorTrack:[[0,60],[467,153],[967,164],[1233,194],[1567,204],[1867,204],[2333,203],
       [2733,210],[3100,300],[3467,329],[3800,345],[4067,355],[4300,405],[4567,465],
@@ -2660,7 +2660,7 @@ function queueMatCombatArt(event,source,target){
     slots:[`${event.source}:${event.sourceMember}`,`${event.seat}:${event.member}`],
     playing:false,timer:null,layer:null,updateTarget(){},
     finish(){
-      clearTimeout(scene.timer);clearTimeout(scene.soundTimer);scene.layer?.remove();matCombatScenes.delete(scene.id);
+      clearTimeout(scene.timer);clearTimeout(scene.soundTimer);scene.releaseArt?.();scene.layer?.remove();matCombatScenes.delete(scene.id);
       if(combatOpeningPreviews.get(event.kind)===scene)combatOpeningPreviews.delete(event.kind);
       if((event.preview||room?.cfg.effectPreview)&&scene.audio){scene.audio.pause();activeSfx.delete(scene.audio)}
       syncMatCombatArt();
@@ -2780,7 +2780,7 @@ function preloadBattleArt(r){
     if(char==='val')preloadValDisposal();
     if(char==='mat'){
       preloadMatCounter();
-      preloadLaevateinn((r.st?.[seat]?.wrap??0)>=1);
+      if(!preloadLaevateinnVideo())preloadLaevateinn((r.st?.[seat]?.wrap??0)>=1);
     }
   }
 }
@@ -2802,9 +2802,9 @@ async function prepareCombatFrameClips(frames,indices,sheets){
     }
   }
 }
-function preloadCombatFrames(path,tailSheets,{version='',cropRest=false,includeRest=true}={}){
+function preloadCombatFrames(path,tailSheets,{version='',cropRest=false,includeRest=true,progressive=false}={}){
   if(!combatFrameAssets.has(path)){
-    const assets={opening:null,rest:null,sheets:[]};
+    const assets={opening:null,rest:null,sheets:[],progressive};
     assets.load=async(name,indices)=>{
       const frames=await fetch(path+`-${name}.json`+version,{priority:'low'}).then(response=>{
         if(!response.ok)throw Error('Combat frame data unavailable');
@@ -2812,6 +2812,7 @@ function preloadCombatFrames(path,tailSheets,{version='',cropRest=false,includeR
       });
       if(combatFrameAssets.get(path)!==assets)return null;
       const pages=indices??[...new Set(frames.map(frame=>frame[0]))];
+      if(progressive&&name==='rest')assets.rest=frames;
       // Download the next sheet while decoding the current one.
       const loadImage=index=>{
         const sheet=new Image();
@@ -2820,6 +2821,21 @@ function preloadCombatFrames(path,tailSheets,{version='',cropRest=false,includeR
         sheet.src=path+`-${index}.webp`+version;
         return sheet;
       };
+      if(progressive&&name==='rest'){
+        // Keep several small sheets in flight so one slow response cannot block the next sheet's decode.
+        let nextPage=0;
+        const loadSheets=async()=>{
+          while(nextPage<pages.length&&combatFrameAssets.get(path)===assets){
+            const index=pages[nextPage++],sheet=loadImage(index);
+            try{
+              await sheet.decode();
+              if(combatFrameAssets.get(path)===assets)assets.sheets[index]=sheet;
+            }catch(e){}
+          }
+        };
+        await Promise.all(Array.from({length:Math.min(4,pages.length)},loadSheets));
+        return assets[name]=frames;
+      }
       let sheet=loadImage(pages[0]);
       for(let i=0;i<pages.length;i++){
         const index=pages[i],next=pages[i+1];
@@ -2835,15 +2851,87 @@ function preloadCombatFrames(path,tailSheets,{version='',cropRest=false,includeR
       return assets[name]=frames;
     };
     combatFrameAssets.set(path,assets);
-    assets.openingReady=assets.load('opening',[0]).catch(()=>null);
+    assets.openingReady=assets.load('opening',progressive?undefined:[0]).catch(()=>null);
   }
   const assets=combatFrameAssets.get(path);
   if(includeRest)assets.restReady??=assets.load('rest',tailSheets).catch(()=>null);
   return assets;
 }
 const preloadValDisposal=()=>preloadCombatFrames('assets/images/characters/val/disposal-full',[1,2,3,4,5],{version:'?v=rigid-finisher',cropRest:true});
-const preloadLaevateinn=(includeRest=true)=>preloadCombatFrames('assets/images/characters/mat/laevateinn-play',undefined,{includeRest});
+const preloadLaevateinn=(includeRest=true)=>preloadCombatFrames('assets/images/characters/mat/laevateinn-compact',undefined,{includeRest,progressive:true});
 const preloadMatCounter=()=>preloadCombatFrames('assets/images/characters/mat/counter-remake',[1,2,3,4],{cropRest:true});
+let laevateinnVideo,laevateinnVideoUnsupported=false;
+function preloadLaevateinnVideo(){
+  if(laevateinnVideoUnsupported)return null;
+  if(laevateinnVideo)return laevateinnVideo;
+  const video=document.createElement('video');
+  if(!video.canPlayType('video/webm; codecs="vp9"'))return null;
+  video.preload='auto';
+  video.muted=true;
+  video.playsInline=true;
+  const media={video,ready:null,scene:null};
+  media.ready=new Promise(resolve=>{
+    video.addEventListener('error',()=>resolve(false),{once:true});
+    video.addEventListener('loadeddata',()=>{
+      // Some VP9 decoders can play the video but discard the transparency.
+      const canvas=document.createElement('canvas');
+      canvas.width=canvas.height=1;
+      try{
+        const ctx=canvas.getContext('2d',{willReadFrequently:true});
+        ctx.drawImage(video,0,0,1,1,0,0,1,1);
+        resolve(ctx.getImageData(0,0,1,1).data[3]<16);
+      }catch(e){resolve(false)}
+    },{once:true});
+  }).then(supported=>{
+    if(!supported){
+      laevateinnVideoUnsupported=true;
+      laevateinnVideo=null;
+      video.removeAttribute('src');
+      video.load();
+      const mat=room?.chars?.indexOf('mat')??-1;
+      if(mat>=0&&!reduceCombatMotion())preloadLaevateinn((room.st?.[mat]?.wrap??0)>=1);
+    }
+    return supported;
+  });
+  video.src='assets/images/characters/mat/laevateinn-stream.webm';
+  return laevateinnVideo=media;
+}
+function playLaevateinnVideo(scene,video,effect,draw,fallback){
+  let previousAt=-1,lastAdvance=performance.now(),waitStarted,sounded=false;
+  const play=()=>video.play().catch(fallback);
+  play();
+  const tick=now=>{
+    if(!scene.layer?.isConnected)return;
+    if(scene.event.preview&&room?.round!==scene.round){scene.finish();return}
+    if(video.ended){scene.finish();return}
+    const at=video.currentTime*1000;
+    if(scene.event.preview&&at>=effect.impact){
+      if(waitStarted===undefined){
+        waitStarted=now;
+        video.pause();
+        scene.audio?.pause();
+      }else if(now-waitStarted>=effect.maxImpactWait){scene.finish();return}
+    }else{
+      if(waitStarted!==undefined){
+        waitStarted=undefined;
+        lastAdvance=now;
+        play();
+        if(activeSfx.has(scene.audio))scene.audio.play().catch(()=>{});
+      }
+      if(at!==previousAt)lastAdvance=now;
+      else if(now-lastAdvance>=650){fallback();return}
+    }
+    if(!sounded&&at>=(scene.event.profile?.soundAt??0)&&waitStarted===undefined){
+      sounded=true;
+      const profile=scene.event.profile;
+      if(!profile?.mute)scene.audio=playSfxAudio(profile?.sound||effect.sound,null,(profile?.volume??100)/100);
+    }
+    draw(at,Math.min(effect.remakeReturnFrame,Math.floor(at*effect.frameRate/1000)));
+    previousAt=at;
+    requestAnimationFrame(tick);
+  };
+  requestAnimationFrame(tick);
+}
 function previewCombatOpening(kind,seat,enemy){
   if(enemy<0||combatOpeningPreviews.has(kind)||reduceCombatMotion())return;
   if(combatProfile({kind,won:true})||kind==='valDisposal'&&combatProfile({kind,won:false}))return;
@@ -2854,15 +2942,15 @@ function previewCombatOpening(kind,seat,enemy){
 }
 function playCombatFrames(scene,assets,effect,impact,draw){
   const layer=scene.layer;
-  let started,waitStarted,sounded=false;
+  let started,waitStarted,frameMissingSince,sounded=false;
   const tick=now=>{
     if(scene.layer!==layer)return;
     if(!layer.isConnected){if(scene.playing&&matCombatScenes.get(scene.id)===scene)scene.finish();return}
     if(scene.event.preview&&room?.round!==scene.round){scene.finish();return}
     if(started===undefined)started=now;
     let at=now-started;
-    // 起手可以先播放，命中前仍等房主確認與後段影格。
-    if(at>=impact&&(scene.event.preview||!assets.rest)){
+    // 命中前等房主確認。可逐批播放的影格只檢查目前需要的圖集。
+    if(at>=impact&&(scene.event.preview||!assets.progressive&&!assets.rest)){
       at=impact-1;
       started=now-at;
       if(waitStarted===undefined){
@@ -2889,9 +2977,16 @@ function playCombatFrames(scene,assets,effect,impact,draw){
     }
     const opening=assets.opening.length;
     // 播放時長若長於影格時間，保留最後一幀直到正式收尾。
-    const last=opening+(assets.rest?.length??0)-1;
+    const last=assets.rest?opening+assets.rest.length-1:assets.progressive?Infinity:opening-1;
     const index=Math.min(last,Math.floor(at*(effect.frameRate??25)/1000));
     const frame=index<opening?assets.opening[index]:assets.rest?.[index-opening];
+    if(assets.progressive&&(!frame||!assets.sheets[frame[0]])){
+      frameMissingSince??=now;
+      if(now-frameMissingSince>=200)scene.frameTimeout();
+      else requestAnimationFrame(tick);
+      return;
+    }
+    frameMissingSince=undefined;
     if(!frame){scene.finish();return}
     try{
       draw(at,frame,index);
@@ -3192,28 +3287,35 @@ function startMatCombatArt(event,scene,source,target){
   swing.src=effect.file;
 }
 function startLaevateinnArt(event,scene,source,target){
-  const effect=MAT_COMBAT_ART.matLaevateinn,assets=preloadLaevateinn();
+  const effect=MAT_COMBAT_ART.matLaevateinn;
   let fallingBack=false;
   const fallback=()=>{
     if(fallingBack||matCombatScenes.get(scene.id)!==scene)return;
     fallingBack=true;
-    if(event.preview){scene.finish();return}
-    clearTimeout(scene.timer);
-    if(scene.audio){scene.audio.pause();activeSfx.delete(scene.audio)}
-    scene.layer?.remove();scene.playing=false;syncMatCombatArt();
-    startMatCombatArt(event,scene,source,scene.target);
+    scene.finish();
+    if(!event.preview&&!scene.audio)playCombatSceneSound(event,effect.sound);
   };
   scene.frameTimeout=fallback;
-  scene.timer=setTimeout(fallback,3500);
-  const start=()=>{
+  scene.timer=setTimeout(fallback,650);
+  const start=(assets,media)=>{
     if(fallingBack||matCombatScenes.get(scene.id)!==scene)return;
-    if(!assets.opening){fallback();return}
     const layer=document.createElement('div'),enemy=new Image(),swing=document.createElement('div');
-    const frameView=document.createElement('div'),sprite=new Image();
-    frameView.className='laevateinn-frame';
-    sprite.alt='';
-    frameView.append(sprite);
-    swing.append(frameView);
+    const frameView=media?null:document.createElement('div'),sprite=media?media.video:new Image();
+    if(media){
+      media.scene=scene;
+      sprite.style.cssText='display:block;width:100%;height:100%';
+      scene.releaseArt=()=>{
+        sprite.pause();
+        sprite.currentTime=0;
+        media.scene=null;
+      };
+      swing.append(sprite);
+    }else{
+      frameView.className='laevateinn-frame';
+      sprite.alt='';
+      frameView.append(sprite);
+      swing.append(frameView);
+    }
     layer.className='mat-combat-scene';
     layer.setAttribute('aria-hidden','true');
     swing.className='mat-combat-swing enhanced mat-laevateinn-swing';
@@ -3233,7 +3335,7 @@ function startLaevateinnArt(event,scene,source,target){
       geometry={direction,scale,targetScale,width:victim.width,
         home:actor.x*direction-originX*scale,contact:hitX*direction-referenceX*scale,
         screenWidth,padding,victimTravel,top:Math.max(padding-153*scale,Math.min(top,screenHeight-padding-261*scale))};
-      enemy.src=victim.url;
+      if(enemy.src!==victim.url)enemy.src=victim.url;
       enemy.style.cssText=`left:${victim.x-victim.width/2}px;top:${victim.y-victim.height/2}px;width:${victim.width}px;height:${victim.height}px`;
       swing.style.cssText=`width:${720*scale}px;height:${405*scale}px;transform-origin:0 0`;
     };
@@ -3241,7 +3343,7 @@ function startLaevateinnArt(event,scene,source,target){
     clearTimeout(scene.timer);
     document.body.appendChild(layer);scene.layer=layer;scene.playing=true;syncMatCombatArt();
     scene.updateTarget(scene.target);
-    playCombatFrames(scene,assets,effect,effect.impact,(at,frame,index)=>{
+    const move=(at,index)=>{
       const {direction,scale,targetScale,width,home,contact,screenWidth,padding,victimTravel,top}=geometry;
       const profile=event.profile;
       const [targetX]=sampleCombatTrack(effect.targetTrack,at);
@@ -3261,19 +3363,37 @@ function startLaevateinnArt(event,scene,source,target){
       swing.style.transform=`translate(${x*direction}px,${top}px) scaleX(${direction})`;
       const custom=profile?.motion==='keyframes'?CombatEffects.sample(profile,effect.duration,at):null;
       enemy.style.transform=custom?`translate(${custom.x*width*direction/100}px,${custom.y*width/100}px)`:`translateX(${push*direction}px)`;
+      return scale;
+    };
+    if(media){
+      move(0,0);
+      playLaevateinnVideo(scene,sprite,effect,move,fallback);
+      return;
+    }
+    playCombatFrames(scene,assets,effect,effect.impact,(at,frame,index)=>{
+      const scale=move(at,index);
       if(lastFrame===frame)return;
       const [sheet,sx,sy,w,h,left,frameTop]=frame;
       const image=assets.sheets[sheet];
-      const unit=scale/2;
+      const unit=scale/1.5;
       if(sprite.src!==image.src)sprite.src=image.src;
-      frameView.style.cssText=`left:${left*unit}px;top:${frameTop*unit}px;width:${w*unit}px;height:${h*unit}px`;
+      frameView.style.cssText=`left:${left*scale/2}px;top:${frameTop*scale/2}px;width:${w*unit}px;height:${h*unit}px`;
       sprite.style.cssText=`width:${image.naturalWidth*unit}px;height:${image.naturalHeight*unit}px;transform:translate(${-sx*unit}px,${-sy*unit}px)`;
       lastFrame=frame;
     });
   };
-  if(assets.opening)start();
-  else assets.openingReady.then(start);
-  assets.restReady.then(frames=>{if(!frames)fallback()});
+  const startSheets=()=>{
+    if(fallingBack||matCombatScenes.get(scene.id)!==scene)return;
+    const assets=preloadLaevateinn();
+    if(assets.opening)start(assets);
+    else assets.openingReady.then(frames=>frames?start(assets):fallback());
+  };
+  const media=preloadLaevateinnVideo();
+  if(!media){startSheets();return}
+  media.ready.then(supported=>{
+    if(supported&&!media.scene)start(null,media);
+    else startSheets();
+  });
 }
 function syncFirefuFlightArt(){
   document.querySelectorAll('#app [data-damage-target] img[data-k^="firefu"]').forEach(art=>{
