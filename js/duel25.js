@@ -2305,6 +2305,9 @@ const MAT_COMBAT_ART={
   matLaevateinn:{sound:'assets/audio/sfx/characters/mat_laevateinn.mp3',file:'assets/images/characters/mat/laevateinn-2x.webp?v=costume',fallback:'assets/images/characters/mat/laevateinn.gif',
     duration:8920,impact:1200,frameRate:30,maxImpactWait:3500,origin:[65,205],spriteHeight:86,portraitScale:907/912,fadeAt:7320,returnAt:8880,pushFraction:.55,
     remakeHome:[60,254],remakeReturnFrame:266,
+    actorTrack:[[0,60],[467,153],[967,164],[1233,194],[1567,204],[1867,204],[2333,203],
+      [2733,210],[3100,300],[3467,329],[3800,345],[4067,355],[4300,405],[4567,465],
+      [4800,470],[5400,476],[5733,546],[6100,550],[6433,570],[6800,552],[7167,547],[8833,554]],
     targetTrack:[[0,285],[1200,285],[1800,278],[2520,272],[3200,272],[3440,283],
       [3560,395],[3720,398],[4000,405],[4320,453],[4640,493],[4800,529],[4920,539],
       [5400,543],[5720,586],[5800,596],[6200,596],[6520,611],[6720,626],
@@ -3137,14 +3140,15 @@ function startLaevateinnArt(event,scene,source,target){
     let geometry,lastFrame;
     scene.updateTarget=next=>{
       const [actor,victim]=fitCombatPortraits(source,next);
+      const screenWidth=innerWidth,screenHeight=innerHeight,padding=6;
       const body=victim.body??{x:.5,y:.5},hitX=victim.x+(body.x-.5)*victim.width;
       const direction=hitX<actor.x?-1:1,scale=actor.height*effect.portraitScale/effect.spriteHeight;
-      const edge=Math.max(0,direction>0?innerWidth-hitX:hitX);
-      const margin=Math.min(victim.width*.48,edge*.44);
-      const targetScale=Math.min(scale,(edge-margin)/peakTravel);
+      const victimTravel=Math.max(0,(direction>0?screenWidth-victim.x:victim.x)-victim.width/2-padding);
+      const targetScale=Math.min(scale,victimTravel/peakTravel);
+      const top=actor.y+actor.height/2-actor.height/912-footY*scale;
       geometry={direction,scale,targetScale,width:victim.width,
         home:actor.x*direction-originX*scale,contact:hitX*direction-referenceX*scale,
-        top:actor.y+actor.height/2-actor.height/912-footY*scale};
+        screenWidth,padding,victimTravel,top:Math.max(padding-153*scale,Math.min(top,screenHeight-padding-261*scale))};
       enemy.src=victim.url;
       enemy.style.cssText=`left:${victim.x-victim.width/2}px;top:${victim.y-victim.height/2}px;width:${victim.width}px;height:${victim.height}px`;
       swing.style.cssText=`width:${720*scale}px;height:${405*scale}px;transform-origin:0 0`;
@@ -3154,14 +3158,22 @@ function startLaevateinnArt(event,scene,source,target){
     document.body.appendChild(layer);scene.layer=layer;scene.playing=true;syncMatCombatArt();
     scene.updateTarget(scene.target);
     playCombatFrames(scene,assets,effect,effect.impact,(at,frame,index)=>{
-      const {direction,scale,targetScale,width,home,contact,top}=geometry;
+      const {direction,scale,targetScale,width,home,contact,screenWidth,padding,victimTravel,top}=geometry;
       const profile=event.profile;
       const [targetX]=sampleCombatTrack(effect.targetTrack,at);
-      const travel=targetX-referenceX,push=travel*targetScale*(profile?.push??100)/100;
+      const travel=targetX-referenceX,push=Math.min(victimTravel,travel*targetScale*(profile?.push??100)/100);
       const advance=Math.max(0,Math.min(1,(at-220)/900));
       const progress=advance*advance*(3-2*advance);
-      // 用持盾角色的水平位置帶動對手。調整舞台原點，整張影格維持等比。
-      const x=index>=effect.remakeReturnFrame?home:home+(contact-home)*progress+push-travel*scale;
+      // 限制人物的落腳位置。用同一比例平移影格，保留刀光的寬高。
+      const returning=index>=effect.remakeReturnFrame;
+      const actorX=returning?originX:sampleCombatTrack(effect.actorTrack,at)[0];
+      const margin=Math.min((returning?42:42+16*progress)*scale+padding,screenWidth/2);
+      const minX=(direction>0?0:-screenWidth)+margin,maxX=minX+screenWidth-2*margin;
+      const run=returning?home:home+(contact-home)*progress+push-travel*scale;
+      const centre=run+actorX*scale;
+      const afterHit=Math.max(0,Math.min(1,(at-effect.impact)/480));
+      const retreat=Math.min(24,Math.max(0,centre-home-originX*scale)*.08)*afterHit;
+      const x=Math.max(minX,Math.min(maxX,centre-retreat))-actorX*scale;
       swing.style.transform=`translate(${x*direction}px,${top}px) scaleX(${direction})`;
       const custom=profile?.motion==='keyframes'?CombatEffects.sample(profile,effect.duration,at):null;
       enemy.style.transform=custom?`translate(${custom.x*width*direction/100}px,${custom.y*width/100}px)`:`translateX(${push*direction}px)`;
