@@ -1461,7 +1461,7 @@ body[data-warden-console-quake="on"] #app{animation:wardenConsoleQuake 240ms ste
 @keyframes combatSpark{0%,15%{opacity:0;transform:translate(-50%,-50%) scale(.2)}25%{opacity:.8}100%{opacity:0;transform:translate(calc(-50% + var(--spark-x)),calc(-50% + var(--spark-y))) rotate(var(--spark-angle)) scale(.25)}}
 @keyframes combatGuardMark{0%{opacity:0;transform:scale(.5)}22%{opacity:.7;transform:scale(1)}100%{opacity:0;transform:scale(1.15)}}
 @media(max-width:650px){.combat-hit-spark:nth-of-type(n+7){display:none}.combat-flight{height:2px}.combat-counter-mark{font-size:18px}}
-@media(prefers-reduced-motion:reduce){.combat-flight,.combat-hit-spark{display:none}.combat-impact>*{animation-name:combatQuiet!important;animation-duration:450ms!important;box-shadow:none}.combat-slash{transform:rotate(var(--slash-tilt))}.combat-hit-flash{display:none}@keyframes combatQuiet{0%,100%{opacity:0}15%,65%{opacity:.45}}}
+@media(prefers-reduced-motion:reduce){.combat-flight,.combat-hit-spark{display:none}.combat-impact>*{animation-name:combatQuiet!important;animation-duration:450ms!important;box-shadow:none}.combat-slash{transform:rotate(var(--slash-tilt))}.combat-hit-flash{display:none}}
 /* 補血：角色身上的青綠波紋、光點與實際回復浮字。 */
 #healingFxLayer{position:fixed;inset:0;z-index:1191;overflow:hidden;pointer-events:none!important;contain:paint}
 #healingFxLayer *{pointer-events:none!important}
@@ -1481,7 +1481,7 @@ body[data-warden-console-quake="on"] #app{animation:wardenConsoleQuake 240ms ste
 @keyframes healingHeart{0%{opacity:0;transform:translateY(12px) scale(.5)}22%{opacity:.6;transform:translateY(0) scale(1)}100%{opacity:0;transform:translateY(-20px) scale(.8)}}
 @keyframes healingSpark{0%{opacity:0;transform:translateY(10px) scale(.5)}25%{opacity:.7}100%{opacity:0;transform:translate(var(--heal-drift),calc(-1 * var(--heal-rise))) scale(.4)}}
 @media(max-width:650px){.healing-wave{box-shadow:none}.healing-spark{width:5px;height:5px}.damage-pop.healing small{font-size:10px}}
-@media(prefers-reduced-motion:reduce){.healing-spark,.healing-heart,.healing-wave.second{display:none}.healing-pulse>*{animation:healingQuiet 950ms linear both!important;animation-delay:var(--heal-delay)!important;box-shadow:none}@keyframes healingQuiet{0%,100%{opacity:0}15%,70%{opacity:.3}}}
+@media(prefers-reduced-motion:reduce){.healing-spark,.healing-heart,.healing-wave.second{display:none}.healing-pulse>*{animation:healingQuiet 950ms linear both!important;animation-delay:var(--heal-delay)!important;box-shadow:none}}
 /* 李箱鏡世界選擇：完整清單可捲動，手機使用單欄。 */
 .mirror-modal{background:#081015eb;padding:18px;z-index:10020}
 .mirror-content{box-sizing:border-box;width:min(820px,100%);max-height:calc(100dvh - 36px);overflow:auto;border:1px solid #819ca5;border-radius:12px;padding:24px;background:linear-gradient(145deg,#223440,#101d27);color:#edf4f3;box-shadow:0 18px 75px #0009;text-align:left}
@@ -2276,3 +2276,17 @@ body #aud .audio-control button[aria-pressed="false"]{
 @supports (background-clip:text){.sanity-badge b{color:transparent;background:linear-gradient(var(--sanity-number),var(--sanity-number-low));background-clip:text}}
 @media(max-width:650px){.sanity-badge{width:35px}.sanity-badge b{font-size:21px}.fighter-identity-side{gap:4px}}
 @media(orientation:landscape) and (max-height:500px){.sanity-badge{width:30px}.sanity-badge b{font-size:18px}}
+
+@keyframes combatQuiet{0%,100%{opacity:0}15%,65%{opacity:.45}}
+@keyframes healingQuiet{0%,100%{opacity:0}15%,70%{opacity:.3}}
+.laevateinn-frame{position:absolute;overflow:hidden;pointer-events:none}
+.laevateinn-frame img{position:absolute;display:block;left:0;top:0;max-width:none;max-height:none}
+#aud #lightCombatToggle{white-space:nowrap}
+#aud #lightCombatToggle[aria-pressed="true"]{color:#f1e4bf;border-color:#ad9862;background:#343927}
+.light-combat .combat-shell .fighter-art{filter:none}
+.light-combat .combat-flight,.light-combat .combat-hit-spark,.light-combat .combat-hit-flash,.light-combat .healing-spark,.light-combat .healing-heart,.light-combat .healing-wave.second,.light-combat .d25-spark,.light-combat .environment-field-fx,.light-combat .environment-backdrop{display:none}
+.light-combat .combat-impact>*{animation-name:combatQuiet!important;animation-duration:450ms!important;box-shadow:none}
+.light-combat .combat-slash{transform:rotate(var(--slash-tilt))}
+.light-combat .healing-pulse>*{animation:healingQuiet 950ms linear both!important;animation-delay:var(--heal-delay)!important;box-shadow:none}
+.light-combat .d25-aura,.light-combat .d25-aura::before,.light-combat .d25-aura::after,.light-combat .environment-target-fx *,.light-combat .environment-clock-fx *,.light-combat .environment-card-fx *,.light-combat .battlefield.env-board-quake{animation:none!important}
+.light-combat[data-warden-beam-quake="on"] #app,.light-combat[data-warden-ending-quake="on"] #app,.light-combat[data-warden-judgment-step="rain"] #app,.light-combat[data-warden-shift-step] #app{animation:none!important}

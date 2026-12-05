@@ -1912,7 +1912,7 @@ function wardenEndingPositions(){
 }
 function positionWardenEndingBeam(beam,from,to,thickness){const dx=to.x-from.x,dy=to.y-from.y;beam.style.left=from.x+'px';beam.style.top=from.y+'px';beam.style.width=Math.max(1,Math.hypot(dx,dy))+'px';beam.style.height=thickness+'px';beam.style.setProperty('--beam-angle',Math.atan2(dy,dx)+'rad');beam.style.setProperty('--beam-pitch','160px');beam.style.setProperty('--beam-travel','360ms')}
 function drawWardenEndingFx(fx){
-  if(wardenEndingFx!==fx||room?.wardenEnding?.id!==fx.id)return;const E=room.wardenEnding,now=d25Now(),{points,center}=wardenEndingPositions(),quiet=!!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+  if(wardenEndingFx!==fx||room?.wardenEnding?.id!==fx.id)return;const E=room.wardenEnding,now=d25Now(),{points,center}=wardenEndingPositions(),quiet=reduceCombatMotion();
   if(E.phase==='done'&&now>=E.soundEndAt){stopWardenEndingFx();return}
   fx.layer.style.setProperty('--ending-x',center.x+'px');fx.layer.style.setProperty('--ending-y',center.y+'px');fx.layer.setAttribute('data-ending-phase',E.phase);
   fx.beams.forEach((b,i)=>positionWardenEndingBeam(b,points[i],center,E.phase==='click'?58:76));
@@ -2260,7 +2260,7 @@ function scheduleHealingFx(events,combat=[]){const counts={};return(events||[]).
 const healingFx={pending:[]};
 function flushHealingFx(){
   const events=healingFx.pending.splice(0);if(!events.length)return;
-  const targets=Array.from(document.querySelectorAll('[data-damage-target]')),quiet=!!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;let layer=document.getElementById('healingFxLayer');
+  const targets=Array.from(document.querySelectorAll('[data-damage-target]')),quiet=reduceCombatMotion();let layer=document.getElementById('healingFxLayer');
   events.forEach(e=>{const target=targets.find(el=>el.dataset.damageTarget===`${e.seat}:${e.member}`)||targets.find(el=>el.dataset.damageTarget===`${e.seat}:summary`);if(!target)return;
     const rect=target.getBoundingClientRect();if(!rect.width||!rect.height||rect.bottom<0||rect.top>window.innerHeight)return;
     if(!layer){layer=document.createElement('div');layer.id='healingFxLayer';layer.setAttribute('aria-hidden','true');document.body.appendChild(layer)}
@@ -2371,8 +2371,11 @@ function combatMotionOffset(profile,duration,at,width,direction,nativeDistance){
 const FSLU_ULTIMATE={duration:1750,shot:1100};
 const FIREFU_FLIGHT={flameStart:1850,flameEnd:3000,dash:3230,impact:3580,returnStart:3920,end:4500};
 const FIREFU_SKILL_GIF='assets/images/characters/firefu/skill3.gif';
-let firefuSkillGif=null;
-if(!effectCatalogPage)fetch(FIREFU_SKILL_GIF).then(response=>response.ok?response.blob():null).then(blob=>{firefuSkillGif=blob}).catch(()=>{});
+let firefuSkillGif=null,firefuSkillLoad=null;
+function preloadFirefuSkill(){
+  firefuSkillLoad??=fetch(FIREFU_SKILL_GIF).then(response=>response.ok?response.blob():null)
+    .then(blob=>{firefuSkillGif=blob}).catch(()=>{});
+}
 let configuredEffectSequence=0;
 function scheduleCombatFx(events,chars=room?.chars,quiet=false){
   const counts={},returns={},out=[],executions=new Set(),matTimings=new Map();
@@ -2433,7 +2436,7 @@ const combatDamageDelay=e=>combatImpactDelay(e)+(e.fx==='wardenNail'?WARDEN_NAIL
 const combatFx={pending:[],recoils:[],seq:0,beams:new Map(),beamCues:new Map(),beamCueSeen:new Set(),firefuFlights:new Map()};
 const combatRecoilFrames=force=>[{translate:'0px 0px'},{translate:`${force}px -1px`,offset:.2},{translate:`${-force*.35}px 0px`,offset:.5},{translate:'0px 0px'}];
 function syncCombatRecoil(){const now=Date.now();combatFx.recoils=combatFx.recoils.filter(e=>now<e.at+280);if(!combatFx.recoils.length)return;
-  if(window.matchMedia?.('(prefers-reduced-motion: reduce)').matches){combatFx.recoils=[];return}
+  if(reduceCombatMotion()){combatFx.recoils=[];return}
   const targets=Array.from(document.querySelectorAll('[data-damage-target]'));
   combatFx.recoils.forEach(e=>{const target=targets.find(el=>el.dataset.damageTarget===`${e.seat}:${e.member}`),art=target&&(target.querySelector('.fighter-art')||target.querySelector('img'));if(!art?.animate)return;
     const seen=art._combatRecoils||(art._combatRecoils=new Set());if(seen.has(e.id))return;seen.add(e.id);const elapsed=now-e.at,frames=e.nail?[{translate:'0px 0px'},{translate:'0px 5px',offset:.2},{translate:'-2px -1px',offset:.5},{translate:'0px 0px'}]:combatRecoilFrames(e.force),animation=art.animate(frames,{duration:280,delay:Math.max(0,-elapsed),easing:'ease-out'});if(elapsed>0)animation.currentTime=elapsed;
@@ -2449,7 +2452,7 @@ function flushCombatFx(){
   syncMatCombatArt();
   const events=combatFx.pending.splice(0);if(!events.length)return;
   holdWardenNailHp(events);
-  const targets=Array.from(document.querySelectorAll('[data-damage-target]')),find=(seat,member)=>targets.find(el=>el.dataset.damageTarget===`${seat}:${member}`)||targets.find(el=>el.dataset.damageTarget===`${seat}:summary`),quiet=!!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+  const targets=Array.from(document.querySelectorAll('[data-damage-target]')),find=(seat,member)=>targets.find(el=>el.dataset.damageTarget===`${seat}:${member}`)||targets.find(el=>el.dataset.damageTarget===`${seat}:summary`),quiet=reduceCombatMotion();
   let layer=document.getElementById('combatFxLayer');
   events.forEach(e=>{const target=find(e.seat,e.member),source=find(e.source,e.sourceMember);
     if(e.fx==='fsfuSnipe'){if(!quiet)flushFsfuSnipeArt(e,source);return}
@@ -2719,6 +2722,29 @@ function startCustomCombatArt(event,scene,source,target,showDefault){
   scene.timer=setTimeout(fallback,3500);
   art.src=profile.art;
 }
+const COMBAT_MOTION_KEY='d25-light-combat';
+const systemReducedMotion=window.matchMedia?.('(prefers-reduced-motion: reduce)');
+let lightCombat=false;
+try{lightCombat=localStorage.getItem(COMBAT_MOTION_KEY)==='1'}catch(e){}
+const reduceCombatMotion=()=>lightCombat||!!systemReducedMotion?.matches;
+function syncCombatMotionSetting(){
+  document.body.classList.toggle('light-combat',lightCombat);
+  document.getElementById('lightCombatToggle')?.setAttribute('aria-pressed',String(lightCombat));
+}
+function toggleLightCombat(){
+  lightCombat=!lightCombat;
+  try{localStorage.setItem(COMBAT_MOTION_KEY,lightCombat?'1':'0')}catch(e){}
+  syncCombatMotionSetting();
+  if(!lightCombat)return;
+  matCombatScenes.forEach(scene=>scene.finish());
+  combatFx.firefuFlights.forEach(flight=>flight.finish());
+  fsfuSnipeVisuals.forEach(visual=>visual.finish());
+  fsluUltimateVisuals.forEach(visual=>visual.finish());
+  rienReplicaVisuals.forEach(visual=>visual.finish());
+  combatFx.recoils.length=0;
+  combatFrameAssets.clear();
+}
+syncCombatMotionSetting();
 const combatFrameAssets=new Map();
 async function prepareCombatFrameClips(frames,indices,sheets){
   for(const index of indices){
@@ -2740,34 +2766,40 @@ async function prepareCombatFrameClips(frames,indices,sheets){
 function preloadCombatFrames(path,tailSheets,{version='',cropRest=false}={}){
   if(!combatFrameAssets.has(path)){
     const assets={opening:null,rest:null,sheets:[]};
-    const phase=(name,indices)=>Promise.all([
-      fetch(path+`-${name}.json`+version).then(response=>{
+    const phase=async(name,indices)=>{
+      const frames=await fetch(path+`-${name}.json`+version).then(response=>{
         if(!response.ok)throw Error('Combat frame data unavailable');
         return response.json();
-      }),
-      ...indices.map(index=>{
+      });
+      const pages=indices??[...new Set(frames.map(frame=>frame[0]))];
+      const images=pages.map(index=>{
         const sheet=new Image();
         sheet.fetchPriority=index===0?'high':'low';
         sheet.src=path+`-${index}.webp`+version;
-        return sheet.decode().then(()=>{assets.sheets[index]=sheet});
-      }),
-    ]).then(async ([frames])=>{
-      if(cropRest&&name==='rest'&&typeof createImageBitmap==='function'){
-        await prepareCombatFrameClips(frames,indices,assets.sheets);
+        return sheet;
+      });
+      for(let i=0;i<pages.length;i++){
+        const index=pages[i],sheet=images[i];
+        await sheet.decode();
+        assets.sheets[index]=sheet;
+        if(cropRest&&name==='rest'&&typeof createImageBitmap==='function'){
+          await prepareCombatFrameClips(frames,[index],assets.sheets);
+        }
+        images[i]=null;
       }
       return assets[name]=frames;
-    }).catch(()=>null);
-    assets.openingReady=phase('opening',[0]);
-    assets.restReady=phase('rest',tailSheets);
+    };
+    assets.openingReady=phase('opening',[0]).catch(()=>null);
+    assets.restReady=phase('rest',tailSheets).catch(()=>null);
     combatFrameAssets.set(path,assets);
   }
   return combatFrameAssets.get(path);
 }
 const preloadValDisposal=()=>preloadCombatFrames('assets/images/characters/val/disposal-full',[1,2,3,4,5],{version:'?v=rigid-finisher',cropRest:true});
-const preloadLaevateinn=()=>preloadCombatFrames('assets/images/characters/mat/laevateinn-remake',[1,2,3,4,5,6,7]);
+const preloadLaevateinn=()=>preloadCombatFrames('assets/images/characters/mat/laevateinn-play');
 const preloadMatCounter=()=>preloadCombatFrames('assets/images/characters/mat/counter-remake',[1,2,3,4],{cropRest:true});
 function previewCombatOpening(kind,seat,enemy){
-  if(enemy<0||combatOpeningPreviews.has(kind)||window.matchMedia?.('(prefers-reduced-motion: reduce)').matches)return;
+  if(enemy<0||combatOpeningPreviews.has(kind)||reduceCombatMotion())return;
   if(combatProfile({kind,won:true})||kind==='valDisposal'&&combatProfile({kind,won:false}))return;
   const sourceMember=room.act?.[seat]??-1,member=room.act?.[enemy]??-1;
   const slot=(i,m,findBody=false)=>matScenePortrait(document.querySelector(`#app [data-damage-target="${i}:${m}"]`),kind,findBody);
@@ -2846,8 +2878,9 @@ function startValDisposalArt(event,scene,source,target){
     layer.className='mat-combat-scene';
     layer.setAttribute('aria-hidden','true');
     enemy.className='mat-combat-target';
-    let direction,approach,advance,hitX,hitY,pushDistance;
+    let direction,approach,advance,hitX,hitY,pushDistance,lastIndex;
     scene.updateTarget=next=>{
+      lastIndex=undefined;
       target=event.profile?fitCombatPortraits(source,next||target)[1]:(next||target);
       const body=target.body??{x:.5,y:.5};
       hitX=target.x+(body.x-.5)*target.width;
@@ -2877,6 +2910,8 @@ function startValDisposalArt(event,scene,source,target){
     const openingSlashAt=effect.openingSlashFrame*1000/effect.frameRate;
     const finisher=effect.finisher;
     const draw=(at,frame,index)=>{
+      if(index===lastIndex)return;
+      lastIndex=index;
       const progress=(from,to)=>Math.max(0,Math.min(1,(at-from)/(to-from)));
       const [sheet,sx,sy,w,h,left,top,footX,footY,crossX,crossY,knockback,bitmap]=frame;
       const ease=(from,to)=>{
@@ -3127,10 +3162,12 @@ function startLaevateinnArt(event,scene,source,target){
   const start=()=>{
     if(fallingBack||matCombatScenes.get(scene.id)!==scene)return;
     if(!assets.opening){fallback();return}
-    const layer=document.createElement('div'),enemy=new Image(),swing=document.createElement('canvas');
-    const ctx=swing.getContext('2d');
-    if(!ctx){fallback();return}
-    swing.width=1440;swing.height=810;
+    const layer=document.createElement('div'),enemy=new Image(),swing=document.createElement('div');
+    const frameView=document.createElement('div'),sprite=new Image();
+    frameView.className='laevateinn-frame';
+    sprite.alt='';
+    frameView.append(sprite);
+    swing.append(frameView);
     layer.className='mat-combat-scene';
     layer.setAttribute('aria-hidden','true');
     swing.className='mat-combat-swing enhanced mat-laevateinn-swing';
@@ -3139,6 +3176,7 @@ function startLaevateinnArt(event,scene,source,target){
     const peakTravel=Math.max(...effect.targetTrack.map(([,x])=>x-referenceX));
     let geometry,lastFrame;
     scene.updateTarget=next=>{
+      lastFrame=null;
       const [actor,victim]=fitCombatPortraits(source,next);
       const screenWidth=innerWidth,screenHeight=innerHeight,padding=6;
       const body=victim.body??{x:.5,y:.5},hitX=victim.x+(body.x-.5)*victim.width;
@@ -3178,9 +3216,12 @@ function startLaevateinnArt(event,scene,source,target){
       const custom=profile?.motion==='keyframes'?CombatEffects.sample(profile,effect.duration,at):null;
       enemy.style.transform=custom?`translate(${custom.x*width*direction/100}px,${custom.y*width/100}px)`:`translateX(${push*direction}px)`;
       if(lastFrame===frame)return;
-      const [sheet,sx,sy,w,h,left,frameTop,bitmap]=frame;
-      ctx.clearRect(0,0,swing.width,swing.height);
-      ctx.drawImage(bitmap||assets.sheets[sheet],bitmap?0:sx,bitmap?0:sy,w,h,left,frameTop,w,h);
+      const [sheet,sx,sy,w,h,left,frameTop]=frame;
+      const image=assets.sheets[sheet];
+      const unit=scale/2;
+      if(sprite.src!==image.src)sprite.src=image.src;
+      frameView.style.cssText=`left:${left*unit}px;top:${frameTop*unit}px;width:${w*unit}px;height:${h*unit}px`;
+      sprite.style.cssText=`width:${image.naturalWidth*unit}px;height:${image.naturalHeight*unit}px;transform:translate(${-sx*unit}px,${-sy*unit}px)`;
       lastFrame=frame;
     });
   };
@@ -3290,7 +3331,7 @@ function flushWardenBeam(e,layer,rect,sr,quiet){
   later(()=>fx.classList.add('contact'),WARDEN_BEAM.travelMs);later(()=>{fx.remove();combatFx.beams.delete(fx)},life);
 }
 function syncWardenBeamQuake(){
-  const now=Date.now(),quiet=!!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches,fx=quiet?null:Array.from(combatFx.beamCues.values()).find(f=>now>=f.contactAt&&now<f.quakeUntil);
+  const now=Date.now(),quiet=reduceCombatMotion(),fx=quiet?null:Array.from(combatFx.beamCues.values()).find(f=>now>=f.contactAt&&now<f.quakeUntil);
   document.body?.setAttribute('data-warden-beam-quake',fx?'on':'');if(fx)document.body?.style.setProperty('--beam-shake-age',`${fx.contactAt-now}ms`);
 }
 function startWardenBeamCues(combat,L){
@@ -3770,7 +3811,7 @@ function stopWardenFinalCues(){
 }
 function queueWardenFinalTimer(fx,fn,ms){const timer=setTimeout(()=>{fx.soundTimers.delete(timer);if(!fx.closed)fn()},Math.max(0,ms));fx.soundTimers.add(timer)}
 function syncWardenConsoleQuake(fx){
-  const now=d25Now(),quiet=!!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+  const now=d25Now(),quiet=reduceCombatMotion();
   const impact=quiet?null:Array.from(fx.impacts.values()).find(at=>now>=at&&now<at+240);
   document.body?.setAttribute('data-warden-console-quake',impact===undefined||impact===null?'':'on');
   if(impact!==undefined&&impact!==null)document.body?.style.setProperty('--console-shake-age',`${impact-now}ms`);
@@ -3779,7 +3820,7 @@ function showWardenConsoleNail(fx,e){
   const age=Math.max(0,d25Now()-e.at);if(age>=700)return;
   const target=Array.from(document.querySelectorAll('[data-damage-target]')).find(el=>el.dataset.damageTarget===`${e.seat}:${e.member}`);
   if(!target)return;const rect=target.getBoundingClientRect();if(!rect.width||!rect.height)return;
-  const quiet=!!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches,layer=document.createElement('div'),size=Math.min(180,Math.max(90,rect.width*.6),rect.height*.9),x=rect.left+rect.width*.5,y=rect.top+rect.height*.62;
+  const quiet=reduceCombatMotion(),layer=document.createElement('div'),size=Math.min(180,Math.max(90,rect.width*.6),rect.height*.9),x=rect.left+rect.width*.5,y=rect.top+rect.height*.62;
   layer.className='warden-console-hit'+(quiet?' quiet':'');layer.setAttribute('aria-hidden','true');layer.setAttribute('data-console-target',`${e.seat}:${e.member}`);layer.style.setProperty('--judgment-age',`${-age}ms`);
   layer.innerHTML=judgmentNail(x,y,size,0,0,-y-size-100);document.body.appendChild(layer);fx.layers.add(layer);
   queueWardenFinalTimer(fx,()=>{layer.remove();fx.layers.delete(layer)},700-age);
@@ -3982,7 +4023,7 @@ function configuredEffectAudio(events,cues,L){
   return {attacks,skills};
 }
 function playFx(L){
-  const cues=[...(L.soundCues||[])],quiet=!!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+  const cues=[...(L.soundCues||[])],quiet=reduceCombatMotion();
   const original=L.combat||[],events=room?.cfg.effectPreview?original:[...original,...cardCombatEffects(original,L.chars||room?.chars||[])];
   for(const event of events){
     if(event.kind==='matCounter'||event.kind==='matLaevateinn'){
@@ -4155,7 +4196,7 @@ function drawWardenShift(fx){
   fx.raf=requestAnimationFrame(()=>drawWardenShift(fx));
 }
 function drawWardenFinalShift(fx){
-  const age=Math.max(0,d25Now()-room.wardenShift.startedAt),step=wardenFinalShiftStep(age),frame=`${Math.floor(age/50)}:${step==='growth'?wardenGrowthStep(age-WARDEN_FINAL_REVEAL_MS)+':'+Number(wardenGrowthNoise(age-WARDEN_FINAL_REVEAL_MS)):step}`,quiet=!!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+  const age=Math.max(0,d25Now()-room.wardenShift.startedAt),step=wardenFinalShiftStep(age),frame=`${Math.floor(age/50)}:${step==='growth'?wardenGrowthStep(age-WARDEN_FINAL_REVEAL_MS)+':'+Number(wardenGrowthNoise(age-WARDEN_FINAL_REVEAL_MS)):step}`,quiet=reduceCombatMotion();
   fx.layer?.setAttribute('data-noise-step',step);document.body?.setAttribute('data-warden-shift-step',step);
   // 假勝利五秒後才有電流聲與撕裂；延遲接入只播放剩餘片段。
   if(age>=WARDEN_FINAL.holdMs&&age<WARDEN_FINAL_REVEAL_MS&&!fx.soundStarted){fx.soundStarted=true;if(wardenShiftSeen!==fx.key){wardenShiftSeen=fx.key;fx.voice=wardenIntroSound({...room.wardenShift,startedAt:room.wardenShift.startedAt+WARDEN_FINAL.holdMs,endsAt:room.wardenShift.startedAt+WARDEN_FINAL_REVEAL_MS})}}
@@ -7063,7 +7104,8 @@ function lobbyUI(){return`<main class="lobby-shell" id="lobbyShell" data-view="$
   <div id="tbox" class="lobby-test-panel" style="display:none"><p class="lobby-hint">可直接在玩家下拉選單選擇木樁（100 血）。啟用禁用或組隊模式時，請在禁用結束後的選角頁選擇。</p><div class="row">${[0,1,2].map(i=>`<label for="tc${i}">玩家 ${i+1} 角色<select id="tc${i}"><option value="">隨機</option><option value="${TEST_DUMMY}">木樁（100 血）</option>${Object.keys(CHARS).filter(k=>!CHARS[k].v3only&&!CHARS[k].hidden).map(k=>`<option value="${k}">${CHARS[k].n}</option>`).join('')}</select></label>`).join('')}</div><button type="button" class="pri" onclick="startTest()">開始測試 →</button></div>
 </main>`}
 function render(){document.getElementById('forceNextRound').hidden=!canForceNextRound();syncReserveStatus();syncWardenRewrite();scheduleWardenJoint();syncWardenAudio();try{syncBgm()}catch(e){}
-  if(room?.status==='playing'){
+  if(room?.status==='playing'&&!reduceCombatMotion()){
+    if(room.chars?.includes('firefu'))preloadFirefuSkill();
     if(room.chars?.includes('val'))preloadValDisposal();
     if(room.chars?.includes('mat'))preloadMatCounter();
     if(room.chars?.some((char,i)=>char==='mat'&&room.st?.[i]?.wrap>=2)){
