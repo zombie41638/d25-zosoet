@@ -2289,7 +2289,15 @@ const MAT_COMBAT_ART={
       [239,200],[239,200],[240,200],[240,200],[241,200],[242,200]],
     impactBlades:[[260,226],[288,207],[283,188]],
     finisher:{first:126,fade:169,end:185,tailCross:[664,200],stance:[145,0,252,148]}},
-  matCounter:{sound:'assets/audio/sfx/characters/mat_counter.mp3',file:'assets/images/characters/mat/counter-2x.webp?v=costume',fallback:'assets/images/characters/mat/counter.gif',duration:3080,origin:[198,205],spriteHeight:101,portraitScale:.8,blade:[
+  matCounter:{sound:'assets/audio/sfx/characters/mat_counter.mp3',file:'assets/images/characters/mat/counter-2x.webp?v=costume',fallback:'assets/images/characters/mat/counter.gif',
+    duration:3720,impact:960,frameRate:30,maxImpactWait:3500,origin:[198,205],spriteHeight:101,portraitScale:.8,
+    referenceTarget:[325,218],
+    targetTrack:[[0,0,0],[920,0,0],[960,-5,3],[1040,-16,5],[1120,-18,4],[1200,-17,3],
+      [1520,-15,3],[2040,-14,3],[2440,-11,2],[2480,3,0],[2520,40,-8],[2560,74,-11],
+      [2600,94,-5],[2640,104,2],[2720,106,4],[2800,101,3],[3720,101,3]],
+    actorTrack:[[0,74],[200,80],[320,120],[400,166],[480,221],[560,247],[920,247],[1000,260],
+      [1480,270],[2440,270],[2520,365],[2560,434],[2600,497],[2640,535],[2720,588],[2880,627],[3720,627]],
+    blade:[
     [720,306,205],[800,395,208],[1040,460,207],[1440,460,212],[1800,476,200],
     [2000,546,189],[2200,615,174],[2500,642,191],[3080,672,211]
   ]},
@@ -2607,7 +2615,7 @@ function matFighterArt(slot,allowOffscreen=false,findBody=false){
   return {url:art.currentSrc,x:rect.left+rect.width/2,y:rect.bottom-height/2,width,height,visibleWidth,body:findBody?fighterBodyAnchor(art):null};
 }
 function matScenePortrait(slot,kind,target=false,configured=false){
-  return matFighterArt(slot,configured||kind==='matCounter'||kind==='matLaevateinn',target&&kind==='valDisposal');
+  return matFighterArt(slot,configured||kind==='matCounter'||kind==='matLaevateinn',target&&(kind==='valDisposal'||kind==='matCounter'));
 }
 function syncMatCombatArt(){
   const hidden=new Set([...matCombatScenes.values()].filter(v=>v.playing).flatMap(v=>v.slots));
@@ -2644,6 +2652,7 @@ function queueMatCombatArt(event,source,target){
   matCombatScenes.set(scene.id,scene);
   if(event.preview)combatOpeningPreviews.set(event.kind,scene);
   const start=event.kind==='valDisposal'?startValDisposalArt:
+    event.kind==='matCounter'?startMatCounterArt:
     event.kind==='matLaevateinn'&&event.preview?startLaevateinnOpening:startMatCombatArt;
   const show=()=>{
     if(event.kind==='configuredEffect')startCustomCombatArt(event,scene,source,target,scene.finish);
@@ -2746,6 +2755,7 @@ function preloadCombatFrames(path,tailSheets,{version='',cropRest=false}={}){
 }
 const preloadValDisposal=()=>preloadCombatFrames('assets/images/characters/val/disposal-full',[1,2,3,4,5],{version:'?v=rigid-finisher',cropRest:true});
 const preloadLaevateinn=()=>preloadCombatFrames('assets/images/characters/mat/laevateinn-full',[1,2,3,4]);
+const preloadMatCounter=()=>preloadCombatFrames('assets/images/characters/mat/counter-remake',[1,2,3,4],{cropRest:true});
 function previewCombatOpening(kind,seat,enemy){
   if(enemy<0||combatOpeningPreviews.has(kind)||window.matchMedia?.('(prefers-reduced-motion: reduce)').matches)return;
   if(combatProfile({kind,won:true})||kind==='valDisposal'&&combatProfile({kind,won:false}))return;
@@ -2943,6 +2953,78 @@ function fitCombatPortraits(source,target){
     }));
   }
   return [source,target];
+}
+function sampleCounterTrack(points,at){
+  const next=points.findIndex(point=>point[0]>at);
+  if(next<1)return points[next===0?0:points.length-1].slice(1);
+  const [start,...from]=points[next-1], [end,...to]=points[next];
+  const t=(at-start)/(end-start);
+  return from.map((v,i)=>v+(to[i]-v)*t);
+}
+function startMatCounterArt(event,scene,source,target){
+  [source,target]=fitCombatPortraits(source,target);
+  const effect=MAT_COMBAT_ART.matCounter,assets=preloadMatCounter();
+  let fellBack=false;
+  const fallback=()=>{
+    if(fellBack||matCombatScenes.get(scene.id)!==scene)return;
+    fellBack=true;
+    clearTimeout(scene.timer);
+    if(scene.audio){scene.audio.pause();activeSfx.delete(scene.audio)}
+    scene.layer?.remove();scene.playing=false;syncMatCombatArt();
+    startMatCombatArt(event,scene,source,target);
+  };
+  scene.timer=setTimeout(fallback,3500);
+  const start=()=>{
+    if(fellBack||matCombatScenes.get(scene.id)!==scene)return;
+    if(!assets.opening){fallback();return}
+    const layer=document.createElement('div'),enemy=new Image(),swing=document.createElement('canvas');
+    const ctx=swing.getContext('2d');
+    if(!ctx){fallback();return}
+    const width=innerWidth;
+    swing.width=1440;swing.height=810;
+    layer.className='mat-combat-scene';
+    layer.setAttribute('aria-hidden','true');
+    swing.className='mat-combat-swing enhanced mat-counter-swing';
+    enemy.className='mat-combat-target';
+    enemy.src=target.url;
+    enemy.style.cssText=`left:${target.x-target.width/2}px;top:${target.y-target.height/2}px;width:${target.width}px;height:${target.height}px`;
+    const body=target.body??{x:.5,y:.5},hitX=target.x+(body.x-.5)*target.width,hitY=target.y+(body.y-.5)*target.height;
+    const direction=hitX<source.x?-1:1,scale=source.height/98*effect.portraitScale;
+    swing.style.cssText=`width:${720*scale}px;height:${405*scale}px;transform-origin:0 0`;
+    const edge=direction>0?width-hitX:hitX;
+    const targetScale=Math.min(scale,Math.max(0,edge-Math.min(target.width*.42,edge*.42))/106);
+    const startActorX=effect.actorTrack[0][1],[refX,refY]=effect.referenceTarget;
+    const homeX=source.x*direction-startActorX*scale,homeY=source.y-210*scale;
+    const contactX=hitX*direction-refX*scale,contactY=hitY-refY*scale;
+    const actorLimit=(direction>0?width:0)*direction-source.width*.34;
+    const profile=event.profile;
+    layer.append(enemy,swing);
+    clearTimeout(scene.timer);
+    document.body.appendChild(layer);scene.layer=layer;scene.playing=true;syncMatCombatArt();
+    let lastFrame;
+    playCombatFrames(scene,assets,effect,effect.impact,(at,frame)=>{
+      // 前段只平移畫布補齊兩側距離，最後突進時讓馬蒂亞斯留在畫面內。
+      const approach=Math.max(0,Math.min(1,(at-220)/340));
+      const progress=approach*approach*(3-2*approach);
+      const [actorX]=sampleCounterTrack(effect.actorTrack,at);
+      const x=Math.min(homeX+(contactX-homeX)*progress,actorLimit-actorX*scale);
+      const y=homeY+(contactY-homeY)*progress;
+      // 有敵人版本逐段取樣，保留第一次踉蹌與第二次飛退的不同方向和停頓。
+      const [dx,dy]=sampleCounterTrack(effect.targetTrack,at);
+      const custom=profile?.motion==='keyframes'?CombatEffects.sample(profile,effect.duration,at):null;
+      const push=targetScale*(profile?.push??100)/100;
+      enemy.style.transform=`translate(${(custom?custom.x*target.width/100:dx*push)*direction}px,${custom?custom.y*target.width/100:dy*push}px)`;
+      swing.style.transform=`translate(${x*direction}px,${y}px) scaleX(${direction})`;
+      if(lastFrame===frame)return;
+      lastFrame=frame;
+      const [sheet,sx,sy,w,h,left,top,bitmap]=frame;
+      ctx.clearRect(0,0,swing.width,swing.height);
+      ctx.drawImage(bitmap||assets.sheets[sheet],bitmap?0:sx,bitmap?0:sy,w,h,left,top,w,h);
+    });
+  };
+  if(assets.opening)start();
+  else assets.openingReady.then(start);
+  assets.restReady.then(frames=>{if(!frames)fallback()});
 }
 function matCombatMotion(effect,kind,source,target,swing,enemy,profile){
   [source,target]=fitCombatPortraits(source,target);
@@ -6928,6 +7010,7 @@ function lobbyUI(){return`<main class="lobby-shell" id="lobbyShell" data-view="$
 function render(){document.getElementById('forceNextRound').hidden=!canForceNextRound();syncReserveStatus();syncWardenRewrite();scheduleWardenJoint();syncWardenAudio();try{syncBgm()}catch(e){}
   if(room?.status==='playing'){
     if(room.chars?.includes('val'))preloadValDisposal();
+    if(room.chars?.includes('mat'))preloadMatCounter();
     if(room.chars?.some((char,i)=>char==='mat'&&room.st?.[i]?.wrap>=2&&(test||room.seats[i].id===uid))){
       preloadLaevateinn();
     }

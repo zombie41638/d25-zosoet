@@ -2,7 +2,7 @@ const CombatEffects=(()=>{
   const catalog={
     valDisposalHit:{label:'處置 / 拼點勝利',character:'瓦倫希娜',category:'25 絕技',kind:'valDisposal',actor:'val',target:'mat',duration:6840,impact:1700},
     valDisposalMiss:{label:'處置 / 拼點失敗',character:'瓦倫希娜',category:'25 絕技',kind:'valDisposal',actor:'val',target:'mat',duration:6840,impact:1700},
-    matCounter:{label:'方塊反擊成功',character:'馬蒂亞斯',category:'出牌',kind:'matCounter',actor:'mat',target:'val',duration:3080,impact:720}
+    matCounter:{label:'方塊反擊成功',character:'馬蒂亞斯',category:'出牌',kind:'matCounter',actor:'mat',target:'val',duration:3720,impact:960}
   };
   const register=entries=>Object.assign(catalog,entries);
   const actionKey=(actor,action)=>actor==='mat'&&action==='counter'?'matCounter':actor+':'+action;
