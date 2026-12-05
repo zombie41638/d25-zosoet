@@ -2290,7 +2290,8 @@ const MAT_COMBAT_ART={
     impactBlades:[[260,226],[288,207],[283,188]],
     finisher:{first:126,fade:169,end:185,tailCross:[664,200],stance:[145,0,252,148]}},
   matCounter:{sound:'assets/audio/sfx/characters/mat_counter.mp3',file:'assets/images/characters/mat/counter-2x.webp?v=costume',fallback:'assets/images/characters/mat/counter.gif',
-    duration:3720,impact:960,frameRate:30,maxImpactWait:3500,origin:[198,205],spriteHeight:101,portraitScale:.8,
+    duration:3720,impact:960,frameRate:30,maxImpactWait:3500,origin:[198,205],spriteHeight:101,portraitScale:907/912,
+    remakeHeight:99,remakeFootY:260.5,targetTrackScale:.8/98,
     referenceTarget:[325,218],
     targetTrack:[[0,0,0],[920,0,0],[960,-5,3],[1040,-16,5],[1120,-18,4],[1200,-17,3],
       [1520,-15,3],[2040,-14,3],[2440,-11,2],[2480,3,0],[2520,40,-8],[2560,74,-11],
@@ -2989,12 +2990,14 @@ function startMatCounterArt(event,scene,source,target){
     enemy.src=target.url;
     enemy.style.cssText=`left:${target.x-target.width/2}px;top:${target.y-target.height/2}px;width:${target.width}px;height:${target.height}px`;
     const body=target.body??{x:.5,y:.5},hitX=target.x+(body.x-.5)*target.width,hitY=target.y+(body.y-.5)*target.height;
-    const direction=hitX<source.x?-1:1,scale=source.height/98*effect.portraitScale;
+    // 以首幀可見人物高度對齊常駐立繪，並把起跑時的腳底放在同一條基線。
+    const direction=hitX<source.x?-1:1,scale=source.height*effect.portraitScale/effect.remakeHeight;
     swing.style.cssText=`width:${720*scale}px;height:${405*scale}px;transform-origin:0 0`;
     const edge=direction>0?width-hitX:hitX;
-    const targetScale=Math.min(scale,Math.max(0,edge-Math.min(target.width*.42,edge*.42))/106);
+    const targetScale=Math.min(source.height*effect.targetTrackScale,Math.max(0,edge-Math.min(target.width*.42,edge*.42))/106);
     const startActorX=effect.actorTrack[0][1],[refX,refY]=effect.referenceTarget;
-    const homeX=source.x*direction-startActorX*scale,homeY=source.y-210*scale;
+    const homeX=source.x*direction-startActorX*scale;
+    const homeY=source.y+source.height/2-source.height/912-effect.remakeFootY*scale;
     const contactX=hitX*direction-refX*scale,contactY=hitY-refY*scale;
     const actorLimit=(direction>0?width:0)*direction-source.width*.34;
     const profile=event.profile;
