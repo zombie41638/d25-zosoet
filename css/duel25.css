@@ -2290,3 +2290,7 @@ body #aud .audio-control button[aria-pressed="false"]{
 .light-combat .healing-pulse>*{animation:healingQuiet 950ms linear both!important;animation-delay:var(--heal-delay)!important;box-shadow:none}
 .light-combat .d25-aura,.light-combat .d25-aura::before,.light-combat .d25-aura::after,.light-combat .environment-target-fx *,.light-combat .environment-clock-fx *,.light-combat .environment-card-fx *,.light-combat .battlefield.env-board-quake{animation:none!important}
 .light-combat[data-warden-beam-quake="on"] #app,.light-combat[data-warden-ending-quake="on"] #app,.light-combat[data-warden-judgment-step="rain"] #app,.light-combat[data-warden-shift-step] #app{animation:none!important}
+
+.rien-replica-hidden{visibility:hidden}
+.rien-replica-art{position:absolute;bottom:0;left:50%;transform:translateX(-50%);height:100%;width:auto;max-width:none;pointer-events:none;z-index:2}
+.rien-replica-swing{object-fit:fill}

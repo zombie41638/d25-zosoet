@@ -2282,6 +2282,10 @@ function addCombatDamage(list,rm,source,damage,start=0,kind='',shieldBefore=0){
 }
 function addCounterGuard(list,rm,source,seat,suit){list.push({blockedSuit:suit,source,sourceMember:rm.team?rm.act[source]:-1,seat,member:rm.team?rm.act[seat]:-1,kind:'block',shield:true,amount:0,power:0,broken:false})}
 const RIEN_REPLICA_ART_MS=3000;
+const RIEN_REPLICA_SOUND='assets/audio/sfx/characters/rien_replica.mp3';
+const RIEN_REPLICA_GIF='assets/images/characters/rien/furioso-replica.gif';
+const RIEN_REPLICA_ATTACK_MS=7050;
+const RIEN_REPLICA_HITS=[680,1020,1440,1940,2340,2980,3540,4380,5140];
 // 刀刃路徑以 GIF 原始像素與時間標記，左右出場共用同一條路徑。
 const MAT_COMBAT_ART={
   valDisposal:{sound:VAL_DISPOSAL_SOUND,duration:6840,impact:1700,frameRate:30,maxImpactWait:3500,
@@ -2410,13 +2414,14 @@ function scheduleCombatFx(events,chars=room?.chars,quiet=false){
       continue;
     }
     if(e.kind==='rienReplica'){
-      if(!quiet&&d25Now()-e.startedAt<RIEN_REPLICA_ART_MS)out.push({...e,fx:e.kind,delay:0});
+      if(!quiet&&d25Now()-e.startedAt<RIEN_REPLICA_ATTACK_MS+RIEN_REPLICA_ART_MS)out.push({...e,fx:e.kind,delay:0});
       continue;
     }
     if(e.kind==='firefuFlight'){
       if(!quiet)out.push({...e,fx:'firefuFlight',delay:0});
       continue;
     }
+    if(e.rienReplicaHit&&!quiet){out.push({...e,delay:RIEN_REPLICA_HITS[e.rienReplicaHit-1]-160});continue}
     if(e.fsluStrike){out.push({...e,delay:quiet?0:FSLU_ULTIMATE.shot-160});continue}
     if(e.firefuStrike){out.push({...e,delay:quiet?0:FIREFU_FLIGHT.impact-160});continue}
     if(room?.cfg.warden&&e.attackKind==='wardenExecution'){
@@ -2460,7 +2465,7 @@ function flushCombatFx(){
   events.forEach(e=>{const target=find(e.seat,e.member),source=find(e.source,e.sourceMember);
     if(e.fx==='fsfuSnipe'){if(!quiet)flushFsfuSnipeArt(e,source);return}
     if(e.fx==='fsluUltimate'){if(!quiet)flushFsluUltimateArt(e,source);return}
-    if(e.fx==='rienReplica'){if(!quiet)startRienReplicaArt(e,source);return}
+    if(e.fx==='rienReplica'){if(!quiet)startRienReplicaArt(e,source,target);return}
     if(e.fx==='matScene'){
       if(!quiet)queueMatCombatArt(e,e.sourceArt||matScenePortrait(source,e.kind,false,!!e.profile),e.targetArt||matScenePortrait(target,e.kind,true,!!e.profile));
       return;
@@ -2560,40 +2565,195 @@ function flushFsluUltimateArt(event,source){
   art.src=`assets/images/characters/fslu/char_fslu_${pos}2.webp`;
 }
 const rienReplicaVisuals=new Map();
+let rienReplicaMedia,rienReplicaAudio;
+function preloadRienReplica(pos,quiet){
+  if(sfxOn&&!rienReplicaAudio){
+    rienReplicaAudio=new Audio(audioSource(RIEN_REPLICA_SOUND));
+    rienReplicaAudio.preload='auto';
+  }
+  if(quiet)return;
+  preloadCombatImage(charArtSrc('rien2',pos));
+  if(rienReplicaMedia===undefined){
+    const warmGif=()=>preloadCombatImage(RIEN_REPLICA_GIF);
+    rienReplicaMedia=loadTransparentCombatVideo('assets/images/characters/rien/furioso-replica.webm',warmGif);
+    if(!rienReplicaMedia)warmGif();
+  }
+}
+function playRienReplicaSound(){
+  return playSfxAudio(RIEN_REPLICA_SOUND,null,1,rienReplicaAudio);
+}
 function syncRienReplicaArt(){
-  document.querySelectorAll('#app img.fighter-art[data-k="rien3"]').forEach(portrait=>{
+  const hidden=new Set();
+  for(const [key,visual] of rienReplicaVisuals){
+    if(visual.stage==='attack'){
+      hidden.add(key);
+      if(visual.targetKey)hidden.add(visual.targetKey);
+    }else if(visual.stage==='transform')hidden.add(key);
+  }
+  document.querySelectorAll('#app img.fighter-art').forEach(portrait=>{
     const key=portrait.closest('[data-damage-target]')?.dataset.damageTarget;
-    const visual=rienReplicaVisuals.get(key);
-    portrait.classList.toggle('fsfu-snipe-hidden',!!visual?.ready);
-    const pos=portrait.dataset.p;
-    const src=charArtSrc(visual&&!visual.ready?'rien':'rien3',pos);
+    portrait.classList.toggle('rien-replica-hidden',hidden.has(key));
+    if(portrait.dataset.k!=='rien3')return;
+    const visual=rienReplicaVisuals.get(key),pos=portrait.dataset.p;
+    const src=charArtSrc(visual&&visual.stage!=='transform'?'rien':'rien3',pos);
     if(portrait.getAttribute('src')!==src)portrait.src=src;
-    if(visual?.ready&&visual.art.parentNode!==portrait.parentNode)portrait.after(visual.art);
+    if(visual?.stage==='transform'&&visual.art.parentNode!==portrait.parentNode)portrait.after(visual.art);
   });
 }
-function startRienReplicaArt(event,source){
-  const portrait=source?.querySelector('img.fighter-art[data-k="rien3"]');
-  if(!portrait)return;
-  const key=`${event.source}:${event.sourceMember}`;
+function startRienReplicaArt(event,source,target){
+  const portrait=source?.querySelector('img.fighter-art');
+  const actor=event.sourceArt||(portrait&&matFighterArt(source));
+  const victim=event.targetArt||(target?.querySelector('img.fighter-art')&&matFighterArt(target,false,true));
+  const key=`${event.source}:${event.sourceMember}`,targetKey=victim?`${event.seat}:${event.member}`:null;
   if(rienReplicaVisuals.has(key))return;
-  const art=new Image();
-  art.className='rien-replica-art';art.alt='';art.setAttribute('aria-hidden','true');
-  art.style.cssText='position:absolute;bottom:0;left:50%;transform:translateX(-50%);height:100%;width:auto;max-width:none;pointer-events:none;z-index:2';
-  const finish=()=>{
-    if(rienReplicaVisuals.get(key)!==visual)return;
-    clearTimeout(timer);art.remove();rienReplicaVisuals.delete(key);syncRienReplicaArt();
+  const pos=actor?.pos||portrait?.dataset.p||(event.source<event.seat?'left':'right');
+  let sounded=false,audio,layer,media,timer;
+  const sound=()=>{
+    if(sounded||event.editorMuteStock)return;
+    sounded=true;
+    audio=playRienReplicaSound();
   };
-  let timer=setTimeout(finish,RIEN_REPLICA_ART_MS);
-  const visual={art,finish,ready:false};
+  if(!actor){sound();return}
+  const current=()=>rienReplicaVisuals.get(key)===visual;
+  const removeAttack=()=>{
+    if(media?.scene===visual){
+      media.video.pause();
+      media.video.currentTime=0;
+      media.scene=null;
+    }
+    layer?.remove();
+  };
+  const finish=(interrupted=true)=>{
+    if(!current())return;
+    clearTimeout(timer);
+    removeAttack();
+    visual.art?.remove();
+    if(interrupted&&audio&&!audio.ended){audio.pause();activeSfx.delete(audio)}
+    rienReplicaVisuals.delete(key);
+    syncRienReplicaArt();
+  };
+  const visual={stage:'loading',targetKey,finish};
   rienReplicaVisuals.set(key,visual);
   syncRienReplicaArt();
-  art.onload=()=>{
-    if(rienReplicaVisuals.get(key)!==visual)return;
-    clearTimeout(timer);visual.ready=true;syncRienReplicaArt();
-    timer=setTimeout(finish,RIEN_REPLICA_ART_MS);
+  const transform=()=>{
+    if(!current()||visual.stage==='transform'||visual.stage==='transform-loading')return;
+    clearTimeout(timer);
+    removeAttack();
+    sound();
+    visual.stage='transform-loading';
+    syncRienReplicaArt();
+    const art=new Image();
+    art.className='rien-replica-art';
+    art.alt='';
+    art.setAttribute('aria-hidden','true');
+    art.onload=()=>{
+      if(!current())return;
+      clearTimeout(timer);
+      visual.stage='transform';
+      visual.art=art;
+      syncRienReplicaArt();
+      timer=setTimeout(()=>finish(false),RIEN_REPLICA_ART_MS);
+    };
+    art.onerror=()=>finish(false);
+    art.src=charArtSrc('rien2',pos);
+    timer=setTimeout(()=>finish(false),650);
   };
-  art.onerror=finish;
-  art.src=charArtSrc('rien2',portrait.dataset.p);
+  const attack=(sprite,useVideo)=>{
+    if(!current()||visual.stage!=='loading')return;
+    clearTimeout(timer);
+    layer=document.createElement('div');
+    layer.className='mat-combat-scene rien-replica-scene';
+    layer.setAttribute('aria-hidden','true');
+    sprite.className='mat-combat-swing enhanced rien-replica-swing';
+    const enemy=victim&&new Image();
+    if(enemy){
+      enemy.className='mat-combat-target';
+      enemy.alt='';
+      enemy.src=victim.url;
+      enemy.style.cssText=`left:${victim.x-victim.width/2}px;top:${victim.y-victim.height/2}px;width:${victim.width}px;height:${victim.height}px`;
+      layer.append(enemy);
+    }
+    const direction=(victim?.x??(pos==='left'?innerWidth:0))<actor.x?-1:1;
+    const scale=actor.height/59,ground=actor.y+actor.height/2;
+    const width=720*scale,height=405*scale,top=ground-237*scale;
+    const padding=Math.min(innerWidth/2,Math.max(12,actor.width/2));
+    const home=actor.x-direction*55*scale,opponentX=victim?victim.x+((victim.body?.x??.5)-.5)*victim.width:actor.x+direction*175*scale;
+    const contact=opponentX-direction*229*scale;
+    const pushLimit=victim?Math.max(0,(direction>0?innerWidth-victim.x:victim.x)-victim.width/2-6):0;
+    const pushScale=Math.min(scale,pushLimit/259);
+    sprite.style.cssText=`width:${width}px;height:${height}px;transform-origin:0 0;transform:translate(${home}px,${top}px) scaleX(${direction})`;
+    layer.append(sprite);
+    document.body.append(layer);
+    visual.stage='attack';
+    syncRienReplicaArt();
+    const ratio=(a,b,t)=>Math.max(0,Math.min(1,(t-a)/(b-a)));
+    const ease=t=>t*t*(3-2*t);
+    const targetTrack=[[0,229],[680,229],[1490,242],[1940,293],[2380,300],[2680,434],
+      [3020,449],[3400,477],[3600,484],[4500,488],[5200,482],[6200,488]];
+    const actorTrack=[[0,55],[480,35],[680,150],[1000,152],[1480,159],[1940,205],[2350,225],
+      [2680,340],[3050,344],[3600,347],[4030,455],[4500,516],[4850,586],[5200,671],[6200,687]];
+    let lastAt=-1,lastOrigin=home,lastAdvance=performance.now(),started=lastAdvance,returning=false;
+    const goHome=()=>{
+      if(!current()||returning)return;
+      returning=true;
+      const stand=new Image();
+      stand.className='mat-combat-swing rien-replica-return';
+      stand.alt='';
+      stand.src=charArtSrc('rien',pos);
+      const centre=lastOrigin+direction*687*scale;
+      stand.style.cssText=`left:${actor.x-actor.width/2}px;top:${ground-actor.height}px;width:${actor.width}px;height:${actor.height}px`;
+      layer.append(stand);
+      sprite.animate([{opacity:1},{opacity:0}],{duration:150,fill:'forwards'});
+      stand.animate([{transform:`translateX(${centre-actor.x}px)`,opacity:0},{opacity:1,offset:.22},{transform:'translateX(0)',opacity:1}],{duration:420,easing:'ease-out',fill:'both'});
+      timer=setTimeout(transform,Math.max(420,RIEN_REPLICA_ATTACK_MS-(performance.now()-started)));
+    };
+    const completeOrRecover=()=>{
+      if(!current())return;
+      if(lastAt>=5200)goHome();
+      else transform();
+    };
+    const tick=now=>{
+      if(!current()||visual.stage!=='attack'||returning)return;
+      const at=useVideo?sprite.currentTime/sprite.duration*6200:now-started;
+      if(useVideo&&sprite.ended||!useVideo&&at>=6200){goHome();return}
+      if(Number.isFinite(at)){
+        const refX=sampleCombatTrack(actorTrack,at)[0];
+        const origin=home+(contact-home)*ease(ratio(410,680,at));
+        const centre=Math.max(padding,Math.min(innerWidth-padding,origin+direction*refX*scale));
+        lastOrigin=centre-direction*refX*scale;
+        sprite.style.transform=`translate(${lastOrigin}px,${top}px) scaleX(${direction})`;
+        if(enemy){
+          const targetX=sampleCombatTrack(targetTrack,at)[0];
+          const offset=Math.max(0,(targetX-229)*pushScale);
+          enemy.style.transform=`translateX(${offset*direction*ease(ratio(680,820,at))}px)`;
+        }
+      }
+      if(lastAt!==at){lastAt=at;lastAdvance=now}
+      if(now-lastAdvance>=650||now-started>=RIEN_REPLICA_ATTACK_MS){completeOrRecover();return}
+      requestAnimationFrame(tick);
+    };
+    sound();
+    if(useVideo){
+      media.scene=visual;
+      sprite.play().catch(completeOrRecover);
+    }
+    requestAnimationFrame(tick);
+  };
+  const startGif=()=>{
+    if(!current()||visual.stage!=='loading')return;
+    const gif=new Image();
+    gif.onload=()=>attack(gif,false);
+    gif.onerror=transform;
+    gif.src=RIEN_REPLICA_GIF;
+  };
+  timer=setTimeout(transform,650);
+  preloadRienReplica(pos,false);
+  media=rienReplicaMedia;
+  if(media)media.ready.then(supported=>{
+    if(supported&&!media.scene)attack(media.video,true);
+    else startGif();
+  });
+  else startGif();
 }
 const matCombatScenes=new Map();
 const fighterBodyAnchors=new Map();
@@ -2773,10 +2933,10 @@ function preloadBattleArt(r){
     for(const variant of combatVariants[char]??[]){
       if(variant!==art)preloadCombatImage(charArtSrc(variant,pos));
     }
+    if(char==='rien'&&!r.st?.[seat]?.repUsed)preloadRienReplica(pos,quiet);
     if(quiet)continue;
     if(char==='firefu')preloadFirefuSkill();
     if(char==='fsfu'||char==='fslu')preloadCombatImage(`assets/images/characters/${char}/char_${char}_${pos}2.webp`);
-    if(char==='rien'&&!r.st?.[seat]?.repUsed)preloadCombatImage(charArtSrc('rien2',pos));
     if(char==='val')preloadValDisposal();
     if(char==='mat'){
       preloadMatCounter();
@@ -2864,6 +3024,14 @@ let laevateinnVideo,laevateinnVideoUnsupported=false;
 function preloadLaevateinnVideo(){
   if(laevateinnVideoUnsupported)return null;
   if(laevateinnVideo)return laevateinnVideo;
+  return laevateinnVideo=loadTransparentCombatVideo('assets/images/characters/mat/laevateinn-stream.webm',()=>{
+    laevateinnVideoUnsupported=true;
+    laevateinnVideo=null;
+    const mat=room?.chars?.indexOf('mat')??-1;
+    if(mat>=0&&!reduceCombatMotion())preloadLaevateinn((room.st?.[mat]?.wrap??0)>=1);
+  });
+}
+function loadTransparentCombatVideo(src,onUnsupported){
   const video=document.createElement('video');
   if(!video.canPlayType('video/webm; codecs="vp9"'))return null;
   video.preload='auto';
@@ -2884,17 +3052,14 @@ function preloadLaevateinnVideo(){
     },{once:true});
   }).then(supported=>{
     if(!supported){
-      laevateinnVideoUnsupported=true;
-      laevateinnVideo=null;
       video.removeAttribute('src');
       video.load();
-      const mat=room?.chars?.indexOf('mat')??-1;
-      if(mat>=0&&!reduceCombatMotion())preloadLaevateinn((room.st?.[mat]?.wrap??0)>=1);
+      onUnsupported();
     }
     return supported;
   });
-  video.src='assets/images/characters/mat/laevateinn-stream.webm';
-  return laevateinnVideo=media;
+  video.src=src;
+  return media;
 }
 function playLaevateinnVideo(scene,video,effect,draw,fallback){
   let previousAt=-1,lastAdvance=performance.now(),waitStarted,sounded=false;
@@ -3872,6 +4037,7 @@ const AUDIO_LEVELS={
   "assets/audio/sfx/characters/attack_val.mp3":{"gain":0.785236},
   "assets/audio/sfx/characters/mat_counter.mp3":{"gain":0.398107,"src":"assets/audio/sfx/characters/mat_counter.mp3?v=20261205"},
   "assets/audio/sfx/characters/mat_laevateinn.mp3":{"gain":0.467735},
+  "assets/audio/sfx/characters/rien_replica.mp3":{"gain":0.358922},
   "assets/audio/sfx/characters/val_disposal.mp3":{"gain":0.416869},
   "assets/audio/sfx/characters/attack_verg.mp3":{"gain":0.60256},
   "assets/audio/sfx/characters/attack_xichun.mp3":{"gain":0.582103},
@@ -3911,9 +4077,9 @@ const audioSource=u=>AUDIO_LEVELS[u]?.src||u;
 const activeSfx=new Map(),activeSynth=new Set(),wardenCuePreloads=new Map();
 function preloadWardenCue(file){if(wardenCuePreloads.has(file))return;try{const a=new Audio(audioSource(file));a.preload='auto';a.load();wardenCuePreloads.set(file,a)}catch(e){}}
 function clearWardenCuePreloads(){wardenCuePreloads.forEach(a=>a.pause());wardenCuePreloads.clear()}
-function playSfxAudio(file,fallback,volume=1){
+function playSfxAudio(file,fallback,volume=1,prepared){
   if(!sfxOn||sfxVol<=0)return;
-  try{const a=new Audio(audioSource(file));let failed=false;activeSfx.set(a,file);a.effectVolume=volume;a.volume=sfxVol*audGain(file)*volume;
+  try{const a=prepared&&!activeSfx.has(prepared)?prepared:new Audio(audioSource(file));if(a.ended||a===prepared)a.currentTime=0;let failed=false;activeSfx.set(a,file);a.effectVolume=volume;a.volume=sfxVol*audGain(file)*volume;
     const fail=error=>{if(failed)return;failed=true;activeSfx.delete(a);try{a.pause()}catch(e){}if(fallback&&sfxOn&&sfxVol>0)fallback(error)};
     a.onended=()=>activeSfx.delete(a);a.onerror=fail;a.play().catch(fail);
     return a;
@@ -4192,6 +4358,7 @@ function playFx(L){
   const cues=[...(L.soundCues||[])],quiet=reduceCombatMotion();
   const original=L.combat||[],events=room?.cfg.effectPreview?original:[...original,...cardCombatEffects(original,L.chars||room?.chars||[])];
   for(const event of events){
+    if(event.kind==='rienReplica')cues.push({seat:event.source,file:RIEN_REPLICA_SOUND,rienReplica:true,replaceAttack:true});
     if(event.kind==='matCounter'||event.kind==='matLaevateinn'){
       cues.push({seat:event.source,file:MAT_COMBAT_ART[event.kind].sound,sceneId:event.sceneId,replaceAttack:true});
     }
@@ -4199,11 +4366,21 @@ function playFx(L){
   const soundOverrides=configuredEffectAudio(events,cues,L);
   const combat=scheduleCombatFx(events.map(event=>soundOverrides.skills.has(event.source)?{...event,editorMuteStock:true}:event),L.chars||room?.chars,quiet),healing=scheduleHealingFx(L.healing,combat);
   const matScenes=combat.filter(e=>e.fx==='matScene');
-  if(matScenes.length){
+  const replicas=combat.filter(e=>e.fx==='rienReplica');
+  if(matScenes.length||replicas.length){
     const slots=new Map(Array.from(document.querySelectorAll('#app [data-damage-target]'),slot=>[slot.dataset.damageTarget,slot]));
     matScenes.forEach(e=>{
       e.sourceArt=matScenePortrait(slots.get(`${e.source}:${e.sourceMember}`),e.kind,false,!!e.profile);
       e.targetArt=matScenePortrait(slots.get(`${e.seat}:${e.member}`),e.kind,true,!!e.profile);
+    });
+    const portrait=(seat,member,body)=>{
+      const slot=slots.get(`${seat}:${member}`),art=slot?.querySelector('img.fighter-art');
+      const bounds=art&&matFighterArt(slot,false,body);
+      return bounds&&{...bounds,pos:art.dataset.p};
+    };
+    replicas.forEach(e=>{
+      e.sourceArt=portrait(e.source,e.sourceMember,false);
+      e.targetArt=portrait(e.seat,e.member,true);
     });
   }
   startWardenBeamCues(combat,L);holdWardenNailHp(combat);
@@ -4228,6 +4405,10 @@ function playFx(L){
   });
   cues.forEach(e=>{
     if(soundOverrides.skills.has(e.seat)&&!formSoundFiles.has(e.file))return;
+    if(e.rienReplica){
+      if(!replicas.some(scene=>scene.source===e.seat))playRienReplicaSound();
+      return;
+    }
     if(matScenes.some(scene=>MAT_COMBAT_ART[scene.kind]?.sound===e.file&&
       (e.sceneId?scene.sceneId===e.sceneId:scene.source===e.seat)))return;
     const scene=(L.combat||[]).find(event=>e.seat===event.source&&(!e.sceneId||e.sceneId===event.sceneId)&&MAT_COMBAT_ART[event.kind]?.sound===e.file);
@@ -4236,7 +4417,7 @@ function playFx(L){
   });
   const laevateinn=cues.some(e=>e.file===MAT_COMBAT_ART.matLaevateinn.sound);
   if(!soundOverrides.skills.size&&!cues.some(e=>e.file===VAL_DISPOSAL_SOUND)&&(L.log||[]).some(line=>
-    line.includes('發動')&&!(laevateinn&&line.includes('發動【萊萬汀】'))))sfx('skill');
+    line.includes('發動')&&!(laevateinn&&line.includes('發動【萊萬汀】'))&&!line.includes('發動【Furioso-Replica】')))sfx('skill');
 }
 function d25AuraOf(i){
   const d=room&&room.d25&&room.d25[i];if(!d||!d.used)return null;
@@ -6250,20 +6431,25 @@ const fxStart=damage.length,combatStart=combat.length,n=nut[t];const finish=()=>
   else if(rdwSeat!==undefined){const i=rdwSeat,dmgs=redrawCost(rm0,i);redrawFree=freeWardenRedraw(rm0,i)||freeLkdRedraw(rm0,i);if(freeWardenRedraw(rm0,i)){rm.wardenRedraws=[...rm0.wardenRedraws];rm.wardenRedraws[i]--;log.push(`${nm(i)} 使用階段免費換牌（剩${rm.wardenRedraws[i]}次）`)}else if(redrawFree){rm.lkdRedraws=rm.seats.map((_,j)=>lkdRedrawRemaining(rm0,j));rm.lkdRedraws[i]--;log.push(`${nm(i)} 使用全體集合免費換牌（玩家剩${rm.lkdRedraws[i]}次）`)}if(!redrawFree&&rm.env?.supply[i]>0){rm.env=JSON.parse(JSON.stringify(rm.env));rm.env.supply[i]--;queueEnvironmentFx(rm,'supply','redeem');log.push(`${nm(i)} 消耗一次補給折抵（換牌生命消耗-5）`)}if(dmgs>0&&nutTake(i,dmgs)===null){const before=hp[i];hp[i]=damagedHp(before,mx(i),dmgs,rm.chars[i],st[i],log,nm(i));addDamageFx(damage,rm0,i,recordHpLoss(rm0.chars[i],st[i],before,hp[i]))}guard();redrawDo=i;
     log.push(`${nm(i)} 喊出「我牌太爛啦！」：受到 ${dmgs} 點傷害，重新抽取手牌，本回合直接結束`)}
   else if(rep!==undefined){const d=[...hp];
-    combat.push({kind:'rienReplica',source:rep,sourceMember:rm.act?.[rep]??-1,startedAt:Date.now()});
-    recordCombatEffect(rm,combat,rep,battleOpponent(rm,rep),'replica');
+    const opponent=battleOpponent(rm,rep);
+    combat.push({kind:'rienReplica',source:rep,sourceMember:rm.act?.[rep]??-1,
+      seat:opponent??-1,member:rm.act?.[opponent]??-1,startedAt:Date.now()});
+    recordCombatEffect(rm,combat,rep,opponent,'replica');
     log.push(`${nm(rep)} 發動【Furioso-Replica】！本回合直接結束，單方面連續攻擊 9 次`);
     const B0=calcBuffs(rm.chars[rep],st[rep]);
     if(rm.team){const targets=enemies(rep);
       for(let k=1;k<=9;k++){const cands=[];targets.forEach(e=>{if(d[e]>0)cands.push({e,k:-1});
         tcl[e].forEach((m,j)=>{if(j===rm.act[e]||m.dead)return;const cur=rres[e]&&rres[e][j]!==undefined?rres[e][j]:m.hp;if(cur<=0)return;if(m.c==='nut'&&!(nut[e]&&nut[e].hp>0))return;cands.push({e,k:j})})});enemyCandles(rep).forEach(c=>cands.push({e:1,candle:c.id}));
-        if(!cands.length)break;const target=rnd(cands),e=target.e,j=target.k,v0=dm(rep,Math.max(0,1+B0.strong-B0.weak));let dealt;
+        if(!cands.length)break;const target=rnd(cands),e=target.e,j=target.k,v0=dm(rep,Math.max(0,1+B0.strong-B0.weak)),start=combat.length;let dealt;
         if(target.candle){dealt=candleHit(rep,v0,'skill',target.candle);log.push(`　第 ${k} 擊 → 刑罰之燭台：${dealt} 點傷害`)}
         else if(j<0){dealt=takeBody(d,e,v0,rep);got[e]=rep;log.push(`　第 ${k} 擊 → ${nm(e)}（場上 ${CHARS[rm.chars[e]].n}）：${dealt} 點傷害`)}
         else{dealt=hitRes(e,j,v0,undefined,'廣域亂射','S',rep,undefined,d);log.push(`　第 ${k} 擊 → ${nm(e)} 的後備 ${CHARS[tcl[e][j].c].n}：${dealt} 點傷害`)}
+        for(const hit of combat.slice(start))hit.rienReplicaHit=k;
         if(dealt>0)hits.push(rep)}}
     else for(let k=1;k<=9;k++){const al=rm.seats.map((_,j)=>j).filter(j=>j!==rep&&d[j]>0);if(!al.length)break;
-      const t=rm.seats.length===2?al[0]:rnd(al),dealt=take(d,t,dm(rep,Math.max(0,1+B0.strong-B0.weak)),rep);if(dealt>0)hits.push(rep);got[t]=rep;
+      const t=rm.seats.length===2?al[0]:rnd(al),start=combat.length,dealt=take(d,t,dm(rep,Math.max(0,1+B0.strong-B0.weak)),rep);
+      for(const hit of combat.slice(start))hit.rienReplicaHit=k;
+      if(dealt>0)hits.push(rep);got[t]=rep;
       log.push(`　第 ${k} 擊 → ${nm(t)}：${dealt} 點傷害`)}
     d.forEach((v,i)=>hp[i]=v);guard();
     st[rep].karma=0;st[rep].noKarma=true;st[rep].repUsed=true}
