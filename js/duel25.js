@@ -2565,7 +2565,7 @@ function flushFsluUltimateArt(event,source){
   art.onerror=fail;
   art.src=`assets/images/characters/fslu/char_fslu_${pos}2.webp`;
 }
-const rienReplicaVisuals=new Map();
+const rienReplicaVisuals=new Map(),rienReplicaPlacements=new Map();
 let rienReplicaMedia,rienReplicaAudio;
 function preloadRienReplica(pos,quiet){
   if(sfxOn&&!rienReplicaAudio){
@@ -2586,19 +2586,28 @@ function playRienReplicaSound(){
 function syncRienReplicaArt(){
   const hidden=new Set();
   for(const [key,visual] of rienReplicaVisuals){
-    if(visual.stage==='attack'){
-      hidden.add(key);
-      if(visual.targetKey)hidden.add(visual.targetKey);
-    }else if(visual.stage==='transform')hidden.add(key);
+    if(visual.stage==='attack'||visual.landing&&visual.stage==='transform-loading')hidden.add(key);
+    if(visual.stage==='transform')hidden.add(key);
+    if(visual.targetKey&&(visual.stage==='attack'||visual.landing))hidden.add(visual.targetKey);
+  }
+  for(const [key,placement] of rienReplicaPlacements){
+    if(room?.round!==placement.round||room?.roundBase!==placement.base)rienReplicaPlacements.delete(key);
   }
   document.querySelectorAll('#app img.fighter-art').forEach(portrait=>{
     const key=portrait.closest('[data-damage-target]')?.dataset.damageTarget;
     portrait.classList.toggle('rien-replica-hidden',hidden.has(key));
+    const placement=rienReplicaPlacements.get(key),placed=placement&&(!placement.side||placement.side===portrait.dataset.p);
+    portrait.classList.toggle('rien-replica-positioned',!!placed);
+    if(placed){
+      portrait.style.setProperty('--rien-stop-x',`${placement.dx}px`);
+      portrait.style.setProperty('--rien-stop-y',`${placement.dy}px`);
+      portrait.style.setProperty('--rien-stop-scale',placement.scale);
+    }
     if(portrait.dataset.k!=='rien3')return;
     const visual=rienReplicaVisuals.get(key),pos=portrait.dataset.p;
     const src=charArtSrc(visual&&visual.stage!=='transform'?'rien':'rien3',pos);
     if(portrait.getAttribute('src')!==src)portrait.src=src;
-    if(visual?.stage==='transform'&&visual.art.parentNode!==portrait.parentNode)portrait.after(visual.art);
+    if(visual?.stage==='transform'&&!visual.landing&&visual.art.parentNode!==portrait.parentNode)portrait.after(visual.art);
   });
 }
 function startRienReplicaArt(event,source,target){
@@ -2606,6 +2615,7 @@ function startRienReplicaArt(event,source,target){
   const actor=event.sourceArt||(portrait&&matFighterArt(source));
   const victim=event.targetArt||(target?.querySelector('img.fighter-art')&&matFighterArt(target,false,true));
   const key=`${event.source}:${event.sourceMember}`,targetKey=victim?`${event.seat}:${event.member}`:null;
+  const round=room?.round,base=room?.roundBase;
   if(rienReplicaVisuals.has(key))return;
   const pos=actor?.pos||portrait?.dataset.p||(event.source<event.seat?'left':'right');
   let sounded=false,audio,layer,media,timer;
@@ -2616,12 +2626,14 @@ function startRienReplicaArt(event,source,target){
   };
   if(!actor){sound();return}
   const current=()=>rienReplicaVisuals.get(key)===visual;
+  const releaseVideo=()=>{
+    if(media?.scene!==visual)return;
+    media.video.pause();
+    media.video.currentTime=0;
+    media.scene=null;
+  };
   const removeAttack=()=>{
-    if(media?.scene===visual){
-      media.video.pause();
-      media.video.currentTime=0;
-      media.scene=null;
-    }
+    releaseVideo();
     layer?.remove();
   };
   const finish=(interrupted=true)=>{
@@ -2639,7 +2651,7 @@ function startRienReplicaArt(event,source,target){
   const transform=()=>{
     if(!current()||visual.stage==='transform'||visual.stage==='transform-loading')return;
     clearTimeout(timer);
-    removeAttack();
+    if(!visual.landing)removeAttack();
     sound();
     visual.stage='transform-loading';
     syncRienReplicaArt();
@@ -2652,6 +2664,20 @@ function startRienReplicaArt(event,source,target){
       clearTimeout(timer);
       visual.stage='transform';
       visual.art=art;
+      const landing=visual.landing;
+      if(landing){
+        const height=landing.height/.96,width=height*art.naturalWidth/art.naturalHeight;
+        const bodyAnchor=pos==='right'?.371:.625;
+        art.style.cssText=`left:${landing.x-width*bodyAnchor}px;top:${landing.ground-height*.96}px;bottom:auto;width:${width}px;height:${height}px;transform:none`;
+        layer.append(art);
+        const fade=[{opacity:0},{opacity:1}];
+        art.animate(fade,{duration:180,fill:'backwards'});
+        landing.sprite.animate([...fade].reverse(),{duration:180,fill:'forwards'}).finished.then(()=>{
+          if(!current())return;
+          landing.sprite.remove();
+          releaseVideo();
+        }).catch(()=>{});
+      }
       syncRienReplicaArt();
       timer=setTimeout(()=>finish(false),RIEN_REPLICA_ART_MS);
     };
@@ -2669,13 +2695,13 @@ function startRienReplicaArt(event,source,target){
     const inset=8,screenWidth=innerWidth,screenHeight=innerHeight;
     const clamp=(value,min,max)=>Math.max(min,Math.min(max,value));
     const enemy=victim&&new Image();
-    let enemyX,enemyWidth;
+    let enemyX,enemyWidth,enemyHeight,enemyTop;
     if(enemy){
       const fit=Math.min(1,(screenWidth-2*inset)/victim.width,(screenHeight-2*inset)/victim.height);
       enemyWidth=victim.width*fit;
-      const enemyHeight=victim.height*fit;
+      enemyHeight=victim.height*fit;
       enemyX=clamp(victim.x,inset+enemyWidth/2,screenWidth-inset-enemyWidth/2);
-      const enemyTop=clamp(victim.y+victim.height/2-enemyHeight,inset,screenHeight-inset-enemyHeight);
+      enemyTop=clamp(victim.y+victim.height/2-enemyHeight,inset,screenHeight-inset-enemyHeight);
       enemy.className='mat-combat-target';
       enemy.alt='';
       enemy.src=victim.url;
@@ -2686,16 +2712,19 @@ function startRienReplicaArt(event,source,target){
     const opponentX=enemy?enemyX+((victim.body?.x??.5)-.5)*enemyWidth:actor.x+direction*175;
     const approachRoom=direction>0?opponentX:screenWidth-opponentX;
     // Fit the actor's full body on screen while keeping the first slash aligned with the enemy.
-    const scale=Math.min(actor.height/59,(screenWidth-2*inset)/100,(screenHeight-2*inset)/112,Math.max(.1,(approachRoom-inset)/205));
+    const gap=163;
+    const scale=Math.min(actor.height/59,(screenWidth-2*inset)/100,(screenHeight-2*inset)/112,
+      Math.max(.1,(approachRoom-inset)/205),Math.max(.1,Math.abs(opponentX-actor.x)/gap));
     const ground=clamp(actor.y+actor.height/2,inset+94*scale,screenHeight-inset-18*scale);
     const width=720*scale,height=405*scale,top=ground-237*scale;
     const padding=inset+40*scale;
     const homeCentre=clamp(actor.x,padding,screenWidth-padding);
-    const contactOrigin=opponentX-direction*229*scale;
-    const contactCentre=clamp(contactOrigin+direction*159*scale,padding,screenWidth-padding);
+    const edge=direction>0?screenWidth-padding:padding;
+    const reach=Math.max(0,(edge-homeCentre)*direction);
+    const approachTravel=clamp((opponentX-homeCentre)*direction-gap*scale,0,reach);
+    const slashTravel=Math.min(reach-approachTravel,94*scale);
+    const followTravel=Math.min(reach-approachTravel-slashTravel,screenWidth*.12,Math.abs(opponentX-homeCentre)*.32);
     const home=homeCentre-direction*55*scale;
-    const advanceLimit=Math.min(screenWidth*.12,Math.abs(opponentX-homeCentre)*.32);
-    const followScale=Math.min(scale*.42,advanceLimit/528);
     const pushLimit=enemy?Math.min(screenWidth*.085,Math.max(0,(direction>0?screenWidth-enemyX:enemyX)-enemyWidth/2-inset)):0;
     const pushScale=Math.min(scale*.55,pushLimit/259);
     sprite.style.cssText=`width:${width}px;height:${height}px;transform-origin:0 0;transform:translate(${home}px,${top}px) scaleX(${direction})`;
@@ -2706,7 +2735,8 @@ function startRienReplicaArt(event,source,target){
     const ratio=(a,b,t)=>Math.max(0,Math.min(1,(t-a)/(b-a)));
     const ease=t=>t*t*(3-2*t);
     const targetTrack=[[0,229],[680,229],[1490,242],[1940,293],[2380,300],[2680,434],
-      [3020,449],[3400,477],[3600,484],[4500,488],[5200,482],[6200,488]];
+      [3020,449],[3400,477],[3600,484],[4500,488],[6200,488]];
+    const slashTrack=[[714,0],[747,70/94],[779,1]];
     // The source has several single-frame dashes. Track the body at those cuts before translating the whole effect.
     const actorTrack=[[0,55],[195,89],[390,158],[554,44],[617,47],[682,60],[714,66],
       [747,136],[779,160],[844,159],[1000,151],[1200,166],[1460,140],[1650,112],
@@ -2715,49 +2745,47 @@ function startRienReplicaArt(event,source,target){
       [3450,362],[3700,346],[4000,343],[4123,340],[4252,325],[4285,476],[4382,481],
       [4480,495],[4580,514],[4675,552],[4772,613],[4902,654],[5065,655],[5161,672],
       [5390,684],[6200,687]];
-    let lastAt=-1,lastCentre=homeCentre,lastAdvance=performance.now(),started=lastAdvance,returning=false;
-    const goHome=()=>{
-      if(!current()||returning)return;
-      returning=true;
-      const stand=new Image();
-      stand.className='mat-combat-swing rien-replica-return';
-      stand.alt='';
-      stand.src=charArtSrc('rien',pos);
-      const standHeight=59*scale,standWidth=actor.width*standHeight/actor.height;
-      stand.style.cssText=`left:${homeCentre-standWidth/2}px;top:${ground-standHeight}px;width:${standWidth}px;height:${standHeight}px`;
-      layer.append(stand);
-      sprite.animate([{opacity:1},{opacity:0}],{duration:150,fill:'forwards'});
-      stand.animate([{transform:`translateX(${lastCentre-homeCentre}px)`,opacity:0},{opacity:1,offset:.22},{transform:'translateX(0)',opacity:1}],{duration:420,easing:'ease-out',fill:'both'});
-      timer=setTimeout(transform,Math.max(420,RIEN_REPLICA_ATTACK_MS-(performance.now()-started)));
+    let lastAt=-1,lastCentre=homeCentre,lastPush=0,lastAdvance=performance.now(),started=lastAdvance,settled=false;
+    const settle=()=>{
+      if(!current()||settled)return;
+      settled=true;
+      if(useVideo)sprite.pause();
+      const height=59*scale;
+      visual.landing={x:lastCentre,ground,height,sprite};
+      if(room?.round===round&&room?.roundBase===base){
+        rienReplicaPlacements.set(key,{round,base,side:pos,dx:lastCentre-actor.x,dy:ground-actor.y-actor.height/2,scale:height/actor.height});
+        if(enemy)rienReplicaPlacements.set(targetKey,{round,base,side:victim.pos,dx:enemyX+lastPush*direction-victim.x,
+          dy:enemyTop+enemyHeight-victim.y-victim.height/2,scale:enemyHeight/victim.height});
+      }
+      timer=setTimeout(transform,Math.max(0,RIEN_REPLICA_ATTACK_MS-(performance.now()-started)));
     };
     const completeOrRecover=()=>{
       if(!current())return;
-      if(lastAt>=5200)goHome();
+      if(lastAt>=5200)settle();
       else transform();
     };
     const draw=at=>{
       const refX=sampleCombatTrack(actorTrack,at)[0];
-      const approach=ease(ratio(120,710,at));
-      const origin=home+(contactOrigin-home)*approach;
-      const actionCentre=at<=844?origin+direction*refX*scale:contactCentre+direction*(refX-159)*followScale;
-      lastCentre=clamp(actionCentre,padding,screenWidth-padding);
+      const approach=ease(ratio(120,714,at)),follow=ease(ratio(844,5390,at));
+      const slash=sampleCombatTrack(slashTrack,at)[0];
+      lastCentre=homeCentre+direction*(approachTravel*approach+slashTravel*slash+followTravel*follow);
       sprite.style.transform=`translate(${lastCentre-direction*refX*scale}px,${top}px) scaleX(${direction})`;
       if(enemy){
         const targetX=sampleCombatTrack(targetTrack,at)[0];
-        const offset=Math.max(0,(targetX-229)*pushScale);
-        enemy.style.transform=`translateX(${offset*direction*ease(ratio(680,820,at))}px)`;
+        lastPush=Math.max(0,(targetX-229)*pushScale)*ease(ratio(680,820,at));
+        enemy.style.transform=`translateX(${lastPush*direction}px)`;
       }
     };
     const videoFrames=useVideo&&typeof sprite.requestVideoFrameCallback==='function';
     const paintVideoFrame=(_,frame)=>{
-      if(!current()||visual.stage!=='attack'||returning)return;
+      if(!current()||visual.stage!=='attack'||settled)return;
       draw(frame.mediaTime/sprite.duration*6200);
       sprite.requestVideoFrameCallback(paintVideoFrame);
     };
     const tick=now=>{
-      if(!current()||visual.stage!=='attack'||returning)return;
+      if(!current()||visual.stage!=='attack'||settled)return;
       const at=useVideo?sprite.currentTime/sprite.duration*6200:now-started;
-      if(useVideo&&sprite.ended||!useVideo&&at>=6200){goHome();return}
+      if(useVideo&&sprite.ended||!useVideo&&at>=6200){settle();return}
       if(!videoFrames&&Number.isFinite(at))draw(at);
       if(lastAt!==at){lastAt=at;lastAdvance=now}
       if(now-lastAdvance>=650||now-started>=RIEN_REPLICA_ATTACK_MS){completeOrRecover();return}
@@ -4443,6 +4471,7 @@ function syncCombatActionLock(){
 }
 function playFx(L){
   syncCombatActionLock();
+  if(rienReplicaPlacements.size)syncRienReplicaArt();
   const cues=[...(L.soundCues||[])],quiet=reduceCombatMotion();
   const original=L.combat||[],events=room?.cfg.effectPreview?original:[...original,...cardCombatEffects(original,L.chars||room?.chars||[])];
   for(const event of events){
@@ -6917,7 +6946,7 @@ function handlePrivateRequest(cn,req){if(combatActionLocked())return;if(req?.typ
   if(req.type==='playSun'){
     if(!timeActionOpen(room,seat))return;
     const card=(hostSunCards[seat]||[]).find(x=>x.id===req.id);if(!card||card.card!==req.card){if(cn)try{cn.send({privateData:{sunError:true,dropSun:req.id}})}catch(e){}return}if(cardSelectionBlocked(room,seat,card.card,true)){if(cn)sendPrivateTo(req.uid,{sunError:true});return}hostPrivateMoves[req.round+'_'+seat]={...req};db.doc(`rooms/${code}/moves/${req.round}_${seat}`).set({hidden:true})}}
-function cleanup(){clearTimeout(combatActionTimer);localCombatActionUntil=0;formSoundEpoch++;formSoundRetries.clear();renMarkDelay=1;renC4Selection.clear();drunkHeartOn=false;stopWardenEndingFx();Object.keys(wardenEndingLocalSeq).forEach(k=>delete wardenEndingLocalSeq[k]);stopWardenBeams();stopWardenFinalCues();clearTimeout(wardenRewriteTimer);wardenRewriteTimer=null;document.body?.classList.toggle('warden-rewriting',false);clearWardenCuePreloads();stopWardenContinueFx();activeSfx.forEach((file,a)=>{if(file.startsWith('assets/audio/sfx/warden/')){a.pause();activeSfx.delete(a)}});stopWardenJoint();if(hpAnim.raf)cancelAnimationFrame(hpAnim.raf);hpAnim.raf=0;combatFx.firefuFlights.forEach(flight=>flight.finish());fsfuSnipeVisuals.forEach(visual=>visual.finish());fsluUltimateVisuals.forEach(visual=>visual.finish());rienReplicaVisuals.forEach(visual=>visual.finish());matCombatScenes.forEach(scene=>scene.finish());combatFrameAssets.clear();combatImagePreloads.clear();stopWardenJudgmentFx();stopWardenFinalFx();wardenImagePreloads.clear();stopWardenShiftFx(true);stopWardenIntroFx(true);battleObservationKey='';battleConfirm=null;resetBgm();damageFx.pending.length=0;combatFx.pending.length=0;combatFx.recoils.length=0;healingFx.pending.length=0;['damageFxLayer','combatFxLayer','healingFxLayer'].forEach(id=>document.getElementById(id)?.remove());Object.keys(hpAnim).forEach(k=>{if(k!=='raf')delete hpAnim[k]});lastR=0;lastInstantFxKey='';teaSelId=null;unsubs.forEach(u=>u());unsubs=[];room=null;joins=[];moves={};sel=null;wardenSelections=[];wardenLane=0;wardenHeartTarget=null;wardenCandleTarget=null;wardenSaveSpend=0;sunCardSel=null;privateSunCards=[];privateDrunkSight=null;hostWardenPreviews={};localWardenPreview=null;sunPending=false;hostSunCards={};hostSunRequests={};hostZiluWaits={};hostEnvironmentChoices={};busy='';hostClockOffset=0;[d25ClickSeq,d25ClickWindows].forEach(o=>Object.keys(o).forEach(k=>delete o[k]));lastSeenD25Round=-1;lastSeenD25Key='';d25BannerSeq=0;hideSlots=[];selUp=null;d25BannerDismissed=false;}
+function cleanup(){rienReplicaPlacements.clear();clearTimeout(combatActionTimer);localCombatActionUntil=0;formSoundEpoch++;formSoundRetries.clear();renMarkDelay=1;renC4Selection.clear();drunkHeartOn=false;stopWardenEndingFx();Object.keys(wardenEndingLocalSeq).forEach(k=>delete wardenEndingLocalSeq[k]);stopWardenBeams();stopWardenFinalCues();clearTimeout(wardenRewriteTimer);wardenRewriteTimer=null;document.body?.classList.toggle('warden-rewriting',false);clearWardenCuePreloads();stopWardenContinueFx();activeSfx.forEach((file,a)=>{if(file.startsWith('assets/audio/sfx/warden/')){a.pause();activeSfx.delete(a)}});stopWardenJoint();if(hpAnim.raf)cancelAnimationFrame(hpAnim.raf);hpAnim.raf=0;combatFx.firefuFlights.forEach(flight=>flight.finish());fsfuSnipeVisuals.forEach(visual=>visual.finish());fsluUltimateVisuals.forEach(visual=>visual.finish());rienReplicaVisuals.forEach(visual=>visual.finish());matCombatScenes.forEach(scene=>scene.finish());combatFrameAssets.clear();combatImagePreloads.clear();stopWardenJudgmentFx();stopWardenFinalFx();wardenImagePreloads.clear();stopWardenShiftFx(true);stopWardenIntroFx(true);battleObservationKey='';battleConfirm=null;resetBgm();damageFx.pending.length=0;combatFx.pending.length=0;combatFx.recoils.length=0;healingFx.pending.length=0;['damageFxLayer','combatFxLayer','healingFxLayer'].forEach(id=>document.getElementById(id)?.remove());Object.keys(hpAnim).forEach(k=>{if(k!=='raf')delete hpAnim[k]});lastR=0;lastInstantFxKey='';teaSelId=null;unsubs.forEach(u=>u());unsubs=[];room=null;joins=[];moves={};sel=null;wardenSelections=[];wardenLane=0;wardenHeartTarget=null;wardenCandleTarget=null;wardenSaveSpend=0;sunCardSel=null;privateSunCards=[];privateDrunkSight=null;hostWardenPreviews={};localWardenPreview=null;sunPending=false;hostSunCards={};hostSunRequests={};hostZiluWaits={};hostEnvironmentChoices={};busy='';hostClockOffset=0;[d25ClickSeq,d25ClickWindows].forEach(o=>Object.keys(o).forEach(k=>delete o[k]));lastSeenD25Round=-1;lastSeenD25Key='';d25BannerSeq=0;hideSlots=[];selUp=null;d25BannerDismissed=false;}
 function enter(c,snapshot=null){
   cleanup();code=c;const base='rooms/'+c;
   if(snapshot){

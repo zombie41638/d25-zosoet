@@ -2295,3 +2295,5 @@ body #aud .audio-control button[aria-pressed="false"]{
 .rien-replica-art{position:absolute;bottom:0;left:50%;transform:translateX(-50%);height:100%;width:auto;max-width:none;pointer-events:none;z-index:2}
 .rien-replica-swing{object-fit:fill}
 #combatPlaybackStatus{position:fixed;z-index:1201;bottom:max(12px,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);width:max-content;max-width:calc(100vw - 24px);padding:7px 12px;border:1px solid var(--line);border-radius:8px;background:#171a19;color:#f4dfaa;text-align:center;pointer-events:none}
+.combat-shell .portrait-frame:has(>.rien-replica-positioned){overflow:visible}
+.rien-replica-positioned{transform:translate(var(--rien-stop-x),var(--rien-stop-y)) scale(var(--rien-stop-scale));transform-origin:center bottom}
