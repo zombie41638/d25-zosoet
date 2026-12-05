@@ -1455,7 +1455,7 @@ function pickRandomCharacter(){
 const randomPickUI=s=>`<div class="row"><button type="button" onclick="pickRandomCharacter()" ${randomPickOptions(s).length?'':'disabled'}>🎲 隨機角色</button></div>`;
 const characterTitleUI=c=>c?.t?`<span class="character-title">${esc(c.t)}</span>`:'';
 function bossDraftUI(s){const D=room.draft,nm=room.seats.map(p=>esc(p.name)),step=D.step||0,cur=D.order[step],mine=s===cur,taken=D.picks.flat(),done=step>=D.order.length,opts=draftRoster(room).filter(c=>(!room.cfg.factions||room.cfg.factions[CHARS[c].f]!==false)).map(c=>{const locked=taken.includes(c),ok=mine&&!done&&bossDraftCanPick(D,c,cur),status=locked?'已選':isPvz(c)?cur===1?'Boss後備植物（最多2名）':'挑戰者僅1槽':cur===1?'Boss可選':'挑戰者首發';return `<button class="draft-option ${locked?'picked':''}" ${ok?'':'disabled'} onclick="pickBossChar('${c}')" title="${esc(CHARS[c].d)}"><div class="draft-art"><img loading="lazy" decoding="async" src="${charCardSrc(imgK(c),'left')}" data-k="${imgK(c)}" data-p="left" data-s="0" onerror="imgFb(this)"></div><div class="draft-card-info">${characterTitleUI(CHARS[c])}<span class="draft-card-name">${esc(CHARS[c].n)}</span><div class="draft-card-tag"><span class="draft-badge">${esc(FAC[CHARS[c].f]||'其他')}陣營</span><span class="draft-badge">${status}</span></div><span class="draft-desc">${esc(CHARS[c].d)}</span></div></button>`}).join(''),order=D.order.map((x,k)=>`<span class="chip ${k===step?'cmd':''}">${k+1}. ${nm[x]}</span>`).join('');return `<div class="box draft-box"><div class="draft-head"><div><div class="draft-title">Boss 挑戰賽選角</div><div class="mut">挑戰者（1槽）→ Boss（3槽）→ 挑戰者（1槽）→ Boss 選滿3槽</div><div class="draft-order">${order}</div></div><div class="draft-turn">${done?'選角完成，準備開戰':mine?'👉 輪到你選角':'等待 '+nm[cur]+' 選角'}</div></div><div class="draft-teams">${room.seats.map((p,i)=>`<section class="draft-team ${i===cur&&!done?'active':''}"><div class="draft-team-name"><span>${i===1?'Boss':'挑戰者'}：${esc(p.name)}${i===s?'（你）':''}</span><span class="mut">已選 ${bossDraftUsed(D,i)}/${i===1?3:1} 槽　${i===1?'PVZ '+D.picks[i].filter(isPvz).length+'/2':''}</span></div><div class="draft-team-slots">${D.picks[i].map(c=>`<div class="draft-pick"><img loading="lazy" decoding="async" src="${charCardSrc(imgK(c),'left')}" data-k="${imgK(c)}" data-p="left" data-s="0" onerror="imgFb(this)"><div class="draft-pick-name">${esc(CHARS[c].n)}<span class="draft-pick-role">${isPvz(c)?'後備植物':i===1?'Boss':'挑戰者'}</span></div></div>`).join('')||'<div class="draft-empty">尚未選擇角色</div>'}</div></section>`).join('')}</div><div class="draft-section-title"><span>選擇角色</span><span class="mut">挑戰者固定1槽；Boss可將植物作為後備，最多2名</span></div>${randomPickUI(s)}<div class="draft-grid">${opts}</div></div>`}
-function pickBossChar(c){const D=room.draft,step=D.step||0,s=rd(),cur=D.order[step];if(s!==cur||!bossDraftCanPick(D,c,s))return;db.doc(`rooms/${code}/moves/d${room.roundBase}_${step}_${s}`).set({char:c})}
+function pickBossChar(c){const D=room.draft,step=D.step||0,s=rd(),cur=D.order[step];if(s!==cur||!bossDraftCanPick(D,c,s))return;submitCharacterChoice(c,s)}
 function draftUI(s){if(room.cfg.boss)return bossDraftUI(s);const D=room.draft,nm=room.seats.map(p=>esc(p.name)),taken=D.picks.flat(),step=D.step||0,cur=D.order[step%D.order.length],done=D.picks.every((_,x)=>dfull(D,x)),mine=s===cur,available=c=>draftCharVisible(c,room)&&singleSlotDraftAllowed(room,c)&&!(room.bans||[]).includes(c)&&(!room.cfg.factions||room.cfg.factions[CHARS[c].f]!==false),charArt=c=>`<img loading="lazy" decoding="async" src="${charCardSrc(imgK(c),'left')}" data-k="${imgK(c)}" data-p="left" data-s="0" onerror="imgFb(this)" alt="${esc(CHARS[c].n)}">`;
   const ord=D.order.map((x,k)=>`<span class="chip ${k===step%D.order.length?'cmd':''}">${k+1}. ${nm[x]}</span>`).join('');
   const teams=D.picks.map((_,i)=>`<section class="draft-team ${i===cur&&!done?'active':''}"><div class="draft-team-name"><span>${nm[i]}${i===s?'（你）':''}</span><span class="mut">已選 ${dwtSum(D,i)}/3 槽　PVZ ${D.picks[i].filter(isPvz).length}/2</span></div><div class="draft-team-slots">${D.picks[i].map(c=>{const role=isPvz(c)?'後備植物':c==='leo'?'首發・佔滿3槽':D.picks[i].findIndex(x=>canDeploy(x))===D.picks[i].indexOf(c)?'首發':'後備';return`<div class="draft-pick">${charArt(c)}<div class="draft-pick-name">${esc(CHARS[c].n)}<span class="draft-pick-role">${role}</span></div></div>`}).join('')||'<div class="draft-empty">尚未選擇角色</div>'}</div></section>`).join('');
@@ -2117,12 +2117,12 @@ function advanceWardenJudgment(r,now=Date.now()){if(!wardenJudgmentPending(r))re
   }
   if(J.phase==='rise'&&now>=J.endsAt){J.phase='done';r.timeTargets=[...J.timeTargets];r.round++;hostSunCards=Object.fromEntries(Object.entries(hostSunCards).map(([i,a])=>[i,a.filter(x=>x.expires>=r.round)]));r.status='playing';r.phase='play';r.winner=null;r.pair=wardenParticipants(r);r.spin=null;r.pend=[];enforceWardenHands(r);r=resumeWardenRound(r)}return r;
 }
-function pickChar(c){const D=room.draft,step=D.step||0,s=rd(),cur=D.order[step%D.order.length];if(s!==cur||!draftCanPick(D,c,s))return;db.doc(`rooms/${code}/moves/d${room.roundBase}_${step}_${s}`).set({char:c})}
+function pickChar(c){const D=room.draft,step=D.step||0,s=rd(),cur=D.order[step%D.order.length];if(s!==cur||!draftCanPick(D,c,s))return;submitCharacterChoice(c,s)}
 function banUI(s){const B=room.ban,step=B.step||0,cur=B.order[step],mine=s===cur,chosen=B.picks.filter(Boolean),nm=room.seats.map(p=>esc(p.name)),order=B.order.map((x,k)=>`<span class="chip ${k===step?'cmd':''}">${k+1}. ${nm[x]}</span>`).join(''),available=c=>canBanChar(room,c),cards=Object.keys(CHARS).filter(available).map(c=>`<button class="draft-option" ${mine?'':'disabled'} onclick="banChar('${c}')" title="${esc(CHARS[c].d)}"><div class="draft-art"><img loading="lazy" decoding="async" src="${charCardSrc(imgK(c),'left')}" data-k="${imgK(c)}" data-p="left" data-s="0" onerror="imgFb(this)" alt="${esc(CHARS[c].n)}"></div><div class="draft-card-info">${characterTitleUI(CHARS[c])}<span class="draft-card-name">${esc(CHARS[c].n)}</span><div class="draft-card-tag"><span class="draft-badge">${esc(FAC[CHARS[c].f]||'其他')}陣營</span><span class="draft-badge">可禁用</span></div><span class="draft-desc">${esc(CHARS[c].d)}</span></div></button>`).join('');return`<div class="box draft-box"><div class="draft-head"><div><div class="draft-title">${room.cfg.v3?(room.cfg.n===3?'3v3v3 ':'3v3 '):''}角色禁用</div><div class="mut">每位玩家各禁用一名角色，順序隨機；禁用角色本局全場都不能選</div><div class="draft-order">${order}</div></div><div class="draft-turn">${mine?'👉 輪到你選擇禁用角色':'等待 '+nm[cur]+' 禁用角色'}</div></div><div class="draft-teams">${room.seats.map((p,i)=>`<section class="draft-team ${i===cur?'active':''}"><div class="draft-team-name"><span>${esc(p.name)}${i===s?'（你）':''}</span></div><div class="draft-team-slots">${B.picks[i]?`<div class="draft-pick"><img loading="lazy" decoding="async" src="${charCardSrc(imgK(B.picks[i]),'left')}" data-k="${imgK(B.picks[i])}" data-p="left" data-s="0" onerror="imgFb(this)"><div class="draft-pick-name">${esc(CHARS[B.picks[i]].n)}<span class="draft-pick-role">已禁用</span></div></div>`:'<div class="draft-empty">尚未選擇</div>'}</div></section>`).join('')}</div><div class="draft-section-title"><span>選擇要禁用的角色</span><span class="mut">禁用名單：${chosen.map(c=>esc(CHARS[c].n)).join('、')||'尚無'}</span></div><div class="draft-grid">${cards}</div></div>`}
-function banChar(c){const B=room.ban,step=B.step||0,s=rd();if(s!==B.order[step]||!canBanChar(room,c))return;db.doc(`rooms/${code}/moves/b${room.roundBase}_${step}_${s}`).set({char:c})}
+function banChar(c){const B=room.ban,step=B.step||0,s=rd();if(s!==B.order[step]||!canBanChar(room,c))return;submitCharacterChoice(c,s)}
 const normalCanPick=(r,c)=>draftCharVisible(c,r)&&!CHARS[c].v3only&&!(r.bans||[]).includes(c)&&!r.selection.picks.includes(c)&&(!r.cfg.factions||r.cfg.factions[CHARS[c].f]!==false);
 function normalPickUI(s){const P=room.selection,step=P.step||0,cur=P.order[step],mine=s===cur,nm=room.seats.map(p=>esc(p.name)),order=P.order.map((x,k)=>`<span class="chip ${k===step?'cmd':''}">${k+1}. ${nm[x]}</span>`).join(''),available=c=>normalCanPick(room,c),cards=draftRoster(room).filter(available).map(c=>`<button class="draft-option" ${mine?'':'disabled'} onclick="pickNormalChar('${c}')" title="${esc(CHARS[c].d)}"><div class="draft-art"><img loading="lazy" decoding="async" src="${charCardSrc(imgK(c),'left')}" data-k="${imgK(c)}" data-p="left" data-s="0" onerror="imgFb(this)" alt="${esc(CHARS[c].n)}"></div><div class="draft-card-info">${characterTitleUI(CHARS[c])}<span class="draft-card-name">${esc(CHARS[c].n)}</span><div class="draft-card-tag"><span class="draft-badge">${esc(FAC[CHARS[c].f]||'其他')}陣營</span><span class="draft-badge">可選</span></div><span class="draft-desc">${esc(CHARS[c].d)}</span></div></button>`).join('');return`<div class="box draft-box"><div class="draft-head"><div><div class="draft-title">角色選角</div><div class="mut">每位玩家選擇一名角色，不可重複</div><div class="draft-order">${order}</div></div><div class="draft-turn">${mine?'👉 輪到你選角':'等待 '+nm[cur]+' 選角'}</div></div><div class="draft-teams">${room.seats.map((p,i)=>`<section class="draft-team ${i===cur?'active':''}"><div class="draft-team-name"><span>${esc(p.name)}${i===s?'（你）':''}</span></div><div class="draft-team-slots">${P.picks[i]?`<div class="draft-pick"><img loading="lazy" decoding="async" src="${charCardSrc(imgK(P.picks[i]),'left')}" data-k="${imgK(P.picks[i])}" data-p="left" data-s="0" onerror="imgFb(this)"><div class="draft-pick-name">${esc(CHARS[P.picks[i]].n)}<span class="draft-pick-role">已選擇</span></div></div>`:'<div class="draft-empty">尚未選擇</div>'}</div></section>`).join('')}</div><div class="draft-section-title"><span>選擇角色</span><span class="mut">本局禁用：${(room.bans||[]).map(c=>esc(CHARS[c].n)).join('、')||'無'}</span></div>${randomPickUI(s)}<div class="draft-grid">${cards}</div></div>`}
-function pickNormalChar(c){const P=room.selection,step=P.step||0,s=rd();if(s!==P.order[step]||!normalCanPick(room,c))return;db.doc(`rooms/${code}/moves/p${room.roundBase}_${step}_${s}`).set({char:c})}
+function pickNormalChar(c){const P=room.selection,step=P.step||0,s=rd();if(s!==P.order[step]||!normalCanPick(room,c))return;submitCharacterChoice(c,s)}
 const canSw=(i,k)=>!wardenJudgmentArmed()&&!room.st?.[i]?.wardenGeburaPending&&!battleObservationActive()&&room.status==='playing'&&room.phase==='play'&&!mirrorPending()&&!environmentTradePending()&&room.team&&(unlimitedWardenSwaps(room,i)||room.swapsLeft[i]>0)&&k!==room.act[i]&&!room.team[i][k].dead&&canDeploy(room.team[i][k].c)&&room.hp[i]>0&&(test||i===rd());
 const pendSw=i=>{const w=moves['w'+room.round+'_'+i];return !room.st?.[i]?.wardenGeburaPending&&w&&w.to>=0&&w.to!==room.act[i]?w:null};
 const nutOf=i=>room.team?room.team[i].find(m=>m.c==='nut'):null;
@@ -7621,6 +7621,32 @@ const guestTokens=new Map();
 const guestPageId=newConnectionId();
 let roomId=null,guestSeat=null,guestRetryTimer=null,guestRetryCount=0,cancelGuestJoin=null,hostReconnectTimer=null;
 let guestWatchTimer=null,guestProbeTimer=null,guestPing=null,guestKeepAlive=false;
+let pendingCharacterChoice=null;
+
+function characterChoicePath(seat){
+  if(seat<0||!room)return null;
+  const status=room.status;
+  const phase=status==='pick'?room.selection:status==='ban'?room.ban:room.draft;
+  if(!['pick','ban','draft','bossDraft'].includes(status)||!phase?.order?.length)return null;
+  const step=phase.step||0;
+  if(phase.order[status==='draft'?step%phase.order.length:step]!==seat)return null;
+  const prefix=status==='pick'?'p':status==='ban'?'b':'d';
+  return `rooms/${code}/moves/${prefix}${room.roundBase}_${step}_${seat}`;
+}
+function submitCharacterChoice(char,seat){
+  const path=characterChoicePath(seat);
+  if(!path)return;
+  if(isHost||test){db.doc(path).set({char});return}
+  pendingCharacterChoice={path,char};
+  sendPendingCharacterChoice();
+  probeGuestConnection();
+}
+function sendPendingCharacterChoice(){
+  if(!pendingCharacterChoice)return;
+  const {path,char}=pendingCharacterChoice;
+  if(path!==characterChoicePath(rd())){pendingCharacterChoice=null;return}
+  if(hostConn?.open)hostConn.send({w:1,p:path,d:{char}});
+}
 
 function readGuestSeat(){
   try{
@@ -7632,6 +7658,7 @@ function readGuestSeat(){
 }
 function setGuestSeat(seat){
   guestSeat=seat;
+  if(!seat)pendingCharacterChoice=null;
   try{
     if(seat)sessionStorage.setItem(GUEST_SEAT_KEY,JSON.stringify(seat));
     else sessionStorage.removeItem(GUEST_SEAT_KEY);
@@ -7798,6 +7825,8 @@ function receiveGuestPacket(c,cn,message){
   const isMove=direct(p,base+'/moves');
   if(!isMove||((isoPending()&&d!==null)||valorantShopPending()||mirrorPending())||
     (envActive(room,'cheer')&&/\/moves\/g\d+_\d+$/.test(p)))return;
+  if(/\/moves\/[bdp]\d+_\d+_\d+$/.test(p)&&
+    p!==characterChoicePath(room?.seats.findIndex(seat=>seat.id===cn.uid)??-1))return;
   if(!allowTimeMove(p,d,cn.uid)){setTimeout(tick,0);return}
   store[p]=d;notify(p);
   if(store[p]===d)bcast({p,d,hostTime:Date.now()});
@@ -7887,11 +7916,12 @@ function netJoin(seat){
           guestRetryCount=0;
           guestKeepAlive=message.keepAlive===true;
           guestWatchTimer=setInterval(probeGuestConnection,GUEST_PROBE_INTERVAL);
+          sendPendingCharacterChoice();
           showGuestConnection('');
           finish();resolve();
           return;
         }
-        if(guestPing!==null&&message.pong===guestPing){clearGuestProbe();return}
+        if(guestPing!==null&&message.pong===guestPing){clearGuestProbe();sendPendingCharacterChoice();return}
         if(Number.isFinite(message.hostTime))hostClockOffset=message.hostTime-Date.now();
         if(message.privateData){handlePrivateData(message.privateData);return}
         if(typeof message.p==='string'){store[message.p]=message.d;notify(message.p)}
