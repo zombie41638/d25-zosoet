@@ -2327,8 +2327,8 @@ const effectCatalogPage=document.body.hasAttribute('data-effect-catalog');
 const publishedCombatEffects=effectCatalogPage?Promise.resolve(CombatEffects.empty()):
   CombatEffects.load(new URL('./',location.href)).catch(()=>CombatEffects.empty());
 const combatConfigCache=new WeakMap();
-function combatProfile(event){
-  const settings=room?.cfg.combatEffects;
+function combatProfile(event,state=room){
+  const settings=state?.cfg.combatEffects;
   if(!settings||typeof settings!=='object')return;
   if(!combatConfigCache.has(settings)){
     let validated;
@@ -2337,7 +2337,7 @@ function combatProfile(event){
   }
   const key=CombatEffects.key(event);
   return combatConfigCache.get(settings).scenes[key]||
-    (room.cfg.effectPreview===key&&event.kind==='configuredEffect'?CombatEffects.defaults():undefined);
+    (state.cfg.effectPreview===key&&event.kind==='configuredEffect'?CombatEffects.defaults():undefined);
 }
 function recordCombatEffect(r,list,source,target,action,actor=r.chars[source]||'plain',sourceMember=r.act?.[source]??-1){
   const effectKey=CombatEffects.actionKey(actor,action);
@@ -2385,12 +2385,12 @@ function preloadFirefuSkill(){
   }).then(blob=>{firefuSkillBlob=blob}).catch(()=>{firefuSkillLoad=null});
 }
 let configuredEffectSequence=0;
-function scheduleCombatFx(events,chars=room?.chars,quiet=false){
+function scheduleCombatFx(events,chars=room?.chars,quiet=false,state=room){
   const counts={},returns={},out=[],executions=new Set(),matTimings=new Map();
   let matDelay=0;
   for(const e of events||[]){
     if(e.kind==='configuredEffect'){
-      const profile=combatProfile(e);
+      const profile=combatProfile(e,state);
       if(!quiet&&profile&&(profile.art||profile.motion==='keyframes'||profile.push!==100)){
         out.push({...e,sceneId:e.sceneId??`configured-effect:${++configuredEffectSequence}`,profile,fx:'matScene',delay:(e.delay??0)+profile.artAt});
       }
@@ -2403,7 +2403,7 @@ function scheduleCombatFx(events,chars=room?.chars,quiet=false){
     const matArt=MAT_COMBAT_ART[e.kind];
     if(matArt){
       if(!quiet&&d25Now()-e.startedAt<matArt.duration){
-        const profile=combatProfile(e),delay=matDelay+(profile?.artAt??0);
+        const profile=combatProfile(e,state),delay=matDelay+(profile?.artAt??0);
         matTimings.set(e.sceneId,delay+(matArt.impact??matArt.blade[0][0]));
         out.push({...e,profile,fx:'matScene',delay});
         matDelay=delay+matArt.duration;
@@ -2425,10 +2425,10 @@ function scheduleCombatFx(events,chars=room?.chars,quiet=false){
     if(e.rienReplicaHit&&!quiet){out.push({...e,delay:RIEN_REPLICA_HITS[e.rienReplicaHit-1]-160});continue}
     if(e.fsluStrike){out.push({...e,delay:quiet?0:FSLU_ULTIMATE.shot-160});continue}
     if(e.firefuStrike){out.push({...e,delay:quiet?0:FIREFU_FLIGHT.impact-160});continue}
-    if(room?.cfg.warden&&e.attackKind==='wardenExecution'){
+    if(state?.cfg.warden&&e.attackKind==='wardenExecution'){
       const key=e.seat+':'+e.member,beam=!!e.wardenBeam,step=beam?wardenBeamStep(e.executionCount):wardenExecutionStep(e.executionCount),part=executions.has(key);executions.add(key);out.push({...e,fx:beam?'wardenBeam':'wardenExecution',delay:(e.executionHit||0)*step,executionStep:step,executionPart:part});continue;
     }
-    const key=e.seat+':'+e.member,nail=!!(room?.cfg.warden&&chars?.[e.source]==='warden'&&e.kind!=='block'&&e.amount>0),previous=out.at(-1);
+    const key=e.seat+':'+e.member,nail=!!(state?.cfg.warden&&chars?.[e.source]==='warden'&&e.kind!=='block'&&e.amount>0),previous=out.at(-1);
     // 同一次命中的扣盾與溢出損血共用一根釘子，保留兩筆傷害浮字。
     if(nail&&previous?.fx==='wardenNail'&&previous.source===e.source&&previous.seat===e.seat&&previous.member===e.member&&previous.attackKind===e.attackKind&&previous.shield&&!e.shield&&Number.isInteger(e.damageIndex)&&e.damageIndex===previous.damageIndex+1){out.push({...e,delay:previous.delay,fx:'wardenNail',nailPart:true});continue}
     const n=counts[key]||0;counts[key]=n+1;const delay=Math.max(Math.min(880,n*110),e.kind==='counter'?(returns[e.source+':'+e.seat]||0):0);if(e.kind==='block')returns[e.seat+':'+e.source]=delay+300;
@@ -2831,34 +2831,18 @@ function syncMatCombatArt(){
     art.classList.toggle('mat-combat-hidden',hidden.has(art.closest('[data-damage-target]').dataset.damageTarget));
   });
 }
-const combatOpeningPreviews=new Map();
 function queueMatCombatArt(event,source,target){
-  const preview=event.preview?null:combatOpeningPreviews.get(event.kind);
-  if(preview&&preview.source===event.source&&event.sceneId.startsWith(`${preview.round}:${event.kind}:`)){
-    combatOpeningPreviews.delete(event.kind);
-    matCombatScenes.delete(preview.id);
-    preview.id=event.sceneId;
-    Object.assign(preview.event,event,{preview:false});
-    preview.slots=[`${event.source}:${event.sourceMember}`,`${event.seat}:${event.member}`];
-    if(target)preview.target=target;
-    preview.updateTarget(preview.target);
-    matCombatScenes.set(preview.id,preview);
-    syncMatCombatArt();
-    return;
-  }
   if(matCombatScenes.has(event.sceneId))return;
-  if(!source||!target){const file=MAT_COMBAT_ART[event.kind].sound;if(file&&!event.preview)playCombatSceneSound(event,file);return}
-  const scene={id:event.sceneId,source:event.source,round:room?.round,event,target,
+  if(!source||!target){const file=MAT_COMBAT_ART[event.kind]?.sound;if(file)playCombatSceneSound(event,file);return}
+  const scene={id:event.sceneId,source:event.source,event,target,
     slots:[`${event.source}:${event.sourceMember}`,`${event.seat}:${event.member}`],
     playing:false,timer:null,layer:null,updateTarget(){},
     finish(){
       clearTimeout(scene.timer);clearTimeout(scene.soundTimer);scene.releaseArt?.();scene.layer?.remove();matCombatScenes.delete(scene.id);
-      if(combatOpeningPreviews.get(event.kind)===scene)combatOpeningPreviews.delete(event.kind);
-      if((event.preview||room?.cfg.effectPreview)&&scene.audio){scene.audio.pause();activeSfx.delete(scene.audio)}
+      if(room?.cfg.effectPreview&&scene.audio){scene.audio.pause();activeSfx.delete(scene.audio)}
       syncMatCombatArt();
     }};
   matCombatScenes.set(scene.id,scene);
-  if(event.preview)combatOpeningPreviews.set(event.kind,scene);
   const start=event.kind==='valDisposal'?startValDisposalArt:
     event.kind==='matCounter'?startMatCounterArt:
     event.kind==='matLaevateinn'?startLaevateinnArt:startMatCombatArt;
@@ -3094,33 +3078,17 @@ function loadTransparentCombatVideo(src,onUnsupported){
   return media;
 }
 function playLaevateinnVideo(scene,video,effect,draw,fallback){
-  let previousAt=-1,lastAdvance=performance.now(),waitStarted,sounded=false;
-  const play=()=>video.play().catch(fallback);
-  play();
+  let previousAt=-1,lastAdvance=performance.now(),sounded=false;
+  video.play().catch(fallback);
   const tick=now=>{
     if(!scene.layer?.isConnected)return;
-    if(scene.event.preview&&room?.round!==scene.round){scene.finish();return}
     if(video.ended){scene.finish();return}
     const at=video.currentTime*1000;
-    if(scene.event.preview&&at>=effect.impact){
-      if(waitStarted===undefined){
-        waitStarted=now;
-        video.pause();
-        scene.audio?.pause();
-      }else if(now-waitStarted>=effect.maxImpactWait){scene.finish();return}
-    }else{
-      if(waitStarted!==undefined){
-        waitStarted=undefined;
-        lastAdvance=now;
-        play();
-        if(activeSfx.has(scene.audio))scene.audio.play().catch(()=>{});
-      }
-      if(at!==previousAt)lastAdvance=now;
-      else if(now-lastAdvance>=650){fallback();return}
-    }
-    if(!sounded&&at>=(scene.event.profile?.soundAt??0)&&waitStarted===undefined){
+    if(at!==previousAt)lastAdvance=now;
+    else if(now-lastAdvance>=650){fallback();return}
+    const profile=scene.event.profile;
+    if(!sounded&&at>=(profile?.soundAt??0)){
       sounded=true;
-      const profile=scene.event.profile;
       if(!profile?.mute)scene.audio=playSfxAudio(profile?.sound||effect.sound,null,(profile?.volume??100)/100);
     }
     draw(at,Math.min(effect.remakeReturnFrame,Math.floor(at*effect.frameRate/1000)));
@@ -3129,25 +3097,16 @@ function playLaevateinnVideo(scene,video,effect,draw,fallback){
   };
   requestAnimationFrame(tick);
 }
-function previewCombatOpening(kind,seat,enemy){
-  if(enemy<0||combatOpeningPreviews.has(kind)||reduceCombatMotion())return;
-  if(combatProfile({kind,won:true})||kind==='valDisposal'&&combatProfile({kind,won:false}))return;
-  const sourceMember=room.act?.[seat]??-1,member=room.act?.[enemy]??-1;
-  const slot=(i,m,findBody=false)=>matScenePortrait(document.querySelector(`#app [data-damage-target="${i}:${m}"]`),kind,findBody);
-  queueMatCombatArt({kind,seat:enemy,source:seat,sourceMember,member,
-    sceneId:`${room.round}:${kind}:preview:${seat}`,preview:true},slot(seat,sourceMember),slot(enemy,member,true));
-}
 function playCombatFrames(scene,assets,effect,impact,draw){
   const layer=scene.layer;
   let started,waitStarted,frameMissingSince,sounded=false;
   const tick=now=>{
     if(scene.layer!==layer)return;
     if(!layer.isConnected){if(scene.playing&&matCombatScenes.get(scene.id)===scene)scene.finish();return}
-    if(scene.event.preview&&room?.round!==scene.round){scene.finish();return}
     if(started===undefined)started=now;
     let at=now-started;
-    // 命中前等房主確認。可逐批播放的影格只檢查目前需要的圖集。
-    if(at>=impact&&(scene.event.preview||!assets.progressive&&!assets.rest)){
+    // 可逐批播放的影格只檢查目前需要的圖集。
+    if(at>=impact&&!assets.progressive&&!assets.rest){
       at=impact-1;
       started=now-at;
       if(waitStarted===undefined){
@@ -3201,7 +3160,7 @@ function startValDisposalArt(event,scene,source,target){
   const fail=()=>{
     if(matCombatScenes.get(scene.id)!==scene)return;
     scene.finish();
-    if(!event.preview&&!scene.audio)playCombatSceneSound(event,effect.sound);
+    if(!scene.audio)playCombatSceneSound(event,effect.sound);
   };
   scene.timer=setTimeout(fail,3500);
   const start=()=>{
@@ -3490,7 +3449,7 @@ function startLaevateinnArt(event,scene,source,target){
     if(fallingBack||matCombatScenes.get(scene.id)!==scene)return;
     fallingBack=true;
     scene.finish();
-    if(!event.preview&&!scene.audio)playCombatSceneSound(event,effect.sound);
+    if(!scene.audio)playCombatSceneSound(event,effect.sound);
   };
   scene.frameTimeout=fallback;
   scene.timer=setTimeout(fallback,650);
@@ -4339,7 +4298,7 @@ function syncBgm(){
   }
   if(t||d25Bgm)playBgmAudio();
 }
-function cardCombatEffects(events,chars){
+function cardCombatEffects(events,chars,state=room){
   const result=[],seen=new Set();
   for(const event of events){
     const guard=event.kind==='block';
@@ -4350,7 +4309,7 @@ function cardCombatEffects(events,chars){
     if(guard&&['S','C'].includes(event.blockedSuit)){
       const attack={kind:'configuredEffect',effectKey:CombatEffects.actionKey(chars[seat]||'plain',event.blockedSuit==='S'?'spade-blocked':'club-blocked'),
         actorChar:chars[seat]||'plain',source:seat,seat:source,sourceMember:event.sourceMember,member:event.member};
-      if(combatProfile(attack))result.push(attack);
+      if(combatProfile(attack,state))result.push(attack);
     }
     if(actorChar==='mat'&&action==='counter'&&events.some(e=>e.kind==='matCounter'&&e.source===source&&e.seat===seat))continue;
     const effectKey=CombatEffects.actionKey(actorChar,action),dedup=effectKey+':'+source+':'+seat;
@@ -4358,7 +4317,7 @@ function cardCombatEffects(events,chars){
     seen.add(dedup);
     const effect={kind:'configuredEffect',effectKey,actorChar,source,seat,
       sourceMember:guard?event.member:event.sourceMember,member:guard?event.sourceMember:event.member};
-    if(combatProfile(effect))result.push(effect);
+    if(combatProfile(effect,state))result.push(effect);
   }
   return result;
 }
@@ -4386,7 +4345,104 @@ function configuredEffectAudio(events,cues,L){
   }
   return {attacks,skills};
 }
+function scheduleDamageFx(damage,combat,healing,quiet){
+  const allInDelay=Math.max(300,...combat.map(c=>combatDamageDelay(c)+160),...healing.map(h=>h.delay+600));
+  const hits=new Map();
+  for(const hit of combat){
+    if(!hit.firefuStrike&&Number.isInteger(hit.damageIndex)&&!hits.has(hit.damageIndex))hits.set(hit.damageIndex,hit);
+  }
+  return (damage||[]).map((e,n)=>{
+    if(e.firefuStrike)return {...e,delay:quiet?160:FIREFU_FLIGHT.impact};
+    if(e.environment==='allIn')return {...e,delay:allInDelay};
+    return hits.has(n)?{...e,delay:combatDamageDelay(hits.get(n))}:e;
+  });
+}
+function combatPlaybackDuration(result,state){
+  if(!result)return 0;
+  const original=result.combat||[];
+  const chars=result.chars||state.chars||[];
+  const combat=scheduleCombatFx([...original,...cardCombatEffects(original,chars,state)],chars,false,state);
+  const healing=scheduleHealingFx(result.healing,combat);
+  const damage=scheduleDamageFx(result.damage,combat,healing,false);
+  const durations=combat.map(event=>{
+    if(event.fx==='matScene'){
+      const scene=MAT_COMBAT_ART[event.kind]||CombatEffects.catalog[event.effectKey];
+      return event.delay+(scene?.duration??0)+(event.profile?.art?3500:750);
+    }
+    if(event.fx==='matHit')return combatImpactDelay(event);
+    if(event.fx==='rienReplica')return RIEN_REPLICA_ATTACK_MS+RIEN_REPLICA_ART_MS+950;
+    if(event.fx==='firefuFlight')return FIREFU_FLIGHT.end;
+    if(event.fx==='fsfuSnipe')return 2750+750;
+    if(event.fx==='fsluUltimate')return FSLU_ULTIMATE.duration+750;
+    if(event.fx==='wardenNail')return event.delay+WARDEN_NAIL.fallMs+WARDEN_NAIL.holdMs;
+    if(event.fx==='wardenBeam')return WARDEN_BEAM.travelMs+(event.executionCount-1)*event.executionStep+WARDEN_BEAM.fadeMs;
+    if(event.fx==='wardenExecution')return WARDEN_EXECUTION.igniteMs+(event.executionCount-1)*event.executionStep+WARDEN_EXECUTION.fadeMs;
+    return combatImpactDelay(event)+650;
+  });
+  const counts={};
+  const popEnds=damage.map(event=>{
+    const key=event.seat+':'+event.member,index=counts[key]||0;
+    counts[key]=index+1;
+    return (event.delay??index*160)+1200;
+  });
+  return Math.max(0,...durations,...popEnds,...healing.map(event=>event.delay+1200));
+}
+function attachCombatActionLock(next,previous,now=Date.now()){
+  if(!next||!['playing','over'].includes(next.status)||next.cfg.effectPreview||wardenPaused(next))return next;
+  const sameMatch=next.roundBase===previous?.roundBase;
+  const previousUntil=sameMatch?previous?.combatActionUntil||0:0;
+  const last=(!sameMatch||next.last?.round!==previous?.last?.round)?next.last:null;
+  const instant=(!sameMatch||next.instantFx?.id!==previous?.instantFx?.id)?next.instantFx:null;
+  const envEnd=Math.max(0,...(next.env?.fx||[]).filter(event=>!sameMatch||event.id>(previous?.env?.fxSeq||0))
+    .map(event=>Math.max(event.at+ENV_FX_MS,(event.noticeAt??event.at)+ENV_NOTICE_MS)));
+  const duration=Math.max(combatPlaybackDuration(last,next),combatPlaybackDuration(instant,next));
+  const until=Math.max(previousUntil,envEnd,duration?now+duration:0);
+  if(until<=now)return next;
+  if(until===previousUntil&&next.combatActionUntil===until)return next;
+  const extra=until-Math.max(now,previousUntil),remaining=until-now;
+  const state={...next,combatActionUntil:until};
+  if(next.deadline)state.deadline=next.deadline+(sameMatch&&next.deadline===previous?.deadline?extra:remaining);
+  if(next.timeClocks)state.timeClocks=Object.fromEntries(Object.entries(next.timeClocks).map(([seat,clock])=>{
+    const shift=sameMatch&&clock.startedAt===previous?.timeClocks?.[seat]?.startedAt?extra:remaining;
+    return [seat,{...clock,startedAt:clock.startedAt+shift,endsAt:clock.endsAt+shift}];
+  }));
+  const draw=next.d25Banner?.draw;
+  if(draw&&!draw.settled){
+    const shift=sameMatch&&draw.startedAt===previous?.d25Banner?.draw?.startedAt?extra:remaining;
+    state.d25Banner={...next.d25Banner,draw:{...draw,startedAt:draw.startedAt+shift,endsAt:draw.endsAt+shift}};
+  }
+  return state;
+}
+let combatActionTimer=null,localCombatActionUntil=0;
+function combatActionLocked(state=room){
+  return !!(state?.combatActionUntil>d25Now()&&!wardenPaused(state));
+}
+function syncCombatActionLock(){
+  const locked=combatActionLocked();
+  document.getElementById('app').inert=locked;
+  document.getElementById('combatPlaybackStatus').hidden=!locked;
+  if(locked&&localCombatActionUntil===room.combatActionUntil&&combatActionTimer!==null)return;
+  clearTimeout(combatActionTimer);
+  combatActionTimer=null;
+  if(localCombatActionUntil&&d25Now()>=localCombatActionUntil){
+    // A slow or failed asset must never extend the authoritative room deadline.
+    matCombatScenes.forEach(scene=>scene.finish());
+    combatFx.firefuFlights.forEach(scene=>scene.finish());
+    fsfuSnipeVisuals.forEach(scene=>scene.finish());
+    fsluUltimateVisuals.forEach(scene=>scene.finish());
+    rienReplicaVisuals.forEach(scene=>scene.finish(false));
+    stopWardenBeams();
+    for(const id of ['combatFxLayer','damageFxLayer','healingFxLayer'])document.getElementById(id)?.remove();
+  }
+  localCombatActionUntil=locked?room.combatActionUntil:0;
+  if(locked)combatActionTimer=setTimeout(()=>{
+    combatActionTimer=null;
+    syncCombatActionLock();
+    if(!combatActionLocked()){render();tick()}
+  },Math.max(1,room.combatActionUntil-d25Now()+1));
+}
 function playFx(L){
+  syncCombatActionLock();
   const cues=[...(L.soundCues||[])],quiet=reduceCombatMotion();
   const original=L.combat||[],events=room?.cfg.effectPreview?original:[...original,...cardCombatEffects(original,L.chars||room?.chars||[])];
   for(const event of events){
@@ -4418,16 +4474,12 @@ function playFx(L){
   startWardenBeamCues(combat,L);holdWardenNailHp(combat);
   combatFx.pending.push(...combat);healingFx.pending.push(...healing);
   const strikeAt=Date.now()+FIREFU_FLIGHT.impact;
-  const damage=(L.damage||[]).map((e,n)=>{
-    if(e.firefuStrike){
-      const hp=hpAnim[e.seat];
-      if(!quiet&&!e.shield&&hp&&hp.c===room.chars[e.seat]&&(room.act?.[e.seat]??-1)===e.member)hp.waitUntil=Math.max(hp.waitUntil||0,strikeAt);
-      return {...e,delay:quiet?160:FIREFU_FLIGHT.impact};
-    }
-    if(e.environment==='allIn')return {...e,delay:Math.max(300,...combat.map(c=>combatDamageDelay(c)+160),...healing.map(h=>h.delay+600))};
-    const hit=combat.find(c=>!c.firefuStrike&&c.damageIndex===n);
-    return hit?{...e,delay:combatDamageDelay(hit)}:e;
-  });
+  if(!quiet)for(const hit of L.damage||[]){
+    if(!hit.firefuStrike||hit.shield)continue;
+    const hp=hpAnim[hit.seat];
+    if(hp&&hp.c===room.chars[hit.seat]&&(room.act?.[hit.seat]??-1)===hit.member)hp.waitUntil=Math.max(hp.waitUntil||0,strikeAt);
+  }
+  const damage=scheduleDamageFx(L.damage,combat,healing,quiet);
   damageFx.pending.push(...damage,...healing.map(e=>({...e,healing:true})));
   (L.hits||[]).forEach(i=>{
     if(soundOverrides.attacks.has(i)||soundOverrides.skills.has(i))return;
@@ -4763,10 +4815,6 @@ function triggerD25(sid){
     if(!fsfuSnipeTarget(room,s,target))return;
   }
   dismissD25Banner();
-  if(room.chars[s]==='val'&&sid===1&&room.d25?.[s]?.ready&&!room.d25[s].used&&
-    timeActionOpen(room,s)&&(test||isHost||hostConn?.open)){
-    previewCombatOpening('valDisposal',s,battleOpponent(room,s));
-  }
   db.doc(`rooms/${code}/moves/u25_${room.round}_${s}`).set({skill:sid,...(target?{target}:{})});
 }
 
@@ -6797,6 +6845,7 @@ function timeMoveDone(r,i,m=moves[r.round+'_'+i]){
 function bombMoveValid(r,i,m){return !!(r&&m?.bomb&&m.round===r.round&&r.status==='playing'&&r.phase==='play'&&r.pair.includes(i)&&r.hp[i]>0&&!isoPending(r)&&!valorantShopPending(r)&&!mirrorPending(r)&&!environmentTradePending(r)&&!d25DrawPending(r)&&(envSilent(r)||!(r.st[i].stun>0)&&!(CHARS[r.chars[i]]?.f==='bus'&&r.st[i].san<=-45))&&(r.st[i].bombs||[]).some(b=>b.id===m.bomb)&&!m.card&&!m.hidden&&!m.rep&&!m.redraw&&!m.skill&&!m.art&&!m.lei)}
 function passBomb(){const i=rd(),b=room?.st[i]?.bombs?.[0];if(!b||moves[room.round+'_'+i]||!bombMoveValid(room,i,{bomb:b.id,round:room.round})||!timeActionOpen(room,i))return;db.doc(`rooms/${code}/moves/${room.round}_${i}`).set({bomb:b.id,round:room.round});sel=null;sunCardSel=null;skOn=false;artPick='';leiPick=0}
 function allowTimeMove(path,data,owner){
+  if(combatActionLocked()&&(data!==null||owner!==undefined)&&String(path).startsWith(`rooms/${code}/moves/`))return false;
   if(wardenForcedExit(room)&&data?.redraw&&String(path).startsWith(`rooms/${code}/moves/`))return false;
   if(wardenContinuePending()&&String(path).startsWith(`rooms/${code}/moves/`))return wardenContinueMoveAllowed(path,data,owner);
   if(String(path).includes('/moves/wardenContinue_'))return false;
@@ -6837,7 +6886,7 @@ function allowTimeMove(path,data,owner){
   if(owner!==undefined&&room.seats[i]?.id!==owner)return false;
   return Date.now()<clock.endsAt&&timeMoveDone(room,i,data);
 }
-function timeActionOpen(r,i){return !wardenPaused(r)&&(!timeCanPlay(r,i)||!r.timeClocks?.[i]||timeMoveDone(r,i)||d25Now()<r.timeClocks[i].endsAt)}
+function timeActionOpen(r,i){return !combatActionLocked(r)&&!wardenPaused(r)&&(!timeCanPlay(r,i)||!r.timeClocks?.[i]||timeMoveDone(r,i)||d25Now()<r.timeClocks[i].endsAt)}
 function timeExpiredSeats(r=room,now=Date.now()){return(r?.timeTargets||[]).filter(i=>timeCanPlay(r,i)&&r.timeClocks?.[i]&&now>=r.timeClocks[i].endsAt&&!timeMoveDone(r,i))}
 function expireTimeClocks(){
   const expired=timeExpiredSeats();if(!expired.length)return false;const before=room,pair=[...before.pair],lock=`instant_time_${before.round}`;busy=lock;
@@ -6847,7 +6896,7 @@ function expireTimeClocks(){
   r.sLog=log;r.instantFx={id:(before.instantFx?.id||0)+1,seat:-1,chars:[...before.chars],...result,log};
   Promise.all(writes).then(()=>save(r)).then(()=>{if(busy===lock)busy='';setTimeout(tick,0)}).catch(()=>{if(busy===lock)busy=''});return true;
 }
-function timeClockText(i){if(!room||room.hp[i]<=0||room.status!=='playing')return'';if(!room.pair.includes(i))return'⌛ 出戰時限5秒';if(!timeCanPlay(room,i))return'⌛ 5秒死線・暫停';if(timeMoveDone(room,i))return'⌛ 已出牌・倒數停止';const C=room.timeClocks?.[i];return`⌛ 出牌剩餘 ${C?(Math.max(0,C.endsAt-d25Now())/1000).toFixed(1):'5.0'} 秒・逾時死亡`}
+function timeClockText(i){if(!room||room.hp[i]<=0||room.status!=='playing')return'';if(!room.pair.includes(i))return'⌛ 出戰時限5秒';if(combatActionLocked()||!timeCanPlay(room,i))return'⌛ 5秒死線・暫停';if(timeMoveDone(room,i))return'⌛ 已出牌・倒數停止';const C=room.timeClocks?.[i];return`⌛ 出牌剩餘 ${C?(Math.max(0,C.endsAt-d25Now())/1000).toFixed(1):'5.0'} 秒・逾時死亡`}
 function timeClockUI(i){return room.timeTargets?.includes(i)&&room.hp[i]>0&&room.status==='playing'?`<div class="time-death-clock" data-time-clock="${i}" role="timer">${timeClockText(i)}</div>`:''}
 function syncTimeClockUI(){document.querySelectorAll('[data-time-clock]').forEach(el=>el.textContent=timeClockText(+el.dataset.timeClock))}
 const save=r=>db.doc('rooms/'+code).set(syncDrunkSight(refreshTimeClocks(syncBattleHealth(syncWardenState(initTeaflower(r)))))).catch(()=>{busy=''});
@@ -6860,7 +6909,7 @@ function returnBattleMoves(r,seat,log,originalPair=r.pair){const changed=origina
 }
 function sendPrivateTo(userId,msg){const cn=conns.find(x=>x.uid===userId);if(cn)try{cn.send({privateData:msg})}catch(e){}}
 function handlePrivateData(m){if(!m)return;if(m.drunkSight){privateDrunkSight=m.drunkSight;render()}if(m.sunCard){if(!privateSunCards.some(x=>x.id===m.sunCard.id))privateSunCards.push(m.sunCard);sunPending=false;render()}if(m.sunCardUpdate){privateSunCards=privateSunCards.map(c=>c.id===m.sunCardUpdate.id?{...m.sunCardUpdate}:c);render()}if(m.sunError){sunPending=false;if(m.dropSun)privateSunCards=privateSunCards.filter(x=>x.id!==m.dropSun);render()}}
-function handlePrivateRequest(cn,req){if(req?.type==='wardenPreview'){acceptWardenPreview(cn,req);return}if(req?.type==='hostLastDraft'){acceptHostLastDraft(cn,req);return}if(req?.type==='wardenConsole'){acceptWardenConsole(cn,req);return}if(req?.type==='wardenEndingClick'){acceptWardenEndingClick(cn,req);return}if(wardenPaused()||wardenJudgmentArmed()&&req?.type!=='playSun')return;if(req?.type==='wardenDraft'){acceptWardenDraft(cn,req);return}if(req?.type==='environmentSupport'){acceptEnvironmentSupport(cn,req);return}if(req?.type==='isoTarget'){acceptIsoTarget(cn,req);return}if(req?.type==='isoCard'){acceptIsoCard(cn,req);return}if(isoPending())return;if(req?.type==='isoSkill'){acceptIsoSkill(cn,req);return}if(req?.type==='valorantShop'){acceptValorantShop(cn,req);return}if(valorantShopPending())return;if(req?.type==='mosesBreath'){acceptMosesBreath(cn,req);return}if(req?.type==='mirrorChoice'){acceptMirrorChoice(cn,req);return}if(isoPending()||valorantShopPending()||mirrorPending())return;if(req?.type==='environmentTrade'){acceptEnvironmentTrade(cn,req);return}if(environmentTradePending())return;if(req?.type==='d25Click'){acceptD25Click(cn,req);return}if(!room||!req||!room.seats||envSilent(room)&&req.type==='sun')return;const seat=test?req.seat:room.seats.findIndex(x=>x.id===req.uid);if(seat<0||seat!==req.seat||(cn&&cn.uid&&cn.uid!==req.uid))return;if(cn)cn.uid=req.uid;
+function handlePrivateRequest(cn,req){if(combatActionLocked())return;if(req?.type==='wardenPreview'){acceptWardenPreview(cn,req);return}if(req?.type==='hostLastDraft'){acceptHostLastDraft(cn,req);return}if(req?.type==='wardenConsole'){acceptWardenConsole(cn,req);return}if(req?.type==='wardenEndingClick'){acceptWardenEndingClick(cn,req);return}if(wardenPaused()||wardenJudgmentArmed()&&req?.type!=='playSun')return;if(req?.type==='wardenDraft'){acceptWardenDraft(cn,req);return}if(req?.type==='environmentSupport'){acceptEnvironmentSupport(cn,req);return}if(req?.type==='isoTarget'){acceptIsoTarget(cn,req);return}if(req?.type==='isoCard'){acceptIsoCard(cn,req);return}if(isoPending())return;if(req?.type==='isoSkill'){acceptIsoSkill(cn,req);return}if(req?.type==='valorantShop'){acceptValorantShop(cn,req);return}if(valorantShopPending())return;if(req?.type==='mosesBreath'){acceptMosesBreath(cn,req);return}if(req?.type==='mirrorChoice'){acceptMirrorChoice(cn,req);return}if(isoPending()||valorantShopPending()||mirrorPending())return;if(req?.type==='environmentTrade'){acceptEnvironmentTrade(cn,req);return}if(environmentTradePending())return;if(req?.type==='d25Click'){acceptD25Click(cn,req);return}if(!room||!req||!room.seats||envSilent(room)&&req.type==='sun')return;const seat=test?req.seat:room.seats.findIndex(x=>x.id===req.uid);if(seat<0||seat!==req.seat||(cn&&cn.uid&&cn.uid!==req.uid))return;if(cn)cn.uid=req.uid;
   if(req.type==='sun'&&req.round===room.round&&'SCHD'.includes(req.suit)&&room.pair.includes(seat)){
     const p=`rooms/${code}/moves/u${req.round}_${seat}_${req.requestId}`;hostSunRequests[req.requestId]=req.suit;db.doc(p).set({owner:seat,requestId:req.requestId});return}
   if(req.type==='sun'){if(cn)cn.send({privateData:{sunError:true}});else sunPending=false;return}
@@ -6868,7 +6917,7 @@ function handlePrivateRequest(cn,req){if(req?.type==='wardenPreview'){acceptWard
   if(req.type==='playSun'){
     if(!timeActionOpen(room,seat))return;
     const card=(hostSunCards[seat]||[]).find(x=>x.id===req.id);if(!card||card.card!==req.card){if(cn)try{cn.send({privateData:{sunError:true,dropSun:req.id}})}catch(e){}return}if(cardSelectionBlocked(room,seat,card.card,true)){if(cn)sendPrivateTo(req.uid,{sunError:true});return}hostPrivateMoves[req.round+'_'+seat]={...req};db.doc(`rooms/${code}/moves/${req.round}_${seat}`).set({hidden:true})}}
-function cleanup(){formSoundEpoch++;formSoundRetries.clear();renMarkDelay=1;renC4Selection.clear();drunkHeartOn=false;stopWardenEndingFx();Object.keys(wardenEndingLocalSeq).forEach(k=>delete wardenEndingLocalSeq[k]);stopWardenBeams();stopWardenFinalCues();clearTimeout(wardenRewriteTimer);wardenRewriteTimer=null;document.body?.classList.toggle('warden-rewriting',false);clearWardenCuePreloads();stopWardenContinueFx();activeSfx.forEach((file,a)=>{if(file.startsWith('assets/audio/sfx/warden/')){a.pause();activeSfx.delete(a)}});stopWardenJoint();if(hpAnim.raf)cancelAnimationFrame(hpAnim.raf);hpAnim.raf=0;combatFx.firefuFlights.forEach(flight=>flight.finish());fsfuSnipeVisuals.forEach(visual=>visual.finish());fsluUltimateVisuals.forEach(visual=>visual.finish());rienReplicaVisuals.forEach(visual=>visual.finish());matCombatScenes.forEach(scene=>scene.finish());combatFrameAssets.clear();combatImagePreloads.clear();stopWardenJudgmentFx();stopWardenFinalFx();wardenImagePreloads.clear();stopWardenShiftFx(true);stopWardenIntroFx(true);battleObservationKey='';battleConfirm=null;resetBgm();damageFx.pending.length=0;combatFx.pending.length=0;combatFx.recoils.length=0;healingFx.pending.length=0;['damageFxLayer','combatFxLayer','healingFxLayer'].forEach(id=>document.getElementById(id)?.remove());Object.keys(hpAnim).forEach(k=>{if(k!=='raf')delete hpAnim[k]});lastR=0;lastInstantFxKey='';teaSelId=null;unsubs.forEach(u=>u());unsubs=[];room=null;joins=[];moves={};sel=null;wardenSelections=[];wardenLane=0;wardenHeartTarget=null;wardenCandleTarget=null;wardenSaveSpend=0;sunCardSel=null;privateSunCards=[];privateDrunkSight=null;hostWardenPreviews={};localWardenPreview=null;sunPending=false;hostSunCards={};hostSunRequests={};hostZiluWaits={};hostEnvironmentChoices={};busy='';hostClockOffset=0;[d25ClickSeq,d25ClickWindows].forEach(o=>Object.keys(o).forEach(k=>delete o[k]));lastSeenD25Round=-1;lastSeenD25Key='';d25BannerSeq=0;hideSlots=[];selUp=null;d25BannerDismissed=false;}
+function cleanup(){clearTimeout(combatActionTimer);localCombatActionUntil=0;formSoundEpoch++;formSoundRetries.clear();renMarkDelay=1;renC4Selection.clear();drunkHeartOn=false;stopWardenEndingFx();Object.keys(wardenEndingLocalSeq).forEach(k=>delete wardenEndingLocalSeq[k]);stopWardenBeams();stopWardenFinalCues();clearTimeout(wardenRewriteTimer);wardenRewriteTimer=null;document.body?.classList.toggle('warden-rewriting',false);clearWardenCuePreloads();stopWardenContinueFx();activeSfx.forEach((file,a)=>{if(file.startsWith('assets/audio/sfx/warden/')){a.pause();activeSfx.delete(a)}});stopWardenJoint();if(hpAnim.raf)cancelAnimationFrame(hpAnim.raf);hpAnim.raf=0;combatFx.firefuFlights.forEach(flight=>flight.finish());fsfuSnipeVisuals.forEach(visual=>visual.finish());fsluUltimateVisuals.forEach(visual=>visual.finish());rienReplicaVisuals.forEach(visual=>visual.finish());matCombatScenes.forEach(scene=>scene.finish());combatFrameAssets.clear();combatImagePreloads.clear();stopWardenJudgmentFx();stopWardenFinalFx();wardenImagePreloads.clear();stopWardenShiftFx(true);stopWardenIntroFx(true);battleObservationKey='';battleConfirm=null;resetBgm();damageFx.pending.length=0;combatFx.pending.length=0;combatFx.recoils.length=0;healingFx.pending.length=0;['damageFxLayer','combatFxLayer','healingFxLayer'].forEach(id=>document.getElementById(id)?.remove());Object.keys(hpAnim).forEach(k=>{if(k!=='raf')delete hpAnim[k]});lastR=0;lastInstantFxKey='';teaSelId=null;unsubs.forEach(u=>u());unsubs=[];room=null;joins=[];moves={};sel=null;wardenSelections=[];wardenLane=0;wardenHeartTarget=null;wardenCandleTarget=null;wardenSaveSpend=0;sunCardSel=null;privateSunCards=[];privateDrunkSight=null;hostWardenPreviews={};localWardenPreview=null;sunPending=false;hostSunCards={};hostSunRequests={};hostZiluWaits={};hostEnvironmentChoices={};busy='';hostClockOffset=0;[d25ClickSeq,d25ClickWindows].forEach(o=>Object.keys(o).forEach(k=>delete o[k]));lastSeenD25Round=-1;lastSeenD25Key='';d25BannerSeq=0;hideSlots=[];selUp=null;d25BannerDismissed=false;}
 function enter(c,snapshot=null){
   cleanup();code=c;const base='rooms/'+c;
   if(snapshot){
@@ -6890,7 +6939,7 @@ function enter(c,snapshot=null){
   unsubs.push(db.collection(base+'/moves').onSnapshot(s=>{moves=readMoves(s);if(room&&moves[room.round+'_'+rd()])localWardenPreview=null;if(room)syncDrunkSight(room);tick();render()}));
   render()}
 function tick(){ // 房主負責結算、輪盤與逾時
-  if(!room||room.cfg.tutorial||room.cfg.effectPreview||(!test&&(room.hostId?room.hostId!==uid:rd()!==0)))return;
+  if(combatActionLocked()||!room||room.cfg.tutorial||room.cfg.effectPreview||(!test&&(room.hostId?room.hostId!==uid:rd()!==0)))return;
   if(wardenEndingPending()){const at=nextWardenEndingAt(room);if(Date.now()<at){scheduleWardenEndingTick(room);return}const next=advanceWardenEnding(JSON.parse(JSON.stringify(room)));room=next;save(next);return}
   if(wardenRewritePending()){if(Date.now()<room.wardenRewrite.endsAt){syncWardenRewrite();return}save(finishWardenRewrite(JSON.parse(JSON.stringify(room))));return}
   if(wardenContinuePending()){if(busy==='wardenContinueDone')return;const next=advanceWardenContinue(JSON.parse(JSON.stringify(room)));if(JSON.stringify(next.wardenContinue)===JSON.stringify(room.wardenContinue)&&next.status===room.status){scheduleWardenContinueTick(room);return}busy='wardenContinueDone';save(next).finally(()=>{if(busy==='wardenContinueDone')busy='';tick()});return}
@@ -6987,7 +7036,7 @@ function finishReveal(r,allowAuto){
   return advance({...r,up,pend:[]});
 }
 function canForceNextRound(){
-  return isHost&&room?.status==='playing'&&!room.cfg.tutorial&&!room.cfg.effectPreview&&!wardenPaused()&&
+  return isHost&&room?.status==='playing'&&!combatActionLocked()&&!room.cfg.tutorial&&!room.cfg.effectPreview&&!wardenPaused()&&
     (test||(room.hostId||room.cfg.hostId||room.seats[0].id)===uid);
 }
 function forceNextRound(){
@@ -7032,7 +7081,7 @@ function forceNextRound(){
   save(advance(next));
 }
 setInterval(()=>{tick();const e=document.getElementById('tm');
-  if(e&&room&&room.deadline)e.textContent=d25DrawPending()?'🎡 抽選中':'⏱ '+Math.max(0,Math.ceil((room.deadline-d25Now())/1000))+' 秒'},1000);
+  if(e&&room&&room.deadline)e.textContent=combatActionLocked()?'⌛ 倒數暫停':d25DrawPending()?'🎡 抽選中':'⏱ '+Math.max(0,Math.ceil((room.deadline-d25Now())/1000))+' 秒'},1000);
 setInterval(()=>{if((isHost||test)&&(room?.timeTargets?.length||d25DrawPending()&&Date.now()>=room.d25Banner.draw.endsAt))tick();syncD25DrawUI();syncTimeClockUI()},100);
 const num=(id,lo,hi,d)=>{const v=parseInt(document.getElementById(id).value);return Math.min(hi,Math.max(lo,isNaN(v)?d:v))};
 let roomConnecting=false;
@@ -7111,10 +7160,10 @@ function setLobbyBan(enabled){
 function val(id){const v=document.getElementById(id).value.trim();
   if(id==='name'){myName=v||'玩家'+Math.floor(Math.random()*90+10);try{localStorage.setItem('d25name',myName)}catch(e){}return myName}return v}
 function startGame(){const j=sortedJoins(),host=j[0];if(room||!host||host.id!==uid||j.length<host.cfg.n)return;const cfg=host.cfg;db.doc('rooms/'+code).set(startRoom(j.slice(0,cfg.n).map(x=>({id:x.id,name:x.name})),cfg))}
-function rematch(){if(!room||room.status!=='over')return;if(!isHost&&!test){hostConn?.send({privateRequest:{type:'rematch',round:room.round,roundBase:room.roundBase}});return}const base=room.round+1;busy='';moves={};const cfg={...room.cfg};if(cfg.v3)cfg.v3=true;save(startRoom(room.seats,cfg,base))}
+function rematch(){if(!room||room.status!=='over'||combatActionLocked())return;if(!isHost&&!test){hostConn?.send({privateRequest:{type:'rematch',round:room.round,roundBase:room.roundBase}});return}const base=room.round+1;busy='';moves={};const cfg={...room.cfg};if(cfg.v3)cfg.v3=true;save(startRoom(room.seats,cfg,base))}
 function canResetTestBattle(r){return soloTestRoom(r)&&['playing','over'].includes(r.status)&&!!(r.team?r.draft?.picks:r.testInitialChars)}
 function resetTestBattle(){
-  if(!canResetTestBattle(room))return;
+  if(combatActionLocked()||!canResetTestBattle(room))return;
   const {cfg,seats,testInitialChars,draft,bans}=room,base=room.round+1;
   const initial={cfg,seats,draft,bans,round:base,roundBase:base};
   cleanup();netClose();isHost=true;testSeat=0;
@@ -7125,11 +7174,7 @@ const pick=(c,visible=null,cardId=null)=>{if(cardPlayBlocked(room,rd(),c))return
 function pickSunCard(id){if(sunCardSel!==id){spiderPick=0;fsluPick=0}if(isoPending()||valorantShopPending()||mirrorPending())return;const sc=privateSunCards.find(x=>x.id===id);if(sc&&!cardSelectionBlocked(room,rd(),sc.card,true)){const mark=wardenConsoleMark(room,rd(),sc.card,false,null,id);if(mark)clickWardenConsole(mark.id);sel=sc.card;sunCardSel=id;selUp=publicTemporaryCards(room,rd()).some(c=>c.id===id);wardenHeartTarget=null;wardenCandleTarget=null;publishWardenPreview();render()}}
 function activateTorch(){if(isoPending()||valorantShopPending()||mirrorPending()||envSilent(room)||environmentTradePending())return;const s=rd();db.doc(`rooms/${code}/moves/t${room.round}_${s}`).set({owner:s})}
 function activateSun(){if(isoPending()||valorantShopPending()||mirrorPending()||envSilent(room)||environmentTradePending())return;const s=rd(),requestId='sunreq-'+room.round+'-'+s+'-'+Date.now()+'-'+Math.random().toString(36).slice(2,6),req={type:'sun',uid,seat:s,round:room.round,suit:sunSuitPick,requestId};sunPending=true;render();setTimeout(()=>{if(sunPending){sunPending=false;render()}},6000);if(test||isHost)handlePrivateRequest(null,req);else if(hostConn)hostConn.send({privateRequest:req})}
-function previewLaevateinn(seat,skill){
-  if(!skill||room.chars[seat]!=='mat'||!timeActionOpen(room,seat)||!(test||isHost||hostConn?.open))return;
-  previewCombatOpening('matLaevateinn',seat,matTarget(room,seat,room.hp));
-}
-function play(){if(room?.cfg.tutorial){playTutorialCard();return}if(wardenPaused())return;if(room?.cfg.warden&&rd()===1){playWardenCards();return}if(battleObservationActive())return;if(isoPending()||valorantShopPending()||mirrorPending()||environmentTradePending())return;const s=rd();if(!wardenJudgmentArmed()&&kiraCardLocked(room,s)||moves[room.round+'_'+s]||!sel||cardPlayBlocked(room,s,sel,!!sunCardSel))return;if(!wardenJudgmentArmed()&&sel&&sel[0]==='D'&&diamondBanned(room,s)){alert('受到連續防守懲罰：本回合無法出方塊牌！');return;}const teaChosen=teaPlayedRecord(room,s,sel,sunCardSel,selUp,teaSelId),renC4Detonations=renC4Marks(room,s).filter(m=>renC4Selection.has(m.id)).map(m=>m.id),base={...(renC4Detonations.length?{renC4Detonations}:{}),...(room.cfg.warden&&s!==1&&sel[0]==='H'?{target:wardenHeartTarget??s}:{}),...(wardenCandleTarget&&wardenCandleTargetValid(room,s,sel,wardenCandleTarget)?{candleTarget:wardenCandleTarget}:{}),visible:selUp,teaCardId:teaChosen?.id||null,...(room.chars[s]==='fslu'?{fsluSpend:!envSilent(room)&&!room.st[s].sealT?fsluSpendAmount(room.st[s],fsluPick):0}:{}),spiderSpend:room.chars[s]==='spider'&&!envSilent(room)&&!(room.st[s].sealT>0)?spiderSpendAmount(room.st[s],sel[0],spiderPick):0,skill:!envSilent(room)&&!!skOn&&!!skillLabel(s),...(drunkHeartOn&&sel[0]==='H'&&drunkActive(room,s)?{heartDrink:true}:{}),art:envSilent(room)?null:artPick||null,lei:!envSilent(room)&&room.chars[s]==='lei'?leiVal(s):null};if(sunCardSel){const c=privateSunCards.find(x=>x.id===sunCardSel);if(!c)return;previewLaevateinn(s,base.skill);const req={type:'playSun',uid,seat:s,round:room.round,id:c.id,card:c.card,...base};if(test||isHost){hostPrivateMoves[room.round+'_'+s]=req;db.doc(`rooms/${code}/moves/${room.round}_${s}`).set({hidden:true})}else if(hostConn){hostConn.send({privateRequest:req})}}else{previewLaevateinn(s,base.skill);db.doc(`rooms/${code}/moves/${room.round}_${s}`).set({card:sel,...base})}sel=null;sunCardSel=null;wardenHeartTarget=null;wardenCandleTarget=null;skOn=false;renC4Selection.clear();artPick='';leiPick=0;spiderPick=0;fsluPick=0;}
+function play(){if(combatActionLocked())return;if(room?.cfg.tutorial){playTutorialCard();return}if(wardenPaused())return;if(room?.cfg.warden&&rd()===1){playWardenCards();return}if(battleObservationActive())return;if(isoPending()||valorantShopPending()||mirrorPending()||environmentTradePending())return;const s=rd();if(!wardenJudgmentArmed()&&kiraCardLocked(room,s)||moves[room.round+'_'+s]||!sel||cardPlayBlocked(room,s,sel,!!sunCardSel))return;if(!wardenJudgmentArmed()&&sel&&sel[0]==='D'&&diamondBanned(room,s)){alert('受到連續防守懲罰：本回合無法出方塊牌！');return;}const teaChosen=teaPlayedRecord(room,s,sel,sunCardSel,selUp,teaSelId),renC4Detonations=renC4Marks(room,s).filter(m=>renC4Selection.has(m.id)).map(m=>m.id),base={...(renC4Detonations.length?{renC4Detonations}:{}),...(room.cfg.warden&&s!==1&&sel[0]==='H'?{target:wardenHeartTarget??s}:{}),...(wardenCandleTarget&&wardenCandleTargetValid(room,s,sel,wardenCandleTarget)?{candleTarget:wardenCandleTarget}:{}),visible:selUp,teaCardId:teaChosen?.id||null,...(room.chars[s]==='fslu'?{fsluSpend:!envSilent(room)&&!room.st[s].sealT?fsluSpendAmount(room.st[s],fsluPick):0}:{}),spiderSpend:room.chars[s]==='spider'&&!envSilent(room)&&!(room.st[s].sealT>0)?spiderSpendAmount(room.st[s],sel[0],spiderPick):0,skill:!envSilent(room)&&!!skOn&&!!skillLabel(s),...(drunkHeartOn&&sel[0]==='H'&&drunkActive(room,s)?{heartDrink:true}:{}),art:envSilent(room)?null:artPick||null,lei:!envSilent(room)&&room.chars[s]==='lei'?leiVal(s):null};if(sunCardSel){const c=privateSunCards.find(x=>x.id===sunCardSel);if(!c)return;const req={type:'playSun',uid,seat:s,round:room.round,id:c.id,card:c.card,...base};if(test||isHost){hostPrivateMoves[room.round+'_'+s]=req;db.doc(`rooms/${code}/moves/${room.round}_${s}`).set({hidden:true})}else if(hostConn){hostConn.send({privateRequest:req})}}else{db.doc(`rooms/${code}/moves/${room.round}_${s}`).set({card:sel,...base})}sel=null;sunCardSel=null;wardenHeartTarget=null;wardenCandleTarget=null;skOn=false;renC4Selection.clear();artPick='';leiPick=0;spiderPick=0;fsluPick=0;}
 function reveal(c){if(isoPending()||valorantShopPending()||mirrorPending())return;db.doc(`rooms/${code}/moves/v${room.round}_${rd()}`).set({card:c})}
 function guess(g){if(envActive(room,'cheer')||environmentTradePending()||d25DrawPending())return;if(isoPending()||valorantShopPending()||mirrorPending())return;const e=document.getElementById('rw');db.doc(`rooms/${code}/moves/g${room.round}_${rd()}`).set({guess:g,reward:e?e.value:'heal'})}
 function supportPlayer(target){const seat=rd(),req={type:'environmentSupport',uid,seat,round:room.round,target};if(test||isHost)acceptEnvironmentSupport(null,req);else if(hostConn)hostConn.send({privateRequest:req})}
@@ -7513,7 +7558,7 @@ function renderBattleApp(app,html){
   }
   previous.forEach(node=>node.remove());
 }
-function render(){document.getElementById('forceNextRound').hidden=!canForceNextRound();syncReserveStatus();syncWardenRewrite();scheduleWardenJoint();syncWardenAudio();try{syncBgm()}catch(e){}
+function render(){syncCombatActionLock();document.getElementById('forceNextRound').hidden=!canForceNextRound();syncReserveStatus();syncWardenRewrite();scheduleWardenJoint();syncWardenAudio();try{syncBgm()}catch(e){}
   preloadBattleArt(room);
   syncWardenFinalFx();
   if(room?.cfg.warden){if(wardenIntroPending())preloadWardenStage(1);else if(room.st)preloadWardenStage(Math.min(3,wardenStage(room)+1))}
@@ -7638,7 +7683,7 @@ const peerPacket=(m,viewerId)=>m.full
 const bcast=m=>conns.forEach(c=>{try{c.send(peerPacket(m,c.uid))}catch(e){}});
 function send(p,d){if(wardenPaused()&&!wardenContinuePending()&&!wardenJudgmentChoicePending()&&typeof p==='string'&&p.startsWith(`rooms/${code}/moves/`))return;if(((isoPending()&&d!==null)||valorantShopPending()||mirrorPending())&&typeof p==='string'&&p.startsWith(`rooms/${code}/moves/`))return;d=JSON.parse(JSON.stringify(d));
   // 訂閱回呼可能立即推進階段，只傳送仍為最新狀態的一次寫入。
-  if(isHost){if(!allowTimeMove(p,d)){setTimeout(tick,0);return}store[p]=d;notify(p);if(store[p]===d)bcast({p,d,hostTime:Date.now()})}else if(hostConn?.open)hostConn.send({w:1,p,d})}
+  if(isHost){if(p===`rooms/${code}`)d=attachCombatActionLock(d,room);if(!allowTimeMove(p,d)){setTimeout(tick,0);return}store[p]=d;notify(p);if(store[p]===d)bcast({p,d,hostTime:Date.now()})}else if(hostConn?.open)hostConn.send({w:1,p,d})}
 const sub=(t,p,fn)=>{const x={t,p,fn};subs.push(x);fn(t==='d'?snapDoc(p):snapCol(p));return()=>{const i=subs.indexOf(x);if(i>=0)subs.splice(i,1)}};
 db={doc:p=>({set:async d=>send(p,d),onSnapshot:fn=>sub('d',p,fn)}),collection:p=>({onSnapshot:fn=>sub('c',p,fn)})};
 const readJoins=snapshot=>snapshot.docs.map(doc=>({id:doc.id,...doc.data()}));

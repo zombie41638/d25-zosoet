@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>決鬥25點</title>
 <script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"></script>
-<link rel="stylesheet" href="css/duel25.css?v=furioso-replica">
+<link rel="stylesheet" href="css/duel25.css?v=animation-action-lock">
 <style>
 .lobby-shell .lobby-title-with-logo{display:block;width:min(100%,440px)}
 .lobby-title-logo{display:block;width:100%;height:auto}
@@ -19,8 +19,9 @@
 <div class="row"><button type="button" class="pri" id="roomReconnectButton" onclick="retryGuestSeat()" hidden>再試一次</button><button type="button" onclick="leave()">回主選單</button></div>
 </dialog>
 <button type="button" id="forceNextRound" onclick="forceNextRound()" hidden>跳過回合</button>
+<div id="combatPlaybackStatus" role="status" hidden>戰鬥動畫播放中 · 暫停操作與倒數</div>
 <div id="app"><div class="box">載入中…</div></div>
 <script src="js/combat-effects.js?v=3"></script>
-<script src="js/duel25.js?v=furioso-replica-fit"></script>
+<script src="js/duel25.js?v=animation-action-lock"></script>
 </body>
 </html>
