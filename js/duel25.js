@@ -2636,6 +2636,15 @@ function startRienReplicaArt(event,source,target){
     releaseVideo();
     layer?.remove();
   };
+  const crossfade=(from,to)=>{
+    const fade=[{opacity:0},{opacity:1}];
+    to.animate(fade,{duration:180,fill:'backwards'});
+    from.animate([...fade].reverse(),{duration:180,fill:'forwards'}).finished.then(()=>{
+      if(!current())return;
+      from.remove();
+      releaseVideo();
+    }).catch(()=>{});
+  };
   const finish=(interrupted=true)=>{
     if(!current())return;
     clearTimeout(timer);
@@ -2670,13 +2679,7 @@ function startRienReplicaArt(event,source,target){
         const bodyAnchor=pos==='right'?.371:.625;
         art.style.cssText=`left:${landing.x-width*bodyAnchor}px;top:${landing.ground-height*.96}px;bottom:auto;width:${width}px;height:${height}px;transform:none`;
         layer.append(art);
-        const fade=[{opacity:0},{opacity:1}];
-        art.animate(fade,{duration:180,fill:'backwards'});
-        landing.sprite.animate([...fade].reverse(),{duration:180,fill:'forwards'}).finished.then(()=>{
-          if(!current())return;
-          landing.sprite.remove();
-          releaseVideo();
-        }).catch(()=>{});
+        crossfade(landing.sprite,art);
       }
       syncRienReplicaArt();
       timer=setTimeout(()=>finish(false),RIEN_REPLICA_ART_MS);
@@ -2715,6 +2718,8 @@ function startRienReplicaArt(event,source,target){
     const gap=163;
     const scale=Math.min(actor.height/59,(screenWidth-2*inset)/100,(screenHeight-2*inset)/112,
       Math.max(.1,(approachRoom-inset)/205),Math.max(.1,Math.abs(opponentX-actor.x)/gap));
+    const stand=new Image();
+    stand.src=charArtSrc('rien',pos);
     const ground=clamp(actor.y+actor.height/2,inset+94*scale,screenHeight-inset-18*scale);
     const width=720*scale,height=405*scale,top=ground-237*scale;
     const padding=inset+40*scale;
@@ -2750,14 +2755,27 @@ function startRienReplicaArt(event,source,target){
       if(!current()||settled)return;
       settled=true;
       if(useVideo)sprite.pause();
-      const height=59*scale;
-      visual.landing={x:lastCentre,ground,height,sprite};
+      // Finish the authored attack first, then slide straight back to the pre-cast portrait.
+      const height=59*scale,returnX=actor.x,travel=returnX-lastCentre;
+      const motion={duration:460,easing:'ease-in-out',fill:'both'};
+      sprite.animate([{translate:'0px 0px'},{translate:`${travel}px 0px`}],motion);
+      visual.landing={x:returnX,ground,height,sprite};
+      if(stand.complete&&stand.naturalWidth){
+        const standWidth=height*stand.naturalWidth/stand.naturalHeight;
+        stand.className='mat-combat-swing enhanced rien-replica-return';
+        stand.alt='';
+        stand.style.cssText=`left:${returnX-standWidth/2}px;top:${ground-height}px;width:${standWidth}px;height:${height}px`;
+        layer.append(stand);
+        stand.animate([{translate:`${-travel}px 0px`},{translate:'0px 0px'}],motion);
+        crossfade(sprite,stand);
+        visual.landing.sprite=stand;
+      }
       if(room?.round===round&&room?.roundBase===base){
-        rienReplicaPlacements.set(key,{round,base,side:pos,dx:lastCentre-actor.x,dy:ground-actor.y-actor.height/2,scale:height/actor.height});
+        rienReplicaPlacements.set(key,{round,base,side:pos,dx:0,dy:ground-actor.y-actor.height/2,scale:height/actor.height});
         if(enemy)rienReplicaPlacements.set(targetKey,{round,base,side:victim.pos,dx:enemyX+lastPush*direction-victim.x,
           dy:enemyTop+enemyHeight-victim.y-victim.height/2,scale:enemyHeight/victim.height});
       }
-      timer=setTimeout(transform,Math.max(0,RIEN_REPLICA_ATTACK_MS-(performance.now()-started)));
+      timer=setTimeout(transform,Math.max(motion.duration,RIEN_REPLICA_ATTACK_MS-(performance.now()-started)));
     };
     const completeOrRecover=()=>{
       if(!current())return;
