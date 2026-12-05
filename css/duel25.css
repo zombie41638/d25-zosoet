@@ -2264,9 +2264,13 @@ body #aud .audio-control button[aria-pressed="false"]{
 /* 理智讀數獨立於角色的狀態與被動。 */
 .fighter-identity-side{display:flex;align-items:center;justify-content:flex-end;gap:6px;flex-wrap:wrap}
 .sanity-field{display:inline-flex;flex:0 0 auto;align-self:center}
-.sanity-under-portrait{display:flex;margin-block:0 4px}
-.sanity-edge-right{justify-content:flex-end}
-.sanity-edge-left{justify-content:flex-start}
+.fighter-identity>div:has(.fighter-name-with-sanity){min-width:0}
+.fighter-name-with-sanity{display:inline-flex;align-items:center;flex-wrap:nowrap;max-width:100%;gap:6px}
+.fighter-name-with-sanity .fighter-name{min-width:0;margin:0;overflow-wrap:anywhere}
+.fighter-name-with-sanity .sanity-badge{width:34px}
+.fighter-name-with-sanity .sanity-badge b{font-size:20px}
+@media(max-width:650px){.fighter-name-with-sanity .sanity-badge{width:29px}.fighter-name-with-sanity .sanity-badge b{font-size:17px}}
+@media(orientation:landscape) and (max-height:500px){.fighter-name-with-sanity .sanity-badge{width:25px}.fighter-name-with-sanity .sanity-badge b{font-size:15px}}
 .sanity-badge{--sanity-plate:#414b55;--sanity-edge:#9aa3ab;--sanity-number:#cbd5e3;--sanity-number-low:#9caebf;--sanity-shadow:#1e2935;--sanity-image:grayscale(.75) contrast(1.07);position:relative;display:grid;place-items:center;width:42px;aspect-ratio:1;isolation:isolate;border:1px solid var(--sanity-edge);border-radius:50%;background:radial-gradient(circle at 38% 24%,var(--sanity-plate),#12171c 96%);box-shadow:inset 0 0 0 2px #0006}
 .sanity-badge.positive{--sanity-plate:#1f63a6;--sanity-edge:#74ace8;--sanity-number:#bcdcff;--sanity-number-low:#80a9cf;--sanity-shadow:#113554;--sanity-image:saturate(1.75)}
 .sanity-badge.negative{--sanity-plate:#632833;--sanity-edge:#a36267;--sanity-number:#e9bfc0;--sanity-number-low:#bf898f;--sanity-shadow:#46222b;--sanity-image:grayscale(.8) sepia(.65) saturate(1.75) hue-rotate(305deg)}
