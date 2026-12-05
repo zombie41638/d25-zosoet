@@ -2877,6 +2877,13 @@ function fighterBodyAnchor(art){
   fighterBodyAnchors.set(art.currentSrc,anchor);
   return anchor;
 }
+// Use the same torso anchor as combat effects when the portrait frame clips its artwork.
+document.addEventListener('load',event=>{
+  const art=event.target;
+  if(!art.matches?.('.draft-art>img,.portrait-frame>img.fighter-art'))return;
+  const body=fighterBodyAnchor(art);
+  if(body)art.style.setProperty('--portrait-body-shift',`${(0.5-body.x)*100}%`);
+},true);
 function matFighterArt(slot,allowOffscreen=false,findBody=false){
   const art=slot?.querySelector('img.fighter-art')||slot?.querySelector('img'),rect=art?.getBoundingClientRect();
   if(!art?.currentSrc||!rect?.width||!rect.height||(!allowOffscreen&&(rect.bottom<=0||rect.top>=innerHeight)))return null;
