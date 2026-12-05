@@ -734,6 +734,9 @@ details.box > summary + div { padding: 0 21px 21px; }
   translate:calc(var(--portrait-body-shift,0%) - 50%) var(--portrait-ground-shift,0%);
   filter:drop-shadow(0 5px 8px #0007);
 }
+/* Faust's head starts below the top of her bow, so size the frame to her body. */
+:is(.draft-art,.portrait-frame)>img[data-k="shi_faust"][data-p="right"]{--shi-body-center:-71%}
+.draft-art>img[data-k="shi_faust"]{height:155%;translate:var(--shi-body-center,-29%) 0}
 .draft-art>img[data-k="teaflower"]{height:120%;--portrait-ground-shift:19.02%}
 .draft-art>img[data-k="teaflower"][src$="-card.webp"]{--portrait-ground-shift:18.8%}
 .draft-art>img[data-k="teaflower"][src$=".png"]{--portrait-ground-shift:19.14%}
@@ -1053,6 +1056,10 @@ details.box > summary + div { padding: 0 21px 21px; }
   width:auto;max-width:none;height:100%!important;min-height:0;
   --portrait-x-offset:calc(var(--portrait-body-shift,0%) + var(--portrait-origin-offset,0%));
   translate:var(--portrait-x-offset) var(--portrait-ground-shift,0%);
+}
+.combat-shell .portrait-frame>.fighter-art[data-k="shi_faust"]{
+  position:absolute;bottom:0;left:50%;height:155%!important;
+  --portrait-x-offset:var(--shi-body-center,-29%);
 }
 /* The animated Teaflower portraits have a shared shoe baseline at y=1026 of 1267. */
 .combat-shell .portrait-frame .fighter-art[data-k="teaflower"][data-p]{
