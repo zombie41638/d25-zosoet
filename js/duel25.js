@@ -3620,7 +3620,7 @@ const AUDIO_LEVELS={
   "assets/audio/sfx/characters/attack_tkt.mp3":{"gain":0.39355},
   "assets/audio/sfx/characters/attack_umb.mp3":{"gain":0.988553,"src":"assets/audio/normalized/attack_umb.mp3"},
   "assets/audio/sfx/characters/attack_val.mp3":{"gain":0.785236},
-  "assets/audio/sfx/characters/mat_counter.mp3":{"gain":0.342768},
+  "assets/audio/sfx/characters/mat_counter.mp3":{"gain":0.398107,"src":"assets/audio/sfx/characters/mat_counter.mp3?v=20261205"},
   "assets/audio/sfx/characters/mat_laevateinn.mp3":{"gain":0.467735},
   "assets/audio/sfx/characters/val_disposal.mp3":{"gain":0.416869},
   "assets/audio/sfx/characters/attack_verg.mp3":{"gain":0.60256},
