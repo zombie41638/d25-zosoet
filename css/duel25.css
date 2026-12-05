@@ -735,7 +735,7 @@ details.box > summary + div { padding: 0 21px 21px; }
   filter:drop-shadow(0 5px 8px #0007);
 }
 /* Faust's head starts below the top of her bow, so size the frame to her body. */
-.draft-art>img[data-k="shi_faust"][data-p="right"]{--shi-body-center:-71%}
+:is(.draft-art,.portrait-frame)>img[data-k="shi_faust"][data-p="right"]{--shi-body-center:-71%}
 .draft-art>img[data-k="shi_faust"]{height:155%;translate:var(--shi-body-center,-29%) 0}
 .draft-art>img[data-k="teaflower"]{height:120%;--portrait-ground-shift:19.02%}
 .draft-art>img[data-k="teaflower"][src$="-card.webp"]{--portrait-ground-shift:18.8%}
@@ -1046,20 +1046,27 @@ details.box > summary + div { padding: 0 21px 21px; }
 .fighter-role{color:var(--duel-gold)}.fighter.enemy .fighter-role{color:var(--duel-red)}
 .combat-shell .art-wrap{width:100%;min-width:0;height:clamp(180px,24vh,270px);margin:0;isolation:isolate}
 .combat-shell .fighter-art{width:100%;height:100%!important;max-width:100%;object-fit:contain;object-position:center bottom;filter:drop-shadow(0 9px 9px #0007)}
-/* Fit the whole sprite in the battle area, using the same floor on both sides. */
+/* Keep body scale tied to the stage height and let wide weapons extend past the frame. */
 .combat-shell .portrait-frame{
   position:relative;display:grid;min-width:0;width:100%;height:100%;
   grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr);
   place-items:end center;z-index:1;
 }
-.combat-shell .portrait-frame>.fighter-art{width:auto;min-height:0}
+.combat-shell .portrait-frame>.fighter-art{
+  width:auto;max-width:none;min-height:0;
+  --portrait-x-offset:calc(var(--portrait-body-shift,0%) + var(--portrait-origin-offset,0%));
+  translate:var(--portrait-x-offset) var(--portrait-ground-shift,0%);
+}
+.combat-shell .portrait-frame>.fighter-art[data-k="shi_faust"]{
+  position:absolute;bottom:0;left:50%;height:155%!important;
+  --portrait-x-offset:var(--shi-body-center,-29%);
+}
 /* Teaflower's flower effects extend below the shoes, which set the floor contact. */
 .combat-shell .portrait-frame:has(>.fighter-art[data-k="teaflower"][data-p]){overflow:clip}
 .combat-shell .portrait-frame>.fighter-art[data-k="teaflower"][data-p]{
-  position:absolute;bottom:0;left:50%;height:120%!important;max-width:none;
-  --portrait-x-offset:calc(var(--portrait-body-shift,0%) - 50%);
+  position:absolute;bottom:0;left:50%;height:120%!important;
+  --portrait-origin-offset:-50%;
   --portrait-ground-shift:19.02%;
-  translate:var(--portrait-x-offset) var(--portrait-ground-shift);
 }
 .combat-shell .portrait-frame>.fighter-art[data-k="teaflower"][src$=".png"]{
   --portrait-ground-shift:19.14%;
