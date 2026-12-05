@@ -13,18 +13,99 @@ h1{font-size:32px;line-height:1.35;margin:0 0 10px;letter-spacing:.03em}h2{font-
 @media(max-width:480px){.cards{grid-template-columns:1fr}.toolbar{align-items:stretch;gap:8px}.toolbar input{width:100%;flex-basis:100%}.toolbar select{flex:1}.back{padding:6px 10px;white-space:nowrap}th,td{padding:10px 12px}.callout{padding:16px}.layout{margin-top:18px}}
 
 .character-profile-head{display:grid;grid-template-columns:104px minmax(0,1fr);align-items:center;gap:14px}
-.character-profile-art{display:block;width:100%;height:126px;object-fit:contain;object-position:center bottom;background:linear-gradient(155deg,#e8eee5,#d4e3d8);border-radius:6px}
+/* Close portraits use the head and torso in each source sprite. */
+.character-profile-art{
+  position:relative;overflow:hidden;height:126px;
+  background:linear-gradient(155deg,#e8eee5,#d4e3d8);border-radius:6px;
+}
+.character-profile-art img{
+  position:absolute;top:50%;left:50%;width:auto;max-width:none;height:var(--portrait-scale,170%);
+  translate:calc(0% - var(--portrait-x,50%)) calc(0% - var(--portrait-y,30%));
+}
+.character-profile[data-faction="pvz"] .character-profile-art img{
+  width:100%;height:100%;object-fit:contain;object-position:center bottom;translate:-50% -50%;
+}
+.character-profile[data-character="yoshi"]{--portrait-x:43%;--portrait-y:29%;--portrait-scale:180%}
+.character-profile[data-character="umb"]{--portrait-x:39%;--portrait-y:37%;--portrait-scale:171%}
+.character-profile[data-character="val"]{--portrait-x:48%;--portrait-y:29%;--portrait-scale:165%}
+.character-profile[data-character="rien"]{--portrait-x:52%;--portrait-y:28%;--portrait-scale:180%}
+.character-profile[data-character="albina"]{--portrait-x:60%;--portrait-y:37%;--portrait-scale:174%}
+.character-profile[data-character="ring"]{--portrait-y:28%;--portrait-scale:165%}
+.character-profile[data-character="san"]{--portrait-x:43%;--portrait-y:29%;--portrait-scale:157%}
+.character-profile[data-character="mat"]{--portrait-x:52%;--portrait-y:34%;--portrait-scale:171%}
+.character-profile[data-character="shi_faust"]{--portrait-x:31%;--portrait-y:59%;--portrait-scale:220%}
+.character-profile[data-character="lei"]{--portrait-x:42%;--portrait-y:29%;--portrait-scale:166%}
+.character-profile[data-character="dihui"]{--portrait-x:67%;--portrait-y:31%}
+.character-profile[data-character="ailan"]{--portrait-x:31%;--portrait-y:29%;--portrait-scale:179%}
+.character-profile[data-character="sinclair"]{--portrait-x:55%;--portrait-y:32%;--portrait-scale:156%}
+.character-profile[data-character="jia_qiu"]{--portrait-x:56%;--portrait-y:29%;--portrait-scale:171%}
+.character-profile[data-character="zilu"]{--portrait-x:30%;--portrait-y:38%;--portrait-scale:169%}
+.character-profile[data-character="rufo"]{--portrait-x:62%;--portrait-y:27%;--portrait-scale:167%}
+.character-profile[data-character="heathcliff"]{--portrait-x:30%;--portrait-y:29%;--portrait-scale:166%}
+.character-profile[data-character="verg"]{--portrait-x:35%;--portrait-y:29%;--portrait-scale:172%}
+.character-profile[data-character="card_ish"]{--portrait-x:65%;--portrait-y:29%;--portrait-scale:174%}
+.character-profile[data-character="yisang"]{--portrait-x:57%;--portrait-y:29%;--portrait-scale:180%}
+.character-profile[data-character="bamboo"]{--portrait-x:48%;--portrait-y:29%;--portrait-scale:175%}
+.character-profile[data-character="moses"]{--portrait-x:59%;--portrait-y:29%}
+.character-profile[data-character="tkt"]{--portrait-x:53%;--portrait-y:26%;--portrait-scale:165%}
+.character-profile[data-character="rean"]{--portrait-x:36%;--portrait-y:28%;--portrait-scale:186%}
+.character-profile[data-character="estelle"]{--portrait-x:52%;--portrait-y:43%;--portrait-scale:198%}
+.character-profile[data-character="leo"]{--portrait-x:48%;--portrait-y:33%;--portrait-scale:165%}
+.character-profile[data-character="iso"]{--portrait-x:51%;--portrait-y:34%;--portrait-scale:215%}
+.character-profile[data-character="sad"]{--portrait-x:33%;--portrait-y:29%;--portrait-scale:171%}
+.character-profile[data-character="fsfu"]{--portrait-x:29%;--portrait-y:25%;--portrait-scale:189%}
+.character-profile[data-character="fslu"]{--portrait-x:53%;--portrait-y:27%;--portrait-scale:173%}
+.character-profile[data-character="firefu"]{--portrait-scale:157%}
+.character-profile[data-character="lucio"]{--portrait-x:65%;--portrait-y:29%}
+.character-profile[data-character="teaflower"]{--portrait-x:47%;--portrait-y:38%;--portrait-scale:160%}
+.character-profile[data-character="spider"]{--portrait-x:43%;--portrait-y:28%;--portrait-scale:166%}
+.character-profile[data-character="lkd"]{--portrait-x:49%;--portrait-y:31%;--portrait-scale:159%}
+.character-profile[data-character="kira"]{--portrait-x:47%;--portrait-y:29%;--portrait-scale:158%}
+.character-profile[data-character="drunk"]{--portrait-x:52%;--portrait-scale:163%}
+.character-profile[data-character="xichn"]{--portrait-y:28%;--portrait-scale:163%}
+.character-profile[data-character="sora"]{--portrait-x:52%;--portrait-y:27%;--portrait-scale:174%}
+.character-profile[data-character="ren"]{--portrait-x:59%;--portrait-scale:178%}
 .character-profile-head p{margin:0;overflow-wrap:anywhere}
 .character-profile dl{margin:0;font-size:14px}
 .character-profile dt{margin-top:9px;font-weight:650}
 .character-profile dd{margin:2px 0 0;overflow-wrap:anywhere}
 .character-profile .profile-section+.profile-section{margin-top:16px;padding-top:4px;border-top:1px solid var(--line)}
 .character-profile .profile-ultimate-title{
-  display:inline-flex;align-items:center;gap:5px;padding:3px 8px 3px 6px;
-  background:#253b31;color:#f6e8c8;border:1px solid #6f633e;border-radius:3px;
-  font:700 13px/1.15 "Noto Serif TC",Georgia,serif;letter-spacing:.12em;
+  display:flex;align-items:baseline;gap:8px;margin:0;padding:0 0 9px;
+  border-bottom:1px solid #a488506e;color:#f6e8c8;
+  font:700 16px/1.15 "Noto Serif TC",Georgia,serif;letter-spacing:.16em;
 }
-.profile-ultimate-number{font:italic 600 23px/.95 Georgia,serif;letter-spacing:-.07em;color:#f5d78f}
+.character-profile .profile-ultimate-title::after{
+  content:'';align-self:center;margin-inline-start:auto;width:8px;height:8px;
+  border:1px solid #c3a16a;transform:rotate(45deg);
+}
+.profile-ultimate-number{font:italic 600 33px/.95 Georgia,serif;letter-spacing:-.07em;color:#f5d78f}
+.character-profile .profile-section.profile-ultimate{
+  padding:14px 16px;border:1px solid #8a744b;border-radius:7px;color:#eeeade;
+  background:radial-gradient(ellipse at 6% 0%,#384e38 0%,transparent 65%),linear-gradient(155deg,#21372a,#16261e);
+  box-shadow:inset 0 0 0 2px #15251c,inset 0 0 0 3px #a488502b;
+}
+.character-profile .profile-ultimate dl{margin-top:10px}
+.character-profile .profile-ultimate dt{
+  position:relative;margin:0;padding-inline-start:14px;color:#f3dca2;
+  font:700 15px/1.5 "Noto Serif TC",Georgia,serif;overflow-wrap:anywhere;
+}
+.character-profile .profile-ultimate dt::before{
+  content:'';position:absolute;inset-inline-start:2px;inset-block-start:.58em;
+  width:5px;height:5px;background:#c5a86c;transform:rotate(45deg);
+}
+.character-profile .profile-ultimate dt:not(:first-child){
+  margin-top:10px;padding-top:10px;border-top:1px solid #a488504f;
+}
+.character-profile .profile-ultimate dt:not(:first-child)::before{inset-block-start:calc(10px + .58em)}
+.character-profile .profile-ultimate dd{
+  margin:3px 0 0;padding-inline-start:14px;color:#e1e0d1;font-size:14px;line-height:1.65;line-break:strict;
+}
+@media(max-width:480px){
+  .character-profile .profile-section.profile-ultimate{padding:12px 11px}
+  .character-profile .profile-ultimate-title{font-size:15px}
+  .profile-ultimate-number{font-size:29px}
+}
 @media(max-width:480px){
   .character-profile-head{grid-template-columns:74px minmax(0,1fr);gap:10px}
   .character-profile-art{height:94px}
@@ -701,9 +782,9 @@ status:()=>intro('狀態與名詞','看清楚是改「點數」、改「受傷�
 function characterProfileCard(character){
   const {id,f,n,tag,art,summary,skills,terms,ultimates}=character;
   const definitions=entries=>`<dl>${entries.map(([name,description])=>`<dt>${esc(name)}</dt><dd>${esc(description)}</dd>`).join('')}</dl>`;
-  return `<article class="card character character-profile" data-character="${esc(id)}">
+  return `<article class="card character character-profile" data-character="${esc(id)}" data-faction="${esc(f)}">
     <div class="character-profile-head">
-      <img class="character-profile-art" src="${esc(art)}" alt="" loading="lazy" decoding="async">
+      <div class="character-profile-art"><img src="${esc(art)}" alt="" loading="lazy" decoding="async"></div>
       <div>
         <span class="label">${factionNames[f]}</span>
         ${tag?`<div class="character-title">${esc(tag)}</div>`:''}
@@ -714,7 +795,7 @@ function characterProfileCard(character){
       <summary>詳細技能</summary>
       <section class="profile-section"><h4>技能</h4>${definitions(skills)}</section>
       ${terms.length?`<section class="profile-section"><h4>專有名詞</h4>${definitions(terms)}</section>`:''}
-      ${ultimates.length?`<section class="profile-section"><h4 class="profile-ultimate-title" aria-label="25絕技"><span class="profile-ultimate-number">25</span>絕技</h4>${definitions(ultimates)}</section>`:''}
+      ${ultimates.length?`<section class="profile-section profile-ultimate"><h4 class="profile-ultimate-title" aria-label="25絕技"><span class="profile-ultimate-number">25</span>絕技</h4>${definitions(ultimates)}</section>`:''}
     </details>
   </article>`;
 }
