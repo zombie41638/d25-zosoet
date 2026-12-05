@@ -6839,7 +6839,7 @@ async function joinRoom(){if(roomConnecting)return;const c=readRoomCode('code');
   setRoomConnecting(true);
   try{await netJoin(seat)}
   catch(e){netClose();if(e.seatUnavailable)setGuestSeat(null);alert(e.message)}
-  finally{setRoomConnecting(false)}}
+  finally{setRoomConnecting(false);setJoinStatus()}}
 const teamRosterMinimum=(n,ban)=>n*(ban===false?3:4);
 const v3RosterOk=(f,n=2,ban)=>Object.keys(CHARS).filter(c=>!CHARS[c].hidden&&canDeploy(c)&&dwt(c)===1&&(!f||f[CHARS[c].f]!==false)).length>=teamRosterMinimum(n,ban);
 const v3RosterMessage=(n,ban)=>`至少需要 ${teamRosterMinimum(n,ban)} 名可上場的一格角色${ban===false?'':'，以供每人禁用一名後仍可選滿'}。請多啟用一些陣營。`;
@@ -7266,7 +7266,7 @@ function lobbyUI(){return`<main class="lobby-shell" id="lobbyShell" data-view="$
     <p id="roomCodeHint" class="lobby-hint">可自訂 2～16 個英文字母或數字，大小寫相同。</p>
   </form>
   <form class="lobby-panel" id="lobbyJoin" ${lobbyView==='join'?'':'hidden'} aria-label="加入朋友的房間" onsubmit="event.preventDefault();joinRoom()">
-    <h2>加入朋友的牌桌</h2><div class="lobby-join-form"><label for="code">房間代碼<input class="lobby-code-input" id="code" placeholder="輸入朋友的房間代碼" maxlength="16" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-describedby="joinCodeHint"></label><button type="submit" id="joinRoomBtn" class="pri">加入房間 →</button></div><p class="lobby-hint" id="joinCodeHint">向房主取得代碼，輸入後即可加入。</p>
+    <h2>加入朋友的牌桌</h2><div class="lobby-join-form"><label for="code">房間代碼<input class="lobby-code-input" id="code" placeholder="輸入朋友的房間代碼" maxlength="16" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-describedby="joinCodeHint"></label><button type="submit" id="joinRoomBtn" class="pri">加入房間 →</button></div><p class="lobby-hint" id="joinCodeHint" role="status">向房主取得代碼，輸入後即可加入。</p>
   </form></div>
   <footer class="lobby-table-edge"><span>♠ 進攻　♣ 干擾　♥ 回復　♦ 反擊</span><button type="button" class="lobby-test-entry" onclick="unlockTest()">單人測試區</button></footer>
   <div id="tbox" class="lobby-test-panel" style="display:none"><p class="lobby-hint">可直接在玩家下拉選單選擇木樁（100 血）。啟用禁用或組隊模式時，請在禁用結束後的選角頁選擇。</p><div class="row">${[0,1,2].map(i=>`<label for="tc${i}">玩家 ${i+1} 角色<select id="tc${i}"><option value="">隨機</option><option value="${TEST_DUMMY}">木樁（100 血）</option>${Object.keys(CHARS).filter(k=>!CHARS[k].v3only&&!CHARS[k].hidden).map(k=>`<option value="${k}">${CHARS[k].n}</option>`).join('')}</select></label>`).join('')}</div><button type="button" class="pri" onclick="startTest()">開始測試 →</button></div>
@@ -7429,10 +7429,12 @@ const newConnectionId=()=>Array.from(crypto.getRandomValues(new Uint8Array(16)),
 const validConnectionId=id=>typeof id==='string'&&/^[0-9a-f]{32}$/.test(id);
 const GUEST_SEAT_KEY='d25GuestSeat';
 const REJOIN_DELAYS=[0,1500,3000,6000];
-const CONNECT_TIMEOUT=12000;
+const SIGNAL_TIMEOUT=15000, CHANNEL_TIMEOUT=30000, SNAPSHOT_TIMEOUT=20000;
+const GUEST_PROBE_INTERVAL=8000, GUEST_PROBE_TIMEOUT=10000;
 const guestTokens=new Map();
 const guestPageId=newConnectionId();
 let roomId=null,guestSeat=null,guestRetryTimer=null,guestRetryCount=0,cancelGuestJoin=null,hostReconnectTimer=null;
+let guestWatchTimer=null,guestProbeTimer=null,guestPing=null,guestKeepAlive=false;
 
 function readGuestSeat(){
   try{
@@ -7456,8 +7458,39 @@ function showGuestConnection(message,canRetry=false){
   document.getElementById('roomReconnectButton').hidden=!canRetry;
   if(!dialog.open)dialog.showModal();
 }
+function setJoinStatus(message='向房主取得代碼，輸入後即可加入。'){
+  const hint=document.getElementById('joinCodeHint');
+  if(hint)hint.textContent=message;
+}
+function clearGuestProbe(){
+  clearTimeout(guestProbeTimer);guestProbeTimer=null;guestPing=null;
+}
+function probeGuestConnection(){
+  const cn=hostConn;
+  if(!cn||document.hidden||guestProbeTimer!==null)return;
+  if(!cn.open||!navigator.onLine||['failed','closed'].includes(cn.peerConnection?.iceConnectionState)){
+    closeGuestPeer();
+    scheduleGuestReconnect();
+    return;
+  }
+  if(guestKeepAlive||cn.peerConnection?.iceConnectionState==='disconnected'){
+    guestProbeTimer=setTimeout(()=>{
+      clearGuestProbe();
+      if(hostConn!==cn||document.hidden)return;
+      if(!guestKeepAlive&&cn.peerConnection?.iceConnectionState!=='disconnected')return;
+      closeGuestPeer();
+      scheduleGuestReconnect();
+    },GUEST_PROBE_TIMEOUT);
+    if(guestKeepAlive){
+      guestPing=newConnectionId();
+      cn.send({ping:guestPing});
+    }
+  }
+}
 function closeGuestPeer(){
   const client=peer;
+  clearInterval(guestWatchTimer);guestWatchTimer=null;
+  clearGuestProbe();guestKeepAlive=false;
   peer=null;
   hostConn=null;
   cancelGuestJoin?.();
@@ -7499,7 +7532,25 @@ function retryGuestSeat(){
   clearTimeout(guestRetryTimer);guestRetryTimer=null;guestRetryCount=0;
   scheduleGuestReconnect();
 }
-window.addEventListener('online',retryGuestSeat);
+function scheduleHostReconnect(client){
+  if(peer!==client||client.destroyed||!client.disconnected||!navigator.onLine||hostReconnectTimer!==null)return;
+  hostReconnectTimer=setTimeout(()=>{
+    hostReconnectTimer=null;
+    if(peer===client&&client.disconnected&&!client.destroyed&&navigator.onLine)client.reconnect();
+  },1500);
+}
+window.addEventListener('online',()=>{
+  if(isHost&&peer)scheduleHostReconnect(peer);
+  if(hostConn)probeGuestConnection();
+  else retryGuestSeat();
+});
+document.addEventListener('visibilitychange',()=>{
+  clearGuestProbe();
+  if(document.hidden)return;
+  if(isHost&&peer)scheduleHostReconnect(peer);
+  if(hostConn)probeGuestConnection();
+  else if(guestSeat&&guestRetryTimer===null&&guestRetryCount>=REJOIN_DELAYS.length)retryGuestSeat();
+});
 window.addEventListener('offline',()=>{
   if(!guestSeat||roomConnecting)return;
   clearTimeout(guestRetryTimer);guestRetryTimer=null;
@@ -7532,7 +7583,7 @@ function acceptGuestSeat(c,cn,seat){
   const index=room?.seats.findIndex(player=>player.id===seat.id);
   const draw=room?.d25Banner?.draw;
   cn.send(peerPacket({
-    roomId,full:store,hostTime:Date.now(),
+    roomId,full:store,hostTime:Date.now(),keepAlive:true,
     sunCards:index>=0?(hostSunCards[index]||[]).filter(card=>card.expires>=room.round):[],
     drunkSight:index>=0&&room.hands?wardenSightPacket(room,index):null,
     d25Seq:index>=0&&draw?(d25ClickWindows[draw.id+':'+index]?.seq||0):0
@@ -7548,6 +7599,7 @@ function receiveGuestPacket(c,cn,message){
     return;
   }
   if(!conns.includes(cn))return;
+  if(validConnectionId(message.ping)){cn.send({pong:message.ping});return}
   if(message.privateRequest){
     const request=message.privateRequest;
     if(request.type==='rematch'){
@@ -7569,24 +7621,16 @@ function netHost(c){
     const client=new Peer('d25-'+c);
     isHost=true;peer=client;roomId=newConnectionId();
     let opened=false;
-    const timeout=setTimeout(()=>reject(new Error('timeout')),CONNECT_TIMEOUT);
-    const reconnect=()=>{
-      if(peer!==client||client.destroyed||!client.disconnected||hostReconnectTimer!==null)return;
-      hostReconnectTimer=setTimeout(()=>{
-        hostReconnectTimer=null;
-        if(peer===client&&client.disconnected&&!client.destroyed)client.reconnect();
-      },1500);
-    };
+    const timeout=setTimeout(()=>reject(new Error('timeout')),SIGNAL_TIMEOUT);
     client.on('open',()=>{
       opened=true;
       clearTimeout(timeout);clearTimeout(hostReconnectTimer);hostReconnectTimer=null;
       resolve();
     });
     client.on('error',error=>{
-      if(opened)reconnect();
-      else{clearTimeout(timeout);reject(error)}
+      if(!opened){clearTimeout(timeout);reject(error)}
     });
-    client.on('disconnected',reconnect);
+    client.on('disconnected',()=>{if(opened)scheduleHostReconnect(client)});
     client.on('connection',cn=>{
       cn.on('data',message=>{if(peer===client)receiveGuestPacket(c,cn,message)});
       cn.on('close',()=>{
@@ -7603,29 +7647,42 @@ function netHost(c){
 }
 function netJoin(seat){
   return new Promise((resolve,reject)=>{
+    if(!navigator.onLine){reject(new Error('目前離線，請確認網路已連上後再試。'));return}
     if(typeof Peer!=='function'){reject(new Error('無法載入連線服務，請重整頁面後再試。'));return}
-    const client=new Peer();
+    const client=new Peer('d25-guest-'+newConnectionId());
     peer=client;
-    let ready=false;
+    let ready=false,timeout;
     const cancel=()=>fail(new Error('連線已取消。'));
-    const timeout=setTimeout(()=>fail(new Error('連線逾時，請確認房主仍在房間內後再試。')),CONNECT_TIMEOUT);
+    const stage=(status,limit,error)=>{
+      if(roomConnecting)setJoinStatus(status);
+      clearTimeout(timeout);
+      timeout=setTimeout(()=>fail(new Error(error)),limit);
+    };
     function finish(){
       clearTimeout(timeout);
       if(cancelGuestJoin===cancel)cancelGuestJoin=null;
     }
-    function fail(error){finish();reject(error)}
+    function fail(error){
+      if(cancelGuestJoin!==cancel)return;
+      finish();
+      reject(error);
+    }
     cancelGuestJoin=cancel;
+    stage('正在連線至配對伺服器…',SIGNAL_TIMEOUT,'配對伺服器回應逾時，請確認網路後再試。');
     client.on('error',error=>{
-      if(ready||peer!==client)return;
-      const message=error.type==='peer-unavailable'?'找不到房間，請確認代碼和房主是否仍在線上。':'無法連上房間，請稍後再試。';
+      if(peer!==client)return;
+      const message=error.type==='peer-unavailable'?'找不到房間，請確認代碼和房主是否仍在線上。':'配對連線中斷，請稍後再試。';
       fail(new Error(message));
     });
+    client.on('disconnected',()=>{if(peer===client)fail(new Error('與配對伺服器的連線中斷，請再試一次。'))});
     client.on('open',()=>{
       if(peer!==client||cancelGuestJoin!==cancel)return;
+      stage('正在與房主建立連線…',CHANNEL_TIMEOUT,'與房主建立連線逾時。確認房主在線後，可切換 Wi-Fi 或行動網路再試。');
       // 使用 BinaryPack 分段傳送完整牌局。
       const cn=client.connect('d25-'+seat.code,{serialization:'binary',reliable:true});
       cn.on('open',()=>{
         if(peer!==client||cancelGuestJoin!==cancel)return;
+        stage('已連上房主，正在同步房間資料…',SNAPSHOT_TIMEOUT,'同步房間資料逾時，請確認房主仍在房間內後再試。');
         setGuestSeat(seat);
         cn.send({seat:{...seat,pageId:guestPageId}});
       });
@@ -7639,13 +7696,16 @@ function netJoin(seat){
           }
           if(!message.full||!validConnectionId(message.roomId)||seat.roomId&&seat.roomId!==message.roomId)return;
           ready=true;hostConn=cn;uid=seat.id;
+          enter(seat.code,message);
           setGuestSeat({...seat,roomId:message.roomId});
           guestRetryCount=0;
-          enter(seat.code,message);
+          guestKeepAlive=message.keepAlive===true;
+          guestWatchTimer=setInterval(probeGuestConnection,GUEST_PROBE_INTERVAL);
           showGuestConnection('');
           finish();resolve();
           return;
         }
+        if(guestPing!==null&&message.pong===guestPing){clearGuestProbe();return}
         if(Number.isFinite(message.hostTime))hostClockOffset=message.hostTime-Date.now();
         if(message.privateData){handlePrivateData(message.privateData);return}
         if(typeof message.p==='string'){store[message.p]=message.d;notify(message.p)}
@@ -7658,6 +7718,7 @@ function netJoin(seat){
       };
       cn.on('error',disconnect);
       cn.on('close',disconnect);
+      cn.on('iceStateChanged',state=>{if(ready&&state==='disconnected'&&hostConn===cn)probeGuestConnection()});
     });
   });
 }
