@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' https://api.github.com; img-src 'self'; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'; form-action 'self'">
+  <title>戰鬥特效編輯器｜決鬥25點</title>
+  <link rel="stylesheet" href="editor.css?v=1">
+  <script src="../../js/combat-effects.js?v=2" defer></script>
+  <script src="editor.js?v=2" defer></script>
+</head>
+<body>
+  <main>
+    <header class="page-header">
+      <div><a href="../../duel25.html">決鬥25點</a><h1>戰鬥特效編輯器</h1></div>
+      <div class="actions">
+        <button type="button" id="reload">讀取發布版</button>
+        <button type="button" id="import">匯入 JSON</button>
+        <input type="file" id="import-file" accept=".json,application/json" hidden>
+        <button type="button" id="export">匯出 JSON</button>
+        <button type="button" id="publish" class="primary">發布到遊戲</button>
+      </div>
+    </header>
+    <div id="status" class="notice" role="status"></div>
+
+    <section class="panel scene-panel" aria-labelledby="scene-title">
+      <div class="scene-fields">
+        <label>角色<select id="character"></select></label>
+        <label id="scene-title">觸發條件<select id="scene"></select></label>
+        <label>試播站位<select id="side"><option value="left">出招者在左</option><option value="right">出招者在右</option></select></label>
+        <button type="button" id="preview" class="accent">儲存並回遊戲試播</button>
+      </div>
+      <div class="timeline" id="timeline" aria-label="播放時間軸"></div>
+      <p class="hint">拖曳時間軸上的標記，或在下方輸入精確時間。</p>
+    </section>
+
+    <div class="tracks">
+      <section class="panel" aria-labelledby="art-title">
+        <h2 id="art-title">動畫</h2>
+        <label>替換素材
+          <input id="art" list="art-assets" placeholder="留空使用遊戲原版動畫" maxlength="200">
+        </label>
+        <datalist id="art-assets">
+          <option value="assets/images/characters/val/disposal.gif">
+          <option value="assets/images/characters/mat/counter.gif">
+          <option value="assets/images/characters/mat/counter-2x.webp">
+        </datalist>
+        <div class="fields">
+          <label>開始延遲（毫秒）<input id="artAt" type="number" min="0" max="5000" step="1"></label>
+          <label>替換素材比例（%）<input id="artScale" type="number" min="25" max="250" step="1"></label>
+        </div>
+        <p class="hint">素材須先上傳到遊戲 repo 的 <code>assets/images/</code>。替換動畫時會使用基本擊退，也可用關鍵幀自訂路徑。</p>
+      </section>
+      <section class="panel" aria-labelledby="sound-title">
+        <h2 id="sound-title">音效</h2>
+        <label>替換素材
+          <input id="sound" list="sound-assets" placeholder="留空使用遊戲原版音效" maxlength="200">
+        </label>
+        <datalist id="sound-assets">
+          <option value="assets/audio/sfx/characters/val_disposal.mp3">
+          <option value="assets/audio/sfx/characters/val_disposal_paced.mp3">
+          <option value="assets/audio/sfx/characters/mat_counter.mp3">
+        </datalist>
+        <div class="fields">
+          <label>相對動畫開始（毫秒）<input id="soundAt" type="number" min="0" step="1"></label>
+          <label>音量（%）<input id="volume" type="number" min="0" max="100" step="1"></label>
+        </div>
+        <label class="check"><input type="checkbox" id="mute">將這個觸發條件靜音</label>
+      </section>
+    </div>
+
+    <section class="panel" aria-labelledby="motion-title">
+      <div class="section-title"><h2 id="motion-title">目標位移</h2><button type="button" id="reset">還原此特效</button></div>
+      <div class="fields">
+        <label>移動方式<select id="motion"><option value="native">原版路徑</option><option value="keyframes">自訂關鍵幀</option></select></label>
+        <label id="push-field">原版擊退倍率（%）<input id="push" type="number" min="0" max="200" step="1"></label>
+      </div>
+      <div id="keyframe-editor" hidden>
+        <p class="hint">位移以目標立繪寬度的百分比計算。水平正值使目標遠離出招者，垂直負值使目標往上。動畫結束時會回到原位。</p>
+        <div id="keyframes"></div>
+        <button type="button" id="add-frame">新增關鍵幀</button>
+      </div>
+    </section>
+  </main>
+
+  <dialog id="publish-dialog" aria-labelledby="publish-title">
+    <form id="publish-form">
+      <h2 id="publish-title">發布特效設定</h2>
+      <p>設定會提交至 <code>zombie41638/d25-zosoet</code> 的 <code>main</code>。GitHub Pages 部署完成後，新開的房間會載入新版。</p>
+      <label>GitHub 權杖
+        <input id="token" type="password" autocomplete="off" required spellcheck="false" placeholder="Fine-grained personal access token">
+      </label>
+      <p class="hint">權杖須能寫入此 repo 的 Contents。只在本次請求使用。</p>
+      <p id="publish-status" role="status"></p>
+      <div class="actions">
+        <button type="button" id="cancel-publish">取消</button>
+        <button type="submit" id="confirm-publish" class="primary">確認發布</button>
+      </div>
+    </form>
+  </dialog>
+</body>
+</html>
