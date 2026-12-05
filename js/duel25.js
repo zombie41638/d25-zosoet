@@ -833,6 +833,7 @@ const SORA_CHANGE_SOUND='assets/audio/sfx/characters/change_sora.mp3';
 const soraPressureName=s=>soraStrongPressure(s)?'強烈的壓迫感':'壓迫感';
 const SORA_ULTIMATE='聆聽一切 希冀一切 用這雙手完成一切';
 const SORA_ERASE='代行：抹殺-本望';
+const SORA_STANCE_ROUNDS=2;
 const SORA_STANCE_STRONG=3;
 const soraStanceThreshold=(hp,max)=>hp>0&&tidyHp(hp)<=tidyHp(max*2/5);
 function recordSoraStanceHealth(s,hp,max){
@@ -847,9 +848,9 @@ function unlockSoraEgo(s,r,i,log,soundCues){
 }
 const SORA_ACTIVES={
   erase:{n:SORA_ERASE,desc:'壓迫感滿5層時，對目前對手連擊5次，每擊基礎1點。清除自身壓迫感與業。',can:(r,i,s)=>s.soraEgo&&soraPressureCount(s)>=SORA_PRESSURE_CAP,fx:(r,i)=>runSoraStrike(r,i,false)},
-  stance:{n:'抹殺姿態',desc:'生命曾降至上限40%或以下後可用，每場一次。持續3次參戰，強壯3，禁止打出指令牌，每回合增加1層業並對對手造成1點固定傷害。',can:(r,i,s)=>!s.soraStanceUsed&&(s.soraStanceUnlocked||soraStanceThreshold(r.hp[i],characterMaxHp(r,i,'sora',s))),fx:(r,i,s)=>{
+  stance:{n:'抹殺姿態',desc:`生命曾降至上限40%或以下後可用，每場一次。持續${SORA_STANCE_ROUNDS}個參戰回合，強壯3，禁止打出指令牌，每回合增加1層業並對對手造成1點固定傷害。`,can:(r,i,s)=>!s.soraStanceUsed&&(s.soraStanceUnlocked||soraStanceThreshold(r.hp[i],characterMaxHp(r,i,'sora',s))),fx:(r,i,s)=>{
     s.soraStanceUsed=1;
-    s.soraStance=3;
+    s.soraStance=SORA_STANCE_ROUNDS;
   }}
 };
 function soraActive(r,i,key){
@@ -894,7 +895,7 @@ function autoWardenCards(r,targets,extra){
   return targets.map(target=>({target,card:pool.splice(Math.floor(Math.random()*pool.length),1)[0]||null}));
 }
 CHARS.sora={n:'空',t:'食指子輩・代行者',f:'bus',d25Bgm:'sora',
-  d:'【Limbus陣營】沿用里恩的指令牌、指令加護、解放與業【福爾圖娜】。達到解放二階時自動解放E.G.O.，此後每次造成傷害獲得1層壓迫感，上限5層。達5層可發動【代行：抹殺-本望】。生命曾降至最大生命的40%或以下（例如最大生命25時，剩10點即達條件），即可解鎖【抹殺姿態】，回血後仍可手動開啟。持續3個參戰回合並獲得3層強壯。姿態每回合造成的1點固定傷害也會在E.G.O.解放後累積壓迫感。隊伍有存活的里恩時，成功完成指令額外回復5理智；空倒下時，里恩獲得2層指令加護，已滿則獲得1層守護。',
+  d:`【Limbus陣營】沿用里恩的指令牌、指令加護、解放與業【福爾圖娜】。達到解放二階時自動解放E.G.O.，此後每次造成傷害獲得1層壓迫感，上限5層。達5層可發動【代行：抹殺-本望】。生命曾降至最大生命的40%或以下（例如最大生命25時，剩10點即達條件），即可解鎖【抹殺姿態】，回血後仍可手動開啟。持續${SORA_STANCE_ROUNDS}個參戰回合並獲得3層強壯。姿態每回合造成的1點固定傷害也會在E.G.O.解放後累積壓迫感。隊伍有存活的里恩時，成功完成指令額外回復5理智；空倒下時，里恩獲得2層指令加護，已滿則獲得1層守護。`,
   d25Skills:[
     {id:1,name:SORA_ULTIMATE,type:'進攻型',desc:'對所有敵人造成基礎2點傷害，連擊5次，自身解放前進1階。',instantFx:(r,i)=>runSoraStrike(r,i,true)},
     {id:2,name:'強烈的壓迫感',type:'輔助型',desc:`解放E.G.O.後，〔壓迫感〕變為〔強烈的壓迫感〕，上限${SORA_PRESSURE_CAP}層，每層給予2層強壯。每隔一回合自動獲得1層〔強烈的壓迫感〕。`,instantFx:(r,i)=>{
