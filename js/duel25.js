@@ -1412,7 +1412,8 @@ const baseImgK=k=>k==='heathcliff'&&room&&((room.chars&&room.st&&room.chars.some
 const imgK=(k,s,hp)=>k==='tkt'?(hp<10?'tkt3':hp<20?'tkt2':'tkt'):k==='rien'?(s||room?.st?.[room.chars?.indexOf('rien')])?.repUsed?'rien3':'rien':k==='albina'?albinaFascia(s||room?.st?.[room.chars?.indexOf('albina')]||{})?'albina2':'albina':k==='sora'?(s||room?.st?.[room.chars?.indexOf('sora')])?.soraEgo?'sora2':'sora':k==='spider'?spiderArt(s||room?.st?.[room.chars?.indexOf('spider')]):k==='warden'?((s||room?.st?.[1])?.wardenStage>=2?'warden2':'warden'):k==='kira'?kiraArt(s||room?.st?.[room.chars?.indexOf('kira')]):k==='firefu'?firefuArt(s||room?.st?.[room.chars?.indexOf('firefu')]):k==='lucio'?(s||room?.st?.[room.chars?.indexOf('lucio')])?.lucio25?'lucio2':'lucio':baseImgK(k);
 function rollIshExtra(s0,round){s0.ishExtra=rnd(['S','C','H','D'].filter(s=>s!==s0.ishSet));s0.ishExtraRound=round}
 const charArtDir=k=>`assets/images/characters/${({spider1:'spider',spider2:'spider',spider3:'spider',warden2:'warden',kira1:'kira',kira3:'kira',heathcliff2:'heathcliff',rouge2:'rouge',rufo2:'rufo',verg2:'verg',firefu1:'firefu',firefu2:'firefu',firefu3:'firefu',lucio2:'lucio',sora2:'sora',albina2:'albina'})[k]||k}`;
-const charArtSrc=(k,pos)=>['tkt','tkt2','tkt3'].includes(k)?`assets/images/characters/tkt/char_tkt_${pos||'left'}${k==='tkt3'?'3':k==='tkt2'?'':'1'}.gif`:['rien','rien2','rien3'].includes(k)?`assets/images/characters/rien/char_rien_${pos||'left'}${k==='rien'?1:k.at(-1)}.gif?v=2`:k==='fsfu'||k==='fslu'?`assets/images/characters/${k}/char_${k}_${pos||'left'}1.gif`:['ren','xichun','drunk','lucio','sora','sora2','teaflower','mat','card_ish','val'].includes(k)?`${charArtDir(k)}/char_${k}_${pos||'left'}.gif${k==='sora2'?'?v=animated':''}`:['albina','albina2'].includes(k)?`${charArtDir(k)}/char_${k}_${pos||'left'}.png`:/^spider[123]?$/.test(k)?`${charArtDir(k)}/char_spider_${pos||'left'}${k==='spider3'?3:k==='spider2'?2:1}.${k==='spider3'?'gif':'png'}`:k==='warden2'?'assets/images/characters/warden/2.gif':k==='warden'?'assets/images/characters/warden/The_Warden_Idle_Animation.gif':/^kira[13]?$/.test(k)?`${charArtDir(k)}/char_kira_${pos||'left'}${k==='kira3'?'3.png':'1.gif'}`:k==='lkd'?`${charArtDir(k)}/char_lkd_${pos||'left'}1.gif`:k==='sad'?`${charArtDir(k)}/char_sad_${pos||'left'}1.gif`:k==='firefu1'?`${charArtDir(k)}/char_firefu1_${pos||'left'}.gif`:`${charArtDir(k)}/char_${k}${pos&&k!=='test'&&k!==TEST_DUMMY?'_'+pos:''}.png`;
+const charArtSrc=(k,pos)=>['tkt','tkt2','tkt3'].includes(k)?`assets/images/characters/tkt/char_tkt_${pos||'left'}${k==='tkt3'?'3':k==='tkt2'?'':'1'}.webp`:['rien','rien2','rien3'].includes(k)?`assets/images/characters/rien/char_rien_${pos||'left'}${k==='rien'?1:k.at(-1)}.webp?v=2`:k==='fsfu'||k==='fslu'?`assets/images/characters/${k}/char_${k}_${pos||'left'}1.webp`:['ren','xichun','drunk','lucio','sora','sora2','teaflower','mat','card_ish','val'].includes(k)?`${charArtDir(k)}/char_${k}_${pos||'left'}.webp${k==='sora2'?'?v=animated':''}`:['albina','albina2'].includes(k)?`${charArtDir(k)}/char_${k}_${pos||'left'}.png`:/^spider[123]?$/.test(k)?`${charArtDir(k)}/char_spider_${pos||'left'}${k==='spider3'?3:k==='spider2'?2:1}.${k==='spider3'?'webp':'png'}`:k==='warden2'?'assets/images/characters/warden/2.webp':k==='warden'?'assets/images/characters/warden/The_Warden_Idle_Animation.webp':/^kira[13]?$/.test(k)?`${charArtDir(k)}/char_kira_${pos||'left'}${k==='kira3'?'3.png':'1.webp'}`:k==='lkd'?`${charArtDir(k)}/char_lkd_${pos||'left'}1.webp`:k==='sad'?`${charArtDir(k)}/char_sad_${pos||'left'}1.webp`:k==='firefu1'?`${charArtDir(k)}/char_firefu1_${pos||'left'}.webp`:`${charArtDir(k)}/char_${k}${pos&&k!=='test'&&k!==TEST_DUMMY?'_'+pos:''}.png`;
+const charCardSrc=(k,pos)=>charArtSrc(k,pos).replace('.webp','-card.webp');
 const isPvz=c=>!!(CHARS[c]&&CHARS[c].f==='pvz');
 const canDeploy=c=>!!CHARS[c]&&!isPvz(c);
 function rufoGroupFactor(r,i){if(!r.team)return 2;const targets=r.cfg.boss?(i===1?[0,2]:[1]):r.seats.map((_,j)=>j).filter(j=>j!==i),alive=targets.reduce((n,j)=>n+r.team[j].filter((m,k)=>canDeploy(m.c)&&(k===r.act[j]?r.hp[j]>0:!m.dead&&m.hp>0)).length,r.cfg.warden&&i!==1?wardenCandleAlive(r).length:0);return alive>=2?1:2}
@@ -1453,9 +1454,9 @@ function pickRandomCharacter(){
 }
 const randomPickUI=s=>`<div class="row"><button type="button" onclick="pickRandomCharacter()" ${randomPickOptions(s).length?'':'disabled'}>🎲 隨機角色</button></div>`;
 const characterTitleUI=c=>c?.t?`<span class="character-title">${esc(c.t)}</span>`:'';
-function bossDraftUI(s){const D=room.draft,nm=room.seats.map(p=>esc(p.name)),step=D.step||0,cur=D.order[step],mine=s===cur,taken=D.picks.flat(),done=step>=D.order.length,opts=draftRoster(room).filter(c=>(!room.cfg.factions||room.cfg.factions[CHARS[c].f]!==false)).map(c=>{const locked=taken.includes(c),ok=mine&&!done&&bossDraftCanPick(D,c,cur),status=locked?'已選':isPvz(c)?cur===1?'Boss後備植物（最多2名）':'挑戰者僅1槽':cur===1?'Boss可選':'挑戰者首發';return `<button class="draft-option ${locked?'picked':''}" ${ok?'':'disabled'} onclick="pickBossChar('${c}')" title="${esc(CHARS[c].d)}"><div class="draft-art"><img src="${charArtSrc(imgK(c),'left')}" data-k="${imgK(c)}" data-p="left" data-s="0" onerror="imgFb(this)"></div><div class="draft-card-info">${characterTitleUI(CHARS[c])}<span class="draft-card-name">${esc(CHARS[c].n)}</span><div class="draft-card-tag"><span class="draft-badge">${esc(FAC[CHARS[c].f]||'其他')}陣營</span><span class="draft-badge">${status}</span></div><span class="draft-desc">${esc(CHARS[c].d)}</span></div></button>`}).join(''),order=D.order.map((x,k)=>`<span class="chip ${k===step?'cmd':''}">${k+1}. ${nm[x]}</span>`).join('');return `<div class="box draft-box"><div class="draft-head"><div><div class="draft-title">Boss 挑戰賽選角</div><div class="mut">挑戰者（1槽）→ Boss（3槽）→ 挑戰者（1槽）→ Boss 選滿3槽</div><div class="draft-order">${order}</div></div><div class="draft-turn">${done?'選角完成，準備開戰':mine?'👉 輪到你選角':'等待 '+nm[cur]+' 選角'}</div></div><div class="draft-teams">${room.seats.map((p,i)=>`<section class="draft-team ${i===cur&&!done?'active':''}"><div class="draft-team-name"><span>${i===1?'Boss':'挑戰者'}：${esc(p.name)}${i===s?'（你）':''}</span><span class="mut">已選 ${bossDraftUsed(D,i)}/${i===1?3:1} 槽　${i===1?'PVZ '+D.picks[i].filter(isPvz).length+'/2':''}</span></div><div class="draft-team-slots">${D.picks[i].map(c=>`<div class="draft-pick"><img src="${charArtSrc(imgK(c),'left')}" data-k="${imgK(c)}" data-p="left" data-s="0" onerror="imgFb(this)"><div class="draft-pick-name">${esc(CHARS[c].n)}<span class="draft-pick-role">${isPvz(c)?'後備植物':i===1?'Boss':'挑戰者'}</span></div></div>`).join('')||'<div class="draft-empty">尚未選擇角色</div>'}</div></section>`).join('')}</div><div class="draft-section-title"><span>選擇角色</span><span class="mut">挑戰者固定1槽；Boss可將植物作為後備，最多2名</span></div>${randomPickUI(s)}<div class="draft-grid">${opts}</div></div>`}
+function bossDraftUI(s){const D=room.draft,nm=room.seats.map(p=>esc(p.name)),step=D.step||0,cur=D.order[step],mine=s===cur,taken=D.picks.flat(),done=step>=D.order.length,opts=draftRoster(room).filter(c=>(!room.cfg.factions||room.cfg.factions[CHARS[c].f]!==false)).map(c=>{const locked=taken.includes(c),ok=mine&&!done&&bossDraftCanPick(D,c,cur),status=locked?'已選':isPvz(c)?cur===1?'Boss後備植物（最多2名）':'挑戰者僅1槽':cur===1?'Boss可選':'挑戰者首發';return `<button class="draft-option ${locked?'picked':''}" ${ok?'':'disabled'} onclick="pickBossChar('${c}')" title="${esc(CHARS[c].d)}"><div class="draft-art"><img loading="lazy" decoding="async" src="${charCardSrc(imgK(c),'left')}" data-k="${imgK(c)}" data-p="left" data-s="0" onerror="imgFb(this)"></div><div class="draft-card-info">${characterTitleUI(CHARS[c])}<span class="draft-card-name">${esc(CHARS[c].n)}</span><div class="draft-card-tag"><span class="draft-badge">${esc(FAC[CHARS[c].f]||'其他')}陣營</span><span class="draft-badge">${status}</span></div><span class="draft-desc">${esc(CHARS[c].d)}</span></div></button>`}).join(''),order=D.order.map((x,k)=>`<span class="chip ${k===step?'cmd':''}">${k+1}. ${nm[x]}</span>`).join('');return `<div class="box draft-box"><div class="draft-head"><div><div class="draft-title">Boss 挑戰賽選角</div><div class="mut">挑戰者（1槽）→ Boss（3槽）→ 挑戰者（1槽）→ Boss 選滿3槽</div><div class="draft-order">${order}</div></div><div class="draft-turn">${done?'選角完成，準備開戰':mine?'👉 輪到你選角':'等待 '+nm[cur]+' 選角'}</div></div><div class="draft-teams">${room.seats.map((p,i)=>`<section class="draft-team ${i===cur&&!done?'active':''}"><div class="draft-team-name"><span>${i===1?'Boss':'挑戰者'}：${esc(p.name)}${i===s?'（你）':''}</span><span class="mut">已選 ${bossDraftUsed(D,i)}/${i===1?3:1} 槽　${i===1?'PVZ '+D.picks[i].filter(isPvz).length+'/2':''}</span></div><div class="draft-team-slots">${D.picks[i].map(c=>`<div class="draft-pick"><img loading="lazy" decoding="async" src="${charCardSrc(imgK(c),'left')}" data-k="${imgK(c)}" data-p="left" data-s="0" onerror="imgFb(this)"><div class="draft-pick-name">${esc(CHARS[c].n)}<span class="draft-pick-role">${isPvz(c)?'後備植物':i===1?'Boss':'挑戰者'}</span></div></div>`).join('')||'<div class="draft-empty">尚未選擇角色</div>'}</div></section>`).join('')}</div><div class="draft-section-title"><span>選擇角色</span><span class="mut">挑戰者固定1槽；Boss可將植物作為後備，最多2名</span></div>${randomPickUI(s)}<div class="draft-grid">${opts}</div></div>`}
 function pickBossChar(c){const D=room.draft,step=D.step||0,s=rd(),cur=D.order[step];if(s!==cur||!bossDraftCanPick(D,c,s))return;db.doc(`rooms/${code}/moves/d${room.roundBase}_${step}_${s}`).set({char:c})}
-function draftUI(s){if(room.cfg.boss)return bossDraftUI(s);const D=room.draft,nm=room.seats.map(p=>esc(p.name)),taken=D.picks.flat(),step=D.step||0,cur=D.order[step%D.order.length],done=D.picks.every((_,x)=>dfull(D,x)),mine=s===cur,available=c=>draftCharVisible(c,room)&&singleSlotDraftAllowed(room,c)&&!(room.bans||[]).includes(c)&&(!room.cfg.factions||room.cfg.factions[CHARS[c].f]!==false),charArt=c=>`<img src="${charArtSrc(imgK(c),'left')}" data-k="${imgK(c)}" data-p="left" data-s="0" onerror="imgFb(this)" alt="${esc(CHARS[c].n)}">`;
+function draftUI(s){if(room.cfg.boss)return bossDraftUI(s);const D=room.draft,nm=room.seats.map(p=>esc(p.name)),taken=D.picks.flat(),step=D.step||0,cur=D.order[step%D.order.length],done=D.picks.every((_,x)=>dfull(D,x)),mine=s===cur,available=c=>draftCharVisible(c,room)&&singleSlotDraftAllowed(room,c)&&!(room.bans||[]).includes(c)&&(!room.cfg.factions||room.cfg.factions[CHARS[c].f]!==false),charArt=c=>`<img loading="lazy" decoding="async" src="${charCardSrc(imgK(c),'left')}" data-k="${imgK(c)}" data-p="left" data-s="0" onerror="imgFb(this)" alt="${esc(CHARS[c].n)}">`;
   const ord=D.order.map((x,k)=>`<span class="chip ${k===step%D.order.length?'cmd':''}">${k+1}. ${nm[x]}</span>`).join('');
   const teams=D.picks.map((_,i)=>`<section class="draft-team ${i===cur&&!done?'active':''}"><div class="draft-team-name"><span>${nm[i]}${i===s?'（你）':''}</span><span class="mut">已選 ${dwtSum(D,i)}/3 槽　PVZ ${D.picks[i].filter(isPvz).length}/2</span></div><div class="draft-team-slots">${D.picks[i].map(c=>{const role=isPvz(c)?'後備植物':c==='leo'?'首發・佔滿3槽':D.picks[i].findIndex(x=>canDeploy(x))===D.picks[i].indexOf(c)?'首發':'後備';return`<div class="draft-pick">${charArt(c)}<div class="draft-pick-name">${esc(CHARS[c].n)}<span class="draft-pick-role">${role}</span></div></div>`}).join('')||'<div class="draft-empty">尚未選擇角色</div>'}</div></section>`).join('');
   const options=draftRoster(room).filter(available).map(c=>{const t=taken.includes(c),pvzFull=isPvz(c)&&D.picks[cur].filter(isPvz).length>=2,canPick=mine&&!done&&draftCanPick(D,c,cur),slots=dwt(c),status=t?'已選':pvzFull?'PVZ最多2名':slots>3-dwtSum(D,cur)?`需 ${slots} 槽`:`佔用 ${slots} 槽`;return`<button class="draft-option ${t?'picked':''}" ${canPick?'':'disabled'} onclick="pickChar('${c}')" title="${esc(CHARS[c].d)}"><div class="draft-art">${charArt(c)}</div><div class="draft-card-info">${characterTitleUI(CHARS[c])}<span class="draft-card-name">${esc(CHARS[c].n)}</span><div class="draft-card-tag"><span class="draft-badge">${esc(FAC[CHARS[c].f]||'其他')}陣營</span><span class="draft-badge">${status}</span></div><span class="draft-desc">${esc(CHARS[c].d)}</span></div>${t?'<span class="draft-picked-label">已選取</span>':''}</button>`}).join('');
@@ -1812,7 +1813,7 @@ function finishWardenRewrite(r,now=Date.now()){
   delete r.wardenRewrite;if(r.cfg.time)r.deadline=now+r.cfg.time*1000;return syncWardenState(r);
 }
 const wardenImagePreloads=new Map();
-function preloadWardenStage(stage){if(stage===3)for(const key of Object.keys(WARDEN_FINAL_VOICE_MS))preloadWardenCue(WARDEN_SOUND[key]);const Img=window.Image;if(!Img)return;const s=WARDEN_STAGES[stage];for(const src of [...(stage===1?[...Object.values(WARDEN_PASSIVE_ART),...WARDEN_CONTINUE.images]:[]),...(stage===2?[WARDEN_FINAL.dead,...Object.values(WARDEN_BOON_ART)]:[]),s.bg,charArtSrc(stage===1?'warden':'warden2'),WARDEN_NAIL.src,...(stage===3?[WARDEN_FINAL.lux,WARDEN_FINAL.frame,WARDEN_JUDGMENT.cross]:[])]){if(wardenImagePreloads.has(src))continue;const img=new Img();img.decoding='async';img.src=src;wardenImagePreloads.set(src,img)}}
+function preloadWardenStage(stage){if(stage===3)for(const key of Object.keys(WARDEN_FINAL_VOICE_MS))preloadWardenCue(WARDEN_SOUND[key]);const s=WARDEN_STAGES[stage];for(const src of [...(stage===1?[...Object.values(WARDEN_PASSIVE_ART),...WARDEN_CONTINUE.images]:[]),...(stage===2?[WARDEN_FINAL.dead,...Object.values(WARDEN_BOON_ART)]:[]),s.bg,charArtSrc(stage===1?'warden':'warden2'),WARDEN_NAIL.src,...(stage===3?[WARDEN_FINAL.lux,WARDEN_FINAL.frame,WARDEN_JUDGMENT.cross]:[])]){preloadCombatImage(src,wardenImagePreloads)}}
 const wardenCanContinue=r=>!!(r?.cfg.warden&&r.chars?.[1]==='warden'&&wardenStage(r)<3);
 const wardenSeatAlive=(r,i)=>i===1&&wardenEndingPending(r)&&!wardenEndingCorpse(r)||r.hp[i]>0||i===1&&wardenCanContinue(r)&&!!r.st[1].wardenBroken;
 function offerWardenContinue(r){
@@ -2117,10 +2118,10 @@ function advanceWardenJudgment(r,now=Date.now()){if(!wardenJudgmentPending(r))re
   if(J.phase==='rise'&&now>=J.endsAt){J.phase='done';r.timeTargets=[...J.timeTargets];r.round++;hostSunCards=Object.fromEntries(Object.entries(hostSunCards).map(([i,a])=>[i,a.filter(x=>x.expires>=r.round)]));r.status='playing';r.phase='play';r.winner=null;r.pair=wardenParticipants(r);r.spin=null;r.pend=[];enforceWardenHands(r);r=resumeWardenRound(r)}return r;
 }
 function pickChar(c){const D=room.draft,step=D.step||0,s=rd(),cur=D.order[step%D.order.length];if(s!==cur||!draftCanPick(D,c,s))return;db.doc(`rooms/${code}/moves/d${room.roundBase}_${step}_${s}`).set({char:c})}
-function banUI(s){const B=room.ban,step=B.step||0,cur=B.order[step],mine=s===cur,chosen=B.picks.filter(Boolean),nm=room.seats.map(p=>esc(p.name)),order=B.order.map((x,k)=>`<span class="chip ${k===step?'cmd':''}">${k+1}. ${nm[x]}</span>`).join(''),available=c=>canBanChar(room,c),cards=Object.keys(CHARS).filter(available).map(c=>`<button class="draft-option" ${mine?'':'disabled'} onclick="banChar('${c}')" title="${esc(CHARS[c].d)}"><div class="draft-art"><img src="${charArtSrc(imgK(c),'left')}" data-k="${imgK(c)}" data-p="left" data-s="0" onerror="imgFb(this)" alt="${esc(CHARS[c].n)}"></div><div class="draft-card-info">${characterTitleUI(CHARS[c])}<span class="draft-card-name">${esc(CHARS[c].n)}</span><div class="draft-card-tag"><span class="draft-badge">${esc(FAC[CHARS[c].f]||'其他')}陣營</span><span class="draft-badge">可禁用</span></div><span class="draft-desc">${esc(CHARS[c].d)}</span></div></button>`).join('');return`<div class="box draft-box"><div class="draft-head"><div><div class="draft-title">${room.cfg.v3?(room.cfg.n===3?'3v3v3 ':'3v3 '):''}角色禁用</div><div class="mut">每位玩家各禁用一名角色，順序隨機；禁用角色本局全場都不能選</div><div class="draft-order">${order}</div></div><div class="draft-turn">${mine?'👉 輪到你選擇禁用角色':'等待 '+nm[cur]+' 禁用角色'}</div></div><div class="draft-teams">${room.seats.map((p,i)=>`<section class="draft-team ${i===cur?'active':''}"><div class="draft-team-name"><span>${esc(p.name)}${i===s?'（你）':''}</span></div><div class="draft-team-slots">${B.picks[i]?`<div class="draft-pick"><img src="${charArtSrc(imgK(B.picks[i]),'left')}" data-k="${imgK(B.picks[i])}" data-p="left" data-s="0" onerror="imgFb(this)"><div class="draft-pick-name">${esc(CHARS[B.picks[i]].n)}<span class="draft-pick-role">已禁用</span></div></div>`:'<div class="draft-empty">尚未選擇</div>'}</div></section>`).join('')}</div><div class="draft-section-title"><span>選擇要禁用的角色</span><span class="mut">禁用名單：${chosen.map(c=>esc(CHARS[c].n)).join('、')||'尚無'}</span></div><div class="draft-grid">${cards}</div></div>`}
+function banUI(s){const B=room.ban,step=B.step||0,cur=B.order[step],mine=s===cur,chosen=B.picks.filter(Boolean),nm=room.seats.map(p=>esc(p.name)),order=B.order.map((x,k)=>`<span class="chip ${k===step?'cmd':''}">${k+1}. ${nm[x]}</span>`).join(''),available=c=>canBanChar(room,c),cards=Object.keys(CHARS).filter(available).map(c=>`<button class="draft-option" ${mine?'':'disabled'} onclick="banChar('${c}')" title="${esc(CHARS[c].d)}"><div class="draft-art"><img loading="lazy" decoding="async" src="${charCardSrc(imgK(c),'left')}" data-k="${imgK(c)}" data-p="left" data-s="0" onerror="imgFb(this)" alt="${esc(CHARS[c].n)}"></div><div class="draft-card-info">${characterTitleUI(CHARS[c])}<span class="draft-card-name">${esc(CHARS[c].n)}</span><div class="draft-card-tag"><span class="draft-badge">${esc(FAC[CHARS[c].f]||'其他')}陣營</span><span class="draft-badge">可禁用</span></div><span class="draft-desc">${esc(CHARS[c].d)}</span></div></button>`).join('');return`<div class="box draft-box"><div class="draft-head"><div><div class="draft-title">${room.cfg.v3?(room.cfg.n===3?'3v3v3 ':'3v3 '):''}角色禁用</div><div class="mut">每位玩家各禁用一名角色，順序隨機；禁用角色本局全場都不能選</div><div class="draft-order">${order}</div></div><div class="draft-turn">${mine?'👉 輪到你選擇禁用角色':'等待 '+nm[cur]+' 禁用角色'}</div></div><div class="draft-teams">${room.seats.map((p,i)=>`<section class="draft-team ${i===cur?'active':''}"><div class="draft-team-name"><span>${esc(p.name)}${i===s?'（你）':''}</span></div><div class="draft-team-slots">${B.picks[i]?`<div class="draft-pick"><img loading="lazy" decoding="async" src="${charCardSrc(imgK(B.picks[i]),'left')}" data-k="${imgK(B.picks[i])}" data-p="left" data-s="0" onerror="imgFb(this)"><div class="draft-pick-name">${esc(CHARS[B.picks[i]].n)}<span class="draft-pick-role">已禁用</span></div></div>`:'<div class="draft-empty">尚未選擇</div>'}</div></section>`).join('')}</div><div class="draft-section-title"><span>選擇要禁用的角色</span><span class="mut">禁用名單：${chosen.map(c=>esc(CHARS[c].n)).join('、')||'尚無'}</span></div><div class="draft-grid">${cards}</div></div>`}
 function banChar(c){const B=room.ban,step=B.step||0,s=rd();if(s!==B.order[step]||!canBanChar(room,c))return;db.doc(`rooms/${code}/moves/b${room.roundBase}_${step}_${s}`).set({char:c})}
 const normalCanPick=(r,c)=>draftCharVisible(c,r)&&!CHARS[c].v3only&&!(r.bans||[]).includes(c)&&!r.selection.picks.includes(c)&&(!r.cfg.factions||r.cfg.factions[CHARS[c].f]!==false);
-function normalPickUI(s){const P=room.selection,step=P.step||0,cur=P.order[step],mine=s===cur,nm=room.seats.map(p=>esc(p.name)),order=P.order.map((x,k)=>`<span class="chip ${k===step?'cmd':''}">${k+1}. ${nm[x]}</span>`).join(''),available=c=>normalCanPick(room,c),cards=draftRoster(room).filter(available).map(c=>`<button class="draft-option" ${mine?'':'disabled'} onclick="pickNormalChar('${c}')" title="${esc(CHARS[c].d)}"><div class="draft-art"><img src="${charArtSrc(imgK(c),'left')}" data-k="${imgK(c)}" data-p="left" data-s="0" onerror="imgFb(this)" alt="${esc(CHARS[c].n)}"></div><div class="draft-card-info">${characterTitleUI(CHARS[c])}<span class="draft-card-name">${esc(CHARS[c].n)}</span><div class="draft-card-tag"><span class="draft-badge">${esc(FAC[CHARS[c].f]||'其他')}陣營</span><span class="draft-badge">可選</span></div><span class="draft-desc">${esc(CHARS[c].d)}</span></div></button>`).join('');return`<div class="box draft-box"><div class="draft-head"><div><div class="draft-title">角色選角</div><div class="mut">每位玩家選擇一名角色，不可重複</div><div class="draft-order">${order}</div></div><div class="draft-turn">${mine?'👉 輪到你選角':'等待 '+nm[cur]+' 選角'}</div></div><div class="draft-teams">${room.seats.map((p,i)=>`<section class="draft-team ${i===cur?'active':''}"><div class="draft-team-name"><span>${esc(p.name)}${i===s?'（你）':''}</span></div><div class="draft-team-slots">${P.picks[i]?`<div class="draft-pick"><img src="${charArtSrc(imgK(P.picks[i]),'left')}" data-k="${imgK(P.picks[i])}" data-p="left" data-s="0" onerror="imgFb(this)"><div class="draft-pick-name">${esc(CHARS[P.picks[i]].n)}<span class="draft-pick-role">已選擇</span></div></div>`:'<div class="draft-empty">尚未選擇</div>'}</div></section>`).join('')}</div><div class="draft-section-title"><span>選擇角色</span><span class="mut">本局禁用：${(room.bans||[]).map(c=>esc(CHARS[c].n)).join('、')||'無'}</span></div>${randomPickUI(s)}<div class="draft-grid">${cards}</div></div>`}
+function normalPickUI(s){const P=room.selection,step=P.step||0,cur=P.order[step],mine=s===cur,nm=room.seats.map(p=>esc(p.name)),order=P.order.map((x,k)=>`<span class="chip ${k===step?'cmd':''}">${k+1}. ${nm[x]}</span>`).join(''),available=c=>normalCanPick(room,c),cards=draftRoster(room).filter(available).map(c=>`<button class="draft-option" ${mine?'':'disabled'} onclick="pickNormalChar('${c}')" title="${esc(CHARS[c].d)}"><div class="draft-art"><img loading="lazy" decoding="async" src="${charCardSrc(imgK(c),'left')}" data-k="${imgK(c)}" data-p="left" data-s="0" onerror="imgFb(this)" alt="${esc(CHARS[c].n)}"></div><div class="draft-card-info">${characterTitleUI(CHARS[c])}<span class="draft-card-name">${esc(CHARS[c].n)}</span><div class="draft-card-tag"><span class="draft-badge">${esc(FAC[CHARS[c].f]||'其他')}陣營</span><span class="draft-badge">可選</span></div><span class="draft-desc">${esc(CHARS[c].d)}</span></div></button>`).join('');return`<div class="box draft-box"><div class="draft-head"><div><div class="draft-title">角色選角</div><div class="mut">每位玩家選擇一名角色，不可重複</div><div class="draft-order">${order}</div></div><div class="draft-turn">${mine?'👉 輪到你選角':'等待 '+nm[cur]+' 選角'}</div></div><div class="draft-teams">${room.seats.map((p,i)=>`<section class="draft-team ${i===cur?'active':''}"><div class="draft-team-name"><span>${esc(p.name)}${i===s?'（你）':''}</span></div><div class="draft-team-slots">${P.picks[i]?`<div class="draft-pick"><img loading="lazy" decoding="async" src="${charCardSrc(imgK(P.picks[i]),'left')}" data-k="${imgK(P.picks[i])}" data-p="left" data-s="0" onerror="imgFb(this)"><div class="draft-pick-name">${esc(CHARS[P.picks[i]].n)}<span class="draft-pick-role">已選擇</span></div></div>`:'<div class="draft-empty">尚未選擇</div>'}</div></section>`).join('')}</div><div class="draft-section-title"><span>選擇角色</span><span class="mut">本局禁用：${(room.bans||[]).map(c=>esc(CHARS[c].n)).join('、')||'無'}</span></div>${randomPickUI(s)}<div class="draft-grid">${cards}</div></div>`}
 function pickNormalChar(c){const P=room.selection,step=P.step||0,s=rd();if(s!==P.order[step]||!normalCanPick(room,c))return;db.doc(`rooms/${code}/moves/p${room.roundBase}_${step}_${s}`).set({char:c})}
 const canSw=(i,k)=>!wardenJudgmentArmed()&&!room.st?.[i]?.wardenGeburaPending&&!battleObservationActive()&&room.status==='playing'&&room.phase==='play'&&!mirrorPending()&&!environmentTradePending()&&room.team&&(unlimitedWardenSwaps(room,i)||room.swapsLeft[i]>0)&&k!==room.act[i]&&!room.team[i][k].dead&&canDeploy(room.team[i][k].c)&&room.hp[i]>0&&(test||i===rd());
 const pendSw=i=>{const w=moves['w'+room.round+'_'+i];return !room.st?.[i]?.wardenGeburaPending&&w&&w.to>=0&&w.to!==room.act[i]?w:null};
@@ -2129,7 +2130,7 @@ const nutMax=()=>Math.round(room.cfg.hp*1.2);
 const canCancel=i=>!battleObservationActive()&&room.status==='playing'&&room.phase==='play'&&!mirrorPending()&&!environmentTradePending()&&!!room.team&&!!pendSw(i)&&room.hp[i]>0&&(test||i===rd());
 function cancelSw(i){if(canCancel(i))db.doc(`rooms/${code}/moves/w${room.round}_${i}`).set({to:-1})}
 function resv(i,pos){if(!room.team)return'';const pend=pendSw(i);
-  return`<div class="resv ${pos}">${room.team[i].map((m,k)=>k===room.act[i]?'':`<div data-damage-target="${i}:${k}" class="rchip ${m.dead?'dead':''} ${m.c==='nut'?'nutc':''} ${pend&&pend.to===k?'pend':''}" title="${esc(CHARS[m.c].n)}${m.dead?'（已倒下）':'｜HP '+m.hp+(m.c==='nut'?' / '+nutMax():'')}${m.c==='jia_qiu'?'｜'+(m.st.notExpecting?'不再期待（強壯+20）'+(m.st.timeUpTurns>0?'｜剩'+m.st.timeUpTurns+'回合':''):'期待×'+(m.st.expectation||0))+(m.st.egoStanding?'｜綻放EGO：而立（強壯+1、指定單方面攻擊+2）':'')+(m.st.shield?'｜護盾×'+m.st.shield:''):''}${m.c==='xichn'?'｜待×'+(m.st.xichnWait||0)+'｜切磋琢春 '+xichnStages(m.st).join('／')+'｜余桓'+(m.st.xichnYuhuanUsed?'已使用':'可用'):''}${(m.st.rupture||0)?'｜破裂×'+m.st.rupture:''}${m.c==='zilu'&&(m.st.ziluStrong||0)?'｜強壯×'+m.st.ziluStrong:''}${pend&&pend.to===k&&canCancel(i)?'｜可取消換人':''}" role="button" tabindex="0" aria-haspopup="dialog" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();showReserveStatus(${i},${k})}" ${canSw(i,k)?`draggable="true" ondragstart="event.dataTransfer.setData('text/plain','${k}')"`:''} onclick="showReserveStatus(${i},${k})"><img src="${charArtSrc(imgK(m.c,m.st,m.hp),pos)}" data-k="${imgK(m.c,m.st,m.hp)}" data-p="${pos}" data-s="0" onerror="imgFb(this)"><span>${CHARS[m.c].n}${m.c==='nut'?'<br>❤'+Math.max(0,m.hp)+'/'+nutMax():''}</span>${environmentTargetFxUI(i,k)}</div>`).join('')}</div>`}
+  return`<div class="resv ${pos}">${room.team[i].map((m,k)=>k===room.act[i]?'':`<div data-damage-target="${i}:${k}" class="rchip ${m.dead?'dead':''} ${m.c==='nut'?'nutc':''} ${pend&&pend.to===k?'pend':''}" title="${esc(CHARS[m.c].n)}${m.dead?'（已倒下）':'｜HP '+m.hp+(m.c==='nut'?' / '+nutMax():'')}${m.c==='jia_qiu'?'｜'+(m.st.notExpecting?'不再期待（強壯+20）'+(m.st.timeUpTurns>0?'｜剩'+m.st.timeUpTurns+'回合':''):'期待×'+(m.st.expectation||0))+(m.st.egoStanding?'｜綻放EGO：而立（強壯+1、指定單方面攻擊+2）':'')+(m.st.shield?'｜護盾×'+m.st.shield:''):''}${m.c==='xichn'?'｜待×'+(m.st.xichnWait||0)+'｜切磋琢春 '+xichnStages(m.st).join('／')+'｜余桓'+(m.st.xichnYuhuanUsed?'已使用':'可用'):''}${(m.st.rupture||0)?'｜破裂×'+m.st.rupture:''}${m.c==='zilu'&&(m.st.ziluStrong||0)?'｜強壯×'+m.st.ziluStrong:''}${pend&&pend.to===k&&canCancel(i)?'｜可取消換人':''}" role="button" tabindex="0" aria-haspopup="dialog" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();showReserveStatus(${i},${k})}" ${canSw(i,k)?`draggable="true" ondragstart="event.dataTransfer.setData('text/plain','${k}')"`:''} onclick="showReserveStatus(${i},${k})"><img loading="lazy" decoding="async" src="${charCardSrc(imgK(m.c,m.st,m.hp),pos)}" data-k="${imgK(m.c,m.st,m.hp)}" data-p="${pos}" data-s="0" onerror="imgFb(this)"><span>${CHARS[m.c].n}${m.c==='nut'?'<br>❤'+Math.max(0,m.hp)+'/'+nutMax():''}</span>${environmentTargetFxUI(i,k)}</div>`).join('')}</div>`}
 function reserveStatusContent(i,k){
   const m=room?.team?.[i]?.[k];
   if(!m||room.act[i]===k)return '';
@@ -2370,11 +2371,13 @@ function combatMotionOffset(profile,duration,at,width,direction,nativeDistance){
 }
 const FSLU_ULTIMATE={duration:1750,shot:1100};
 const FIREFU_FLIGHT={flameStart:1850,flameEnd:3000,dash:3230,impact:3580,returnStart:3920,end:4500};
-const FIREFU_SKILL_GIF='assets/images/characters/firefu/skill3.gif';
-let firefuSkillGif=null,firefuSkillLoad=null;
+const FIREFU_SKILL_ART='assets/images/characters/firefu/skill3.webp';
+let firefuSkillBlob=null,firefuSkillLoad=null;
 function preloadFirefuSkill(){
-  firefuSkillLoad??=fetch(FIREFU_SKILL_GIF).then(response=>response.ok?response.blob():null)
-    .then(blob=>{firefuSkillGif=blob}).catch(()=>{});
+  firefuSkillLoad??=fetch(FIREFU_SKILL_ART,{priority:'low'}).then(response=>{
+    if(!response.ok)throw Error('Firefu animation unavailable');
+    return response.blob();
+  }).then(blob=>{firefuSkillBlob=blob}).catch(()=>{firefuSkillLoad=null});
 }
 let configuredEffectSequence=0;
 function scheduleCombatFx(events,chars=room?.chars,quiet=false){
@@ -2518,7 +2521,7 @@ function flushFsfuSnipeArt(e,source){
     if(!e.editorMuteStock)playSfxAudio(FSFU_SPECIAL_SOUND);timer=setTimeout(finish,2750);
   },{once:true});
   art.addEventListener('error',finish,{once:true});
-  art.src=`assets/images/characters/fsfu/char_fsfu_${pos}2.gif`;
+  art.src=`assets/images/characters/fsfu/char_fsfu_${pos}2.webp`;
 }
 const fsluUltimateVisuals=new Map();
 function syncFsluUltimateArt(){
@@ -2554,7 +2557,7 @@ function flushFsluUltimateArt(event,source){
     timer=setTimeout(finish,FSLU_ULTIMATE.duration);
   };
   art.onerror=fail;
-  art.src=`assets/images/characters/fslu/char_fslu_${pos}2.gif`;
+  art.src=`assets/images/characters/fslu/char_fslu_${pos}2.webp`;
 }
 const rienReplicaVisuals=new Map();
 function syncRienReplicaArt(){
@@ -2745,6 +2748,42 @@ function toggleLightCombat(){
   combatFrameAssets.clear();
 }
 syncCombatMotionSetting();
+const combatImagePreloads=new Map();
+function preloadCombatImage(src,images=combatImagePreloads){
+  if(!src||images.has(src))return;
+  const image=new Image();
+  image.decoding='async';
+  image.fetchPriority='low';
+  image.src=src;
+  images.set(src,image);
+}
+const combatVariants={
+  firefu:['firefu1','firefu2','firefu3'],kira:['kira3'],tkt:['tkt2','tkt3'],
+  rien:['rien3'],sora:['sora2'],spider:['spider2','spider3'],albina:['albina2']
+};
+function preloadBattleArt(r){
+  if(!r?.chars||r.status!=='playing')return;
+  const quiet=reduceCombatMotion();
+  const seats=r.cfg.warden?[0,1,2]:r.pair??[];
+  for(const [side,seat] of seats.entries()){
+    const char=r.chars[seat],pos=side===1?'right':'left';
+    if(!char)continue;
+    const art=imgK(char,r.st?.[seat],r.hp?.[seat]);
+    // Prefetch the current pairing's next forms and skills instead of the entire roster.
+    for(const variant of combatVariants[char]??[]){
+      if(variant!==art)preloadCombatImage(charArtSrc(variant,pos));
+    }
+    if(quiet)continue;
+    if(char==='firefu')preloadFirefuSkill();
+    if(char==='fsfu'||char==='fslu')preloadCombatImage(`assets/images/characters/${char}/char_${char}_${pos}2.webp`);
+    if(char==='rien'&&!r.st?.[seat]?.repUsed)preloadCombatImage(charArtSrc('rien2',pos));
+    if(char==='val')preloadValDisposal();
+    if(char==='mat'){
+      preloadMatCounter();
+      preloadLaevateinn((r.st?.[seat]?.wrap??0)>=1);
+    }
+  }
+}
 const combatFrameAssets=new Map();
 async function prepareCombatFrameClips(frames,indices,sheets){
   for(const index of indices){
@@ -2763,40 +2802,47 @@ async function prepareCombatFrameClips(frames,indices,sheets){
     }
   }
 }
-function preloadCombatFrames(path,tailSheets,{version='',cropRest=false}={}){
+function preloadCombatFrames(path,tailSheets,{version='',cropRest=false,includeRest=true}={}){
   if(!combatFrameAssets.has(path)){
     const assets={opening:null,rest:null,sheets:[]};
-    const phase=async(name,indices)=>{
-      const frames=await fetch(path+`-${name}.json`+version).then(response=>{
+    assets.load=async(name,indices)=>{
+      const frames=await fetch(path+`-${name}.json`+version,{priority:'low'}).then(response=>{
         if(!response.ok)throw Error('Combat frame data unavailable');
         return response.json();
       });
+      if(combatFrameAssets.get(path)!==assets)return null;
       const pages=indices??[...new Set(frames.map(frame=>frame[0]))];
-      const images=pages.map(index=>{
+      // Download the next sheet while decoding the current one.
+      const loadImage=index=>{
         const sheet=new Image();
-        sheet.fetchPriority=index===0?'high':'low';
+        sheet.decoding='async';
+        sheet.fetchPriority=index===0?'auto':'low';
         sheet.src=path+`-${index}.webp`+version;
         return sheet;
-      });
+      };
+      let sheet=loadImage(pages[0]);
       for(let i=0;i<pages.length;i++){
-        const index=pages[i],sheet=images[i];
+        const index=pages[i],next=pages[i+1];
+        const nextSheet=next===undefined?null:loadImage(next);
         await sheet.decode();
+        if(combatFrameAssets.get(path)!==assets)return null;
         assets.sheets[index]=sheet;
         if(cropRest&&name==='rest'&&typeof createImageBitmap==='function'){
           await prepareCombatFrameClips(frames,[index],assets.sheets);
         }
-        images[i]=null;
+        sheet=nextSheet;
       }
       return assets[name]=frames;
     };
-    assets.openingReady=phase('opening',[0]).catch(()=>null);
-    assets.restReady=phase('rest',tailSheets).catch(()=>null);
     combatFrameAssets.set(path,assets);
+    assets.openingReady=assets.load('opening',[0]).catch(()=>null);
   }
-  return combatFrameAssets.get(path);
+  const assets=combatFrameAssets.get(path);
+  if(includeRest)assets.restReady??=assets.load('rest',tailSheets).catch(()=>null);
+  return assets;
 }
 const preloadValDisposal=()=>preloadCombatFrames('assets/images/characters/val/disposal-full',[1,2,3,4,5],{version:'?v=rigid-finisher',cropRest:true});
-const preloadLaevateinn=()=>preloadCombatFrames('assets/images/characters/mat/laevateinn-play');
+const preloadLaevateinn=(includeRest=true)=>preloadCombatFrames('assets/images/characters/mat/laevateinn-play',undefined,{includeRest});
 const preloadMatCounter=()=>preloadCombatFrames('assets/images/characters/mat/counter-remake',[1,2,3,4],{cropRest:true});
 function previewCombatOpening(kind,seat,enemy){
   if(enemy<0||combatOpeningPreviews.has(kind)||reduceCombatMotion())return;
@@ -3261,7 +3307,7 @@ function flushFirefuFlight(e,layer,source,target){
   flame.style.clipPath=`inset(0 0 0 ${split}%)`;
   flame.style.transform=pose(flameOffsetX,targetOffsetY);
   flame.style.opacity='0';
-  const url=firefuSkillGif?URL.createObjectURL(firefuSkillGif):null;
+  const url=firefuSkillBlob?URL.createObjectURL(firefuSkillBlob):null;
   const key=`${e.source}:${e.sourceMember}`,previous=combatFx.firefuFlights.get(key);
   previous?.finish();
   const finish=()=>{
@@ -3272,7 +3318,7 @@ function flushFirefuFlight(e,layer,source,target){
   art.addEventListener('error',finish,{once:true});
   const timer=setTimeout(finish,t.end);
   combatFx.firefuFlights.set(key,{finish});
-  art.src=flame.src=url||FIREFU_SKILL_GIF;
+  art.src=flame.src=url||FIREFU_SKILL_ART;
   layer.append(flame,art);syncFirefuFlightArt();
   art.animate([
     {offset:0,transform:pose(0,0)},
@@ -4093,6 +4139,8 @@ function syncInstantFx(){const e=room&&room.instantFx;if(!e)return;const key=`${
 function shownRound(n=room.round){return n-(room.roundBase||1)+1}
 // 先使用角色自己的方向／共用圖，缺圖統一使用test；素材代號與角色／音樂資料分開。
 function imgFb(im){const k=im.dataset.k,p=im.dataset.p,own=[charArtSrc(k,p),charArtSrc(k)];
+  if(im.getAttribute('src')?.includes('-card.webp'))own.unshift(charCardSrc(k,p));
+  for(const src of [...own])if(src.includes('.webp'))own.push(src.replace('.webp','.gif'));
   if(k==='heathcliff2')own.push(charArtSrc('heathcliff',p),charArtSrc('heathcliff'));
   const paths=[...new Set([...own,charArtSrc('test')])],n=+im.dataset.s+1;
   if(n<paths.length){im.dataset.s=n;im.src=paths[n]}else im.style.display='none';
@@ -4505,7 +4553,7 @@ function combatStatusUI(i,member){
 function healthBarUI(i,animated=false){const hp=Math.max(0,room.hp[i]),limit=maxHp(i),tkt=room.chars[i]==='tkt',unit=tkt?tktHealth(hp,limit,room.st[i]).unit:0;return`<div class="bar ${tkt?'tkt-bar':''}"><i ${animated?`data-bar="${i}"`:''} style="width:${Math.min(100,hp/limit*100)}%"></i>${tkt?[1,2,3,4].filter(n=>n*unit<limit).map(n=>`<span class="tkt-divider" style="left:${Math.floor(n*unit+1e-9)/limit*100}%" aria-hidden="true"></span>`).join(''):''}</div>`}
 function wardenFighter(i,pos,fallen=false){
   const viewer=rd(),k=room.chars[i],C=CHARS[k],name=k==='warden'?WARDEN_STAGES[wardenStage(room)].n:C.n,hp=Math.max(0,room.hp[i]),maximum=maxHp(i),shield=wardenShownShield(i),noise=i===1&&wardenEndingPending(room),art=i===1&&k==='warden'&&(wardenEndingCorpse(room)||fallen&&wardenStage(room)===2)?WARDEN_FINAL.dead:charArtSrc(imgK(k,room.st[i],hp),pos);
-  return `<section class="fighter warden-fighter ${i===1?'warden-keeper':'warden-ally'} ${fallen||!wardenSeatAlive(room,i)?'dead':''} ${i===viewer?'mine':'enemy'}" data-warden-seat="${i}"><div class="warden-public"><span>${esc(room.seats[i].name)}${i===viewer?'（你）':''}</span><div>${visibleHandUI(i)}</div></div><div data-damage-target="${i}:${room.act[i]}" class="art-wrap v3 ${pos}" ondragover="event.preventDefault()" ondrop="dropWardenAction(event,${i})">${i===1?wardenCandlesUI():resv(i,pos)}<div class="portrait-frame"><img class="fighter-art ${pos}${room.st[i].wardenPulse?' warden-pulse-aura':''}${room.st[i].wardenStop||room.st[i].wardenCompleteStop?' warden-stop-aura':''}${room.st[i].wardenRapidPulse?' warden-rapid-pulse-aura':''}" alt="${esc(name)}" ${canCancel(i)?`onclick="cancelSw(${i})" title="點擊取消換人"`:''} data-k="${imgK(k,room.st[i],hp)}" data-p="${pos}" data-s="0" src="${art}" onerror="imgFb(this)"></div>${room.st[i].wardenCompleteStop?'<span class="warden-complete-stop-noise" aria-hidden="true"></span>':''}${wardenBoonsUI(i)}</div><div class="fighter-info">${sanityBadgeUI(i,undefined,pos)}<div class="fighter-identity"><div>${characterTitleUI(C)}<span class="fighter-name">${esc(name)}</span></div><strong class="fighter-hp${noise?' warden-ending-hp-noise':''}" ${noise?'aria-label="生命訊號受干擾"':`data-hptext="${i}"`}>${noise?'??? / ???':hp+' / '+maximum}</strong></div>${noise?'<div class="bar warden-ending-hp-noise" aria-label="生命訊號受干擾"></div>':healthBarUI(i,true)}${shield?`<div class="shield-readout" data-beam-shield="${i}"><span>護盾</span><strong>${shield}</strong></div>`:''}${cpBar(i)}${timeClockUI(i)}${combatStatusUI(i)}${i===1?'':teamInfo(i)}</div></section>`;
+  return `<section class="fighter warden-fighter ${i===1?'warden-keeper':'warden-ally'} ${fallen||!wardenSeatAlive(room,i)?'dead':''} ${i===viewer?'mine':'enemy'}" data-warden-seat="${i}"><div class="warden-public"><span>${esc(room.seats[i].name)}${i===viewer?'（你）':''}</span><div>${visibleHandUI(i)}</div></div><div data-damage-target="${i}:${room.act[i]}" class="art-wrap v3 ${pos}" ondragover="event.preventDefault()" ondrop="dropWardenAction(event,${i})">${i===1?wardenCandlesUI():resv(i,pos)}<div class="portrait-frame"><img class="fighter-art ${pos}${room.st[i].wardenPulse?' warden-pulse-aura':''}${room.st[i].wardenStop||room.st[i].wardenCompleteStop?' warden-stop-aura':''}${room.st[i].wardenRapidPulse?' warden-rapid-pulse-aura':''}" alt="${esc(name)}" ${canCancel(i)?`onclick="cancelSw(${i})" title="點擊取消換人"`:''} data-k="${imgK(k,room.st[i],hp)}" data-p="${pos}" data-s="0" data-portrait-src="${art}" onerror="imgFb(this)"></div>${room.st[i].wardenCompleteStop?'<span class="warden-complete-stop-noise" aria-hidden="true"></span>':''}${wardenBoonsUI(i)}</div><div class="fighter-info">${sanityBadgeUI(i,undefined,pos)}<div class="fighter-identity"><div>${characterTitleUI(C)}<span class="fighter-name">${esc(name)}</span></div><strong class="fighter-hp${noise?' warden-ending-hp-noise':''}" ${noise?'aria-label="生命訊號受干擾"':`data-hptext="${i}"`}>${noise?'??? / ???':hp+' / '+maximum}</strong></div>${noise?'<div class="bar warden-ending-hp-noise" aria-label="生命訊號受干擾"></div>':healthBarUI(i,true)}${shield?`<div class="shield-readout" data-beam-shield="${i}"><span>護盾</span><strong>${shield}</strong></div>`:''}${cpBar(i)}${timeClockUI(i)}${combatStatusUI(i)}${i===1?'':teamInfo(i)}</div></section>`;
 }
 function wardenArena(act,fakeVictory=false){
   const L=room.last,viewer=rd(),phase=fakeVictory||room.status==='over'?'對戰結束':wardenEndingPending()?'最終交鋒':room.phase==='reveal'?'公開暗牌':room.phase==='answer'?'問答中':'出牌階段';
@@ -4536,7 +4584,7 @@ const phase=room.status!=='playing'?(room.cfg.tutorial?'教學完成':'對戰結
     const k=room.chars[i],C=CHARS[k],hp=Math.max(0,room.hp[i]),maximum=maxHp(i),shield=room.st[i].shield||0;
     const temporary=drunkTemporaryCards(i),publicCards=visibleHandUI(i),hidden=Math.max(0,(room.hands[i]||[]).length+(i===viewer?privateSunCards.length:temporary.length)-(room.up[i]||[]).length-temporary.length);
     const role=room.cfg.boss?bossRole(room.cfg,i):i===viewer?'你':'對手';
-    return`<section class="fighter ${hp<=0?'dead':''} ${i===viewer?'mine':'enemy'}"><div class="fighter-label"><span>玩家 ${String(i+1).padStart(2,'0')}</span><span class="fighter-role">${role}</span></div><div data-damage-target="${i}:${room.team?room.act[i]:-1}" class="art-wrap ${room.team?'v3':''} ${pos}" ondragover="event.preventDefault()" ondrop="dropSw(event,${i})">${resv(i,pos)}<div class="portrait-frame"><img class="fighter-art ${pos}" alt="${esc(C?C.n:'木人樁')}" ${canCancel(i)?`onclick="cancelSw(${i})" title="點擊取消換人"`:''} data-k="${imgK(k,room.st[i],hp)}" data-p="${pos}" data-s="0" src="${charArtSrc(imgK(k,room.st[i],hp),pos)}" onerror="imgFb(this)"></div>${d25AuraUI(i)}${environmentTargetFxUI(i,room.team?room.act[i]:-1)}</div><div class="fighter-info">${sanityBadgeUI(i,undefined,pos)}<div class="fighter-identity"><div>${characterTitleUI(C)}<div class="fighter-name">${C?esc(C.n):'決鬥者'}</div><span class="fighter-owner">${esc(room.seats[i].name)}${i===viewer?'（你）':''}</span></div><span class="fighter-faction">${C?FAC[C.f]:''}</span></div><div class="vital-row"><span>生命</span><div class="fighter-hp" data-hptext="${i}">${hp} / ${maximum}</div></div>${healthBarUI(i,true)}${timeClockUI(i)}${shield?`<div class="shield-readout"><span>護盾</span><strong>${shield}</strong><div class="shield-meter"><i style="width:${Math.min(100,shield/maximum*100)}%"></i></div></div>`:''}${cpBar(i)}${combatStatusUI(i)}${teamInfo(i)}<div class="fighter-cards"><span>明牌</span>${publicCards||'<span>—</span>'}<span class="hand-count">暗牌 ${hidden} 張</span></div></div></section>`;
+    return`<section class="fighter ${hp<=0?'dead':''} ${i===viewer?'mine':'enemy'}"><div class="fighter-label"><span>玩家 ${String(i+1).padStart(2,'0')}</span><span class="fighter-role">${role}</span></div><div data-damage-target="${i}:${room.team?room.act[i]:-1}" class="art-wrap ${room.team?'v3':''} ${pos}" ondragover="event.preventDefault()" ondrop="dropSw(event,${i})">${resv(i,pos)}<div class="portrait-frame"><img class="fighter-art ${pos}" alt="${esc(C?C.n:'木人樁')}" ${canCancel(i)?`onclick="cancelSw(${i})" title="點擊取消換人"`:''} data-k="${imgK(k,room.st[i],hp)}" data-p="${pos}" data-s="0" data-portrait-src="${charArtSrc(imgK(k,room.st[i],hp),pos)}" onerror="imgFb(this)"></div>${d25AuraUI(i)}${environmentTargetFxUI(i,room.team?room.act[i]:-1)}</div><div class="fighter-info">${sanityBadgeUI(i,undefined,pos)}<div class="fighter-identity"><div>${characterTitleUI(C)}<div class="fighter-name">${C?esc(C.n):'決鬥者'}</div><span class="fighter-owner">${esc(room.seats[i].name)}${i===viewer?'（你）':''}</span></div><span class="fighter-faction">${C?FAC[C.f]:''}</span></div><div class="vital-row"><span>生命</span><div class="fighter-hp" data-hptext="${i}">${hp} / ${maximum}</div></div>${healthBarUI(i,true)}${timeClockUI(i)}${shield?`<div class="shield-readout"><span>護盾</span><strong>${shield}</strong><div class="shield-meter"><i style="width:${Math.min(100,shield/maximum*100)}%"></i></div></div>`:''}${cpBar(i)}${combatStatusUI(i)}${teamInfo(i)}<div class="fighter-cards"><span>明牌</span>${publicCards||'<span>—</span>'}<span class="hand-count">暗牌 ${hidden} 張</span></div></div></section>`;
   };
   const notes=[...(room.sLog||[]),...(room.spin&&room.status==='playing'?[`${room.seats[room.spin.t].name} 的輪盤選中 ${room.seats[room.spin.pick].name}`]:[]),...(L?L.log:[])];
   const record=notes.length?`<details class="table-record"><summary>戰鬥紀錄<span>${esc(drunkLogText(notes[0]).slice(0,62))}${notes[0].length>62?'…':''}</span></summary><div class="record-body">${notes.map(x=>`<div>${esc(drunkLogText(x))}</div>`).join('')}</div></details>`:'';
@@ -6482,7 +6530,7 @@ function handlePrivateRequest(cn,req){if(req?.type==='wardenPreview'){acceptWard
   if(req.type==='playSun'){
     if(!timeActionOpen(room,seat))return;
     const card=(hostSunCards[seat]||[]).find(x=>x.id===req.id);if(!card||card.card!==req.card){if(cn)try{cn.send({privateData:{sunError:true,dropSun:req.id}})}catch(e){}return}if(cardSelectionBlocked(room,seat,card.card,true)){if(cn)sendPrivateTo(req.uid,{sunError:true});return}hostPrivateMoves[req.round+'_'+seat]={...req};db.doc(`rooms/${code}/moves/${req.round}_${seat}`).set({hidden:true})}}
-function cleanup(){formSoundEpoch++;formSoundRetries.clear();renMarkDelay=1;renC4Selection.clear();drunkHeartOn=false;stopWardenEndingFx();Object.keys(wardenEndingLocalSeq).forEach(k=>delete wardenEndingLocalSeq[k]);stopWardenBeams();stopWardenFinalCues();clearTimeout(wardenRewriteTimer);wardenRewriteTimer=null;document.body?.classList.toggle('warden-rewriting',false);clearWardenCuePreloads();stopWardenContinueFx();activeSfx.forEach((file,a)=>{if(file.startsWith('assets/audio/sfx/warden/')){a.pause();activeSfx.delete(a)}});stopWardenJoint();if(hpAnim.raf)cancelAnimationFrame(hpAnim.raf);hpAnim.raf=0;combatFx.firefuFlights.forEach(flight=>flight.finish());fsfuSnipeVisuals.forEach(visual=>visual.finish());fsluUltimateVisuals.forEach(visual=>visual.finish());rienReplicaVisuals.forEach(visual=>visual.finish());matCombatScenes.forEach(scene=>scene.finish());combatFrameAssets.clear();stopWardenJudgmentFx();stopWardenFinalFx();wardenImagePreloads.clear();stopWardenShiftFx(true);stopWardenIntroFx(true);battleObservationKey='';battleConfirm=null;resetBgm();damageFx.pending.length=0;combatFx.pending.length=0;combatFx.recoils.length=0;healingFx.pending.length=0;['damageFxLayer','combatFxLayer','healingFxLayer'].forEach(id=>document.getElementById(id)?.remove());Object.keys(hpAnim).forEach(k=>{if(k!=='raf')delete hpAnim[k]});lastR=0;lastInstantFxKey='';teaSelId=null;unsubs.forEach(u=>u());unsubs=[];room=null;joins=[];moves={};sel=null;wardenSelections=[];wardenLane=0;wardenHeartTarget=null;wardenCandleTarget=null;wardenSaveSpend=0;sunCardSel=null;privateSunCards=[];privateDrunkSight=null;hostWardenPreviews={};localWardenPreview=null;sunPending=false;hostSunCards={};hostSunRequests={};hostZiluWaits={};hostEnvironmentChoices={};busy='';hostClockOffset=0;[d25ClickSeq,d25ClickWindows].forEach(o=>Object.keys(o).forEach(k=>delete o[k]));lastSeenD25Round=-1;lastSeenD25Key='';d25BannerSeq=0;hideSlots=[];selUp=null;d25BannerDismissed=false;}
+function cleanup(){formSoundEpoch++;formSoundRetries.clear();renMarkDelay=1;renC4Selection.clear();drunkHeartOn=false;stopWardenEndingFx();Object.keys(wardenEndingLocalSeq).forEach(k=>delete wardenEndingLocalSeq[k]);stopWardenBeams();stopWardenFinalCues();clearTimeout(wardenRewriteTimer);wardenRewriteTimer=null;document.body?.classList.toggle('warden-rewriting',false);clearWardenCuePreloads();stopWardenContinueFx();activeSfx.forEach((file,a)=>{if(file.startsWith('assets/audio/sfx/warden/')){a.pause();activeSfx.delete(a)}});stopWardenJoint();if(hpAnim.raf)cancelAnimationFrame(hpAnim.raf);hpAnim.raf=0;combatFx.firefuFlights.forEach(flight=>flight.finish());fsfuSnipeVisuals.forEach(visual=>visual.finish());fsluUltimateVisuals.forEach(visual=>visual.finish());rienReplicaVisuals.forEach(visual=>visual.finish());matCombatScenes.forEach(scene=>scene.finish());combatFrameAssets.clear();combatImagePreloads.clear();stopWardenJudgmentFx();stopWardenFinalFx();wardenImagePreloads.clear();stopWardenShiftFx(true);stopWardenIntroFx(true);battleObservationKey='';battleConfirm=null;resetBgm();damageFx.pending.length=0;combatFx.pending.length=0;combatFx.recoils.length=0;healingFx.pending.length=0;['damageFxLayer','combatFxLayer','healingFxLayer'].forEach(id=>document.getElementById(id)?.remove());Object.keys(hpAnim).forEach(k=>{if(k!=='raf')delete hpAnim[k]});lastR=0;lastInstantFxKey='';teaSelId=null;unsubs.forEach(u=>u());unsubs=[];room=null;joins=[];moves={};sel=null;wardenSelections=[];wardenLane=0;wardenHeartTarget=null;wardenCandleTarget=null;wardenSaveSpend=0;sunCardSel=null;privateSunCards=[];privateDrunkSight=null;hostWardenPreviews={};localWardenPreview=null;sunPending=false;hostSunCards={};hostSunRequests={};hostZiluWaits={};hostEnvironmentChoices={};busy='';hostClockOffset=0;[d25ClickSeq,d25ClickWindows].forEach(o=>Object.keys(o).forEach(k=>delete o[k]));lastSeenD25Round=-1;lastSeenD25Key='';d25BannerSeq=0;hideSlots=[];selUp=null;d25BannerDismissed=false;}
 function enter(c,snapshot=null){
   cleanup();code=c;const base='rooms/'+c;
   if(snapshot){
@@ -7103,29 +7151,46 @@ function lobbyUI(){return`<main class="lobby-shell" id="lobbyShell" data-view="$
   <footer class="lobby-table-edge"><span>♠ 進攻　♣ 干擾　♥ 回復　♦ 反擊</span><button type="button" class="lobby-test-entry" onclick="unlockTest()">單人測試區</button></footer>
   <div id="tbox" class="lobby-test-panel" style="display:none"><p class="lobby-hint">可直接在玩家下拉選單選擇木樁（100 血）。啟用禁用或組隊模式時，請在禁用結束後的選角頁選擇。</p><div class="row">${[0,1,2].map(i=>`<label for="tc${i}">玩家 ${i+1} 角色<select id="tc${i}"><option value="">隨機</option><option value="${TEST_DUMMY}">木樁（100 血）</option>${Object.keys(CHARS).filter(k=>!CHARS[k].v3only&&!CHARS[k].hidden).map(k=>`<option value="${k}">${CHARS[k].n}</option>`).join('')}</select></label>`).join('')}</div><button type="button" class="pri" onclick="startTest()">開始測試 →</button></div>
 </main>`}
-function render(){document.getElementById('forceNextRound').hidden=!canForceNextRound();syncReserveStatus();syncWardenRewrite();scheduleWardenJoint();syncWardenAudio();try{syncBgm()}catch(e){}
-  if(room?.status==='playing'&&!reduceCombatMotion()){
-    if(room.chars?.includes('firefu'))preloadFirefuSkill();
-    if(room.chars?.includes('val'))preloadValDisposal();
-    if(room.chars?.includes('mat'))preloadMatCounter();
-    if(room.chars?.some((char,i)=>char==='mat'&&room.st?.[i]?.wrap>=2)){
-      preloadLaevateinn();
-    }
+function renderBattleApp(app,html){
+  // 保留每個戰鬥位置的圖片節點，換牌時沿用已解碼的立繪與目前影格。
+  const key=art=>art.closest('[data-damage-target]').dataset.damageTarget;
+  const portraits=new Map([...app.querySelectorAll('img[data-portrait-src]')].map(art=>[key(art),art]));
+  const previous=[...app.childNodes];
+  const template=document.createElement('template');
+  template.innerHTML=html;
+  const incoming=template.content.querySelectorAll('img[data-portrait-src]');
+  app.append(template.content);
+  for(const next of incoming){
+    const current=portraits.get(key(next));
+    if(current?.dataset.portraitSrc===next.dataset.portraitSrc&&current.dataset.k===next.dataset.k){
+      for(const attr of ['class','alt','onclick','title']){
+        if(next.hasAttribute(attr))current.setAttribute(attr,next.getAttribute(attr));
+        else current.removeAttribute(attr);
+      }
+      if(next.parentNode.moveBefore){
+        next.parentNode.moveBefore(current,next);
+        next.remove();
+      }else next.replaceWith(current);
+    }else next.src=next.dataset.portraitSrc;
   }
+  previous.forEach(node=>node.remove());
+}
+function render(){document.getElementById('forceNextRound').hidden=!canForceNextRound();syncReserveStatus();syncWardenRewrite();scheduleWardenJoint();syncWardenAudio();try{syncBgm()}catch(e){}
+  preloadBattleArt(room);
   syncWardenFinalFx();
   if(room?.cfg.warden){if(wardenIntroPending())preloadWardenStage(1);else if(room.st)preloadWardenStage(Math.min(3,wardenStage(room)+1))}
   if(document.body)document.body.classList.toggle('warden-entering',wardenIntroPending());
   if(wardenIntroPending()){document.getElementById('app').innerHTML='';syncWardenIntroFx();return}
   syncWardenIntroFx();
   if(document.body){document.body.classList.toggle('warden-shifting',wardenShiftPending());if(wardenShiftPending())document.body.classList.add('warden-battle')}
-  if(wardenContinuePending()){document.getElementById('app').innerHTML=`<div inert>${wardenArena('')}</div>`;mountWardenFinalLight();animHp();flushCombatFx();flushHealingFx();flushDamageFx();syncWardenContinueFx();return}
+  if(wardenContinuePending()){renderBattleApp(document.getElementById('app'),`<div inert>${wardenArena('')}</div>`);mountWardenFinalLight();animHp();flushCombatFx();flushHealingFx();flushDamageFx();syncWardenContinueFx();return}
   syncWardenContinueFx();
-  if(wardenEndingPending()){document.body?.classList.add('warden-battle');const fx=syncWardenEndingFx(),key=room.wardenEnding.id+':'+wardenEndingCorpse(room);if(fx.arenaKey!==key){fx.arenaKey=key;document.getElementById('app').innerHTML=`<div inert>${wardenArena('')}</div>`;mountWardenFinalLight();animHp();flushCombatFx();flushHealingFx();flushDamageFx()}return}
+  if(wardenEndingPending()){document.body?.classList.add('warden-battle');const fx=syncWardenEndingFx(),key=room.wardenEnding.id+':'+wardenEndingCorpse(room);if(fx.arenaKey!==key){fx.arenaKey=key;renderBattleApp(document.getElementById('app'),`<div inert>${wardenArena('')}</div>`);mountWardenFinalLight();animHp();flushCombatFx();flushHealingFx();flushDamageFx()}return}
   syncWardenEndingFx();
   if(room?.cfg.warden&&room.status==='over'&&room.wardenEnding?.phase==='done')room.hp.forEach((hp,i)=>{hpAnim[i]={v:Math.max(0,hp),to:Math.max(0,hp),m:maxHp(i),c:room.chars[i]}});
-  if(wardenShiftPending()){const s=rd(),act=s>=0&&wardenSeatAlive(room,s)?playHandUI(s,room.hands[s],room.up[s],room.seats.map(p=>p.name)):'',fake=room.wardenShift.from===2&&wardenStage(room)===2;document.getElementById('app').innerHTML=`<div inert>${fake?wardenFalseVictoryUI():wardenArena(act)}</div>`;mountWardenFinalLight();hpAnim[1]={v:room.hp[1],to:room.hp[1],m:maxHp(1),c:'warden'};animHp();flushCombatFx();flushHealingFx();flushDamageFx();syncWardenShiftFx();return}
+  if(wardenShiftPending()){const s=rd(),act=s>=0&&wardenSeatAlive(room,s)?playHandUI(s,room.hands[s],room.up[s],room.seats.map(p=>p.name)):'',fake=room.wardenShift.from===2&&wardenStage(room)===2;renderBattleApp(document.getElementById('app'),`<div inert>${fake?wardenFalseVictoryUI():wardenArena(act)}</div>`);mountWardenFinalLight();hpAnim[1]={v:room.hp[1],to:room.hp[1],m:maxHp(1),c:'warden'};animHp();flushCombatFx();flushHealingFx();flushDamageFx();syncWardenShiftFx();return}
   syncWardenShiftFx();
-  if(wardenJudgmentPending()){document.body?.classList.add('warden-battle');const s=rd();document.getElementById('app').innerHTML=`<div inert>${wardenArena(s>=0?playHandUI(s,room.hands[s],room.up[s],room.seats.map(p=>p.name)):'')}</div>`;mountWardenFinalLight();room.hp.forEach((hp,i)=>{hpAnim[i]={v:hp,to:hp,m:maxHp(i),c:room.chars[i]}});animHp();syncWardenJudgmentFx();return}
+  if(wardenJudgmentPending()){document.body?.classList.add('warden-battle');const s=rd();renderBattleApp(document.getElementById('app'),`<div inert>${wardenArena(s>=0?playHandUI(s,room.hands[s],room.up[s],room.seats.map(p=>p.name)):'')}</div>`);mountWardenFinalLight();room.hp.forEach((hp,i)=>{hpAnim[i]={v:hp,to:hp,m:maxHp(i),c:room.chars[i]}});animHp();syncWardenJudgmentFx();return}
   syncWardenJudgmentFx();
   if(battleConfirm&&(!room||room.status!=='playing'||code!==battleConfirm.code||room.round!==battleConfirm.round||room.roundBase!==battleConfirm.roundBase||room.phase!==battleConfirm.phase))battleConfirm=null;
   const popup=activeBattlePopup();if(battleObservationKey&&battleObservationKey!==popup?.key)battleObservationKey='';
@@ -7200,7 +7265,7 @@ function render(){document.getElementById('forceNextRound').hidden=!canForceNext
   const handKey=JSON.stringify([code,room.roundBase,room.round,s,room.act?.[s]]),
     previousHand=A.querySelector('.hand-workspace .hand'),
     handOffset=previousHand?.dataset.handKey===handKey?previousHand.scrollLeft:0;
-  A.innerHTML=battleObservationActive()?`<div onkeydown="if(event.key==='Escape'){event.preventDefault();returnBattlePopup()}">${h}</div>`:h;
+  renderBattleApp(A,battleObservationActive()?`<div onkeydown="if(event.key==='Escape'){event.preventDefault();returnBattlePopup()}">${h}</div>`:h);
   const currentHand=A.querySelector('.hand-workspace .hand');
   if(currentHand){currentHand.dataset.handKey=handKey;currentHand.scrollLeft=handOffset}
   mountWardenFinalLight();animHp();flushCombatFx();syncCombatRecoil();flushHealingFx();flushDamageFx();syncWardenFinalCues();syncWardenBeamQuake();focusD25Dialog()}
