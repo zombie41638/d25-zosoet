@@ -70,47 +70,12 @@ h1{font-size:32px;line-height:1.35;margin:0 0 10px;letter-spacing:.03em}h2{font-
 .character-profile dt{margin-top:9px;font-weight:650}
 .character-profile dd{margin:2px 0 0;overflow-wrap:anywhere}
 .character-profile .profile-section+.profile-section{margin-top:16px;padding-top:4px;border-top:1px solid var(--line)}
-.character-profile .profile-ultimate-title{
-  display:flex;align-items:baseline;gap:8px;margin:0;padding:0 0 9px;
-  border-bottom:1px solid #a488506e;color:#f6e8c8;
-  font:700 16px/1.15 "Noto Serif TC",Georgia,serif;letter-spacing:.16em;
-}
-.character-profile .profile-ultimate-title::after{
-  content:'';align-self:center;margin-inline-start:auto;width:8px;height:8px;
-  border:1px solid #c3a16a;transform:rotate(45deg);
-}
-.profile-ultimate-number{font:italic 600 33px/.95 Georgia,serif;letter-spacing:-.07em;color:#f5d78f}
-.character-profile .profile-section.profile-ultimate{
-  padding:14px 16px;border:1px solid #8a744b;border-radius:7px;color:#eeeade;
-  background:radial-gradient(ellipse at 6% 0%,#384e38 0%,transparent 65%),linear-gradient(155deg,#21372a,#16261e);
-  box-shadow:inset 0 0 0 2px #15251c,inset 0 0 0 3px #a488502b;
-}
-.character-profile .profile-ultimate dl{margin-top:10px}
-.character-profile .profile-ultimate dt{
-  position:relative;margin:0;padding-inline-start:14px;color:#f3dca2;
-  font:700 15px/1.5 "Noto Serif TC",Georgia,serif;overflow-wrap:anywhere;
-}
-.character-profile .profile-ultimate dt::before{
-  content:'';position:absolute;inset-inline-start:2px;inset-block-start:.58em;
-  width:5px;height:5px;background:#c5a86c;transform:rotate(45deg);
-}
-.character-profile .profile-ultimate dt:not(:first-child){
-  margin-top:10px;padding-top:10px;border-top:1px solid #a488504f;
-}
-.character-profile .profile-ultimate dt:not(:first-child)::before{inset-block-start:calc(10px + .58em)}
-.character-profile .profile-ultimate dd{
-  margin:3px 0 0;padding-inline-start:14px;color:#e1e0d1;font-size:14px;line-height:1.65;line-break:strict;
-}
-@media(max-width:480px){
-  .character-profile .profile-section.profile-ultimate{padding:12px 11px}
-  .character-profile .profile-ultimate-title{font-size:15px}
-  .profile-ultimate-number{font-size:29px}
-}
 @media(max-width:480px){
   .character-profile-head{grid-template-columns:74px minmax(0,1fr);gap:10px}
   .character-profile-art{height:94px}
 }
 </style>
+<link rel="stylesheet" href="css/character-guides.css?v=12">
 </head>
 <body>
 <div class="shell">
@@ -122,7 +87,7 @@ h1{font-size:32px;line-height:1.35;margin:0 0 10px;letter-spacing:.03em}h2{font-
     <main id="content"></main>
   </div>
 </div>
-<script src="js/character-rules.js?v=1"></script>
+<script src="js/character-rules.js?v=7"></script>
 <script>
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const card=(title,text,label='')=>`<article class="card">${label?`<span class="label">${esc(label)}</span>`:''}<h3>${title}</h3><p>${text}</p></article>`;
@@ -184,21 +149,22 @@ status:()=>intro('狀態與名詞','看清楚是改「點數」、改「受傷�
 };
 function characterProfileCard(character){
   const {id,f,n,tag,art,summary,skills,terms,ultimates}=character;
-  const definitions=entries=>`<dl>${entries.map(([name,description])=>`<dt>${esc(name)}</dt><dd>${esc(description)}</dd>`).join('')}</dl>`;
+  const definitions=(entries,tone)=>`<dl>${entries.map(([name,description])=>
+    `<dt>${tone==='ultimate'?formatCharacterRuleNumbers(name,esc):formatCharacterRule(name,character,esc)}</dt><dd>${formatCharacterRule(description,character,esc)}</dd>`).join('')}</dl>`;
   return `<article class="card character character-profile" data-character="${esc(id)}" data-faction="${esc(f)}">
     <div class="character-profile-head">
       <div class="character-profile-art"><img src="${esc(art)}" alt="" loading="lazy" decoding="async"></div>
       <div>
         <span class="label">${factionNames[f]}</span>
         ${tag?`<div class="character-title">${esc(tag)}</div>`:''}
-        <h3>${esc(n)}</h3><p>${esc(summary)}</p>
+        <h3>${esc(n)}</h3><p>${formatCharacterRuleNumbers(summary,esc)}</p>
       </div>
     </div>
     <details class="character-details">
       <summary>詳細技能</summary>
       <section class="profile-section"><h4>技能</h4>${definitions(skills)}</section>
-      ${terms.length?`<section class="profile-section"><h4>專有名詞</h4>${definitions(terms)}</section>`:''}
-      ${ultimates.length?`<section class="profile-section profile-ultimate"><h4 class="profile-ultimate-title" aria-label="25絕技"><span class="profile-ultimate-number">25</span>絕技</h4>${definitions(ultimates)}</section>`:''}
+      ${terms.length?`<section class="profile-section character-rule-panel" data-guide-tone="term"><h4 class="character-rule-heading">專有名詞</h4>${characterRuleGlossary(character,esc)}</section>`:''}
+      ${ultimates.length?`<section class="profile-section profile-ultimate character-rule-panel" data-guide-tone="ultimate"><h4 class="profile-ultimate-title" aria-label="25絕技">${characterRuleTitle('25絕技','ultimate')}</h4>${definitions(ultimates,'ultimate')}</section>`:''}
     </details>
   </article>`;
 }

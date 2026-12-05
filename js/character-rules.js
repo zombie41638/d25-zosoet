@@ -591,3 +591,99 @@ const RULE_CHARACTERS=[
     ]
   }
 ];
+
+const commonCharacterEffects=new Map([
+  ...['強壯','守護','護盾','毅力','大地之牆'].map(name=>[name,'buff']),
+  ...['虛弱','易損','流血','炎傷','暈眩','麻痺','禁療','沉默','侵蝕','技能封鎖','斷補'].map(name=>[name,'debuff'])
+]);
+const specialCharacterEffects=new Map([
+  ...[
+    '血缘','神怒','巴勒莫劍術','心-不光彩','作品名-法西婭','作品名-提比婭',
+    '硬血盾','飢餓滿足','紅矢','殘像糾纏','無盡的飢餓','不再期待','野獸派－狼面',
+    '花色盾','五段血條','教材','九人會-冬柏','熱絲','覺醒','強烈的壓迫感','傳承'
+  ].map(name=>[name,'buff']),
+  ...[
+    '過熱','業【福爾圖娜】','已確定的對手','創傷','深度創傷','超深度創傷','破裂',
+    '決鬥高潮','開花','落英繽紛','盛放'
+  ].map(name=>[name,'debuff'])
+]);
+const combatEffectKinds=new Map([
+  ...commonCharacterEffects,
+  ...specialCharacterEffects,
+  ...[
+    '預知眼過熱','本回合無法出牌','禁出梅花','禁出方塊','強壯無效',
+    '被地彗星標記','復仇對象','神滅','最後通牒','傷害-','傷害−'
+  ].map(name=>[name,'debuff']),
+  ...[
+    '雙源1','槍護盾','綻放ego::金笠','心-雷橫','心-里恩','心-瓦倫希娜',
+    '巴勒莫','超高速','子路強壯','神氣合一','無想神氣合一','修羅之炎','超毅力（保護中',
+    '受傷-','傷害+','傷害＋','被滿足的認可欲：守護'
+  ].map(name=>[name,'buff']),
+  ['業×','debuff']
+]);
+const combatEffectNames=[...combatEffectKinds.keys()].sort((a,b)=>b.length-a.length);
+function characterRuleStatusKind(label){
+  const name=combatEffectNames.find(effect=>label.startsWith(effect));
+  return combatEffectKinds.get(name)||'neutral';
+}
+function formatMarkedCharacterRules(text,escape){
+  return String(text).split(/〔([^〔〕]+)〕/gu).map((part,index)=>
+    index%2?characterRuleTag(part,'term',escape):escape(part)).join('');
+}
+// Resources, countdowns, and other markers with no direct effect use the neutral color.
+const characterRuleFormats=new WeakMap();
+function characterRuleTag(name,tone,escape,effectName=name){
+  const kind=combatEffectKinds.get(effectName)||'neutral';
+  const kindAttr=tone==='term'?` data-effect-kind="${kind}"`:'';
+  return `<span class="character-rule-tag" data-guide-tone="${tone}"${kindAttr}>${escape(name)}</span>`;
+}
+function characterRuleTitle(title,tone){
+  return tone==='ultimate'?'<span class="profile-ultimate-number">25</span>絕技':title;
+}
+function formatCharacterRuleNumbers(text,escape){
+  return String(text).split(/([+＋−－-]?[0-9０-９]+(?:[.．][0-9０-９]+)?[%％]?|[零〇一二兩三四五六七八九十百千]+(?=層|回合|階|張|次|點|枚|段|下))/gu)
+    .map((part,index)=>index%2?`<strong class="character-rule-number">${escape(part)}</strong>`:escape(part)).join('');
+}
+function formatCharacterRule(text,profile,escape){
+  const formatNumbers=value=>formatCharacterRuleNumbers(value,escape);
+  let format=characterRuleFormats.get(profile);
+  if(!format){
+    const names=new Map([...commonCharacterEffects.keys()].map(name=>[name,'term']));
+    for(const [entries,tone] of [[profile.skills,''],[profile.terms,'term'],[profile.ultimates,'ultimate']]){
+      for(const [name] of entries){
+        for(const label of [name,...name.split('／')]){
+          if(tone||!names.has(label))names.set(label,tone);
+        }
+      }
+    }
+    const alternatives=[...names.keys()].sort((a,b)=>b.length-a.length)
+      .map(name=>name.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')).join('|');
+    // Consume bracketed names as a unit. Longer names such as 紅矢 take priority over 矢.
+    const tokens=new RegExp(`〔[^〕]+〕|【[^】]+】${alternatives?'|'+alternatives:''}`,'gu');
+    format={names,tokens};
+    characterRuleFormats.set(profile,format);
+  }
+  let html='',from=0;
+  for(const match of text.matchAll(format.tokens)){
+    const [label]=match;
+    const index=match.index,end=index+label.length;
+    const exactTone=format.names.get(label);
+    const bracketed=label.startsWith('〔')||label.startsWith('【');
+    const name=exactTone===undefined&&bracketed?label.slice(1,-1):label;
+    const marked=label.startsWith('〔');
+    const tone=(exactTone??format.names.get(name))||(marked?'term':'');
+    const previous=text[index-1]||'',next=text[end]||'';
+    const isolated=!/\p{L}/u.test(previous)&&!/\p{L}/u.test(next);
+    const shortInProse=name.length===1&&!bracketed&&!isolated&&!/[0-9層枚支]/u.test(previous);
+    const insideLatin=/^[A-Za-z0-9]+$/.test(name)&&(/[A-Za-z0-9]/.test(previous)||/[A-Za-z0-9]/.test(next));
+    html+=formatNumbers(text.slice(from,index));
+    html+=tone&&!shortInProse&&!insideLatin?characterRuleTag(marked?name:label,tone,formatNumbers,name):formatNumbers(label);
+    from=end;
+  }
+  return html+formatNumbers(text.slice(from));
+}
+
+function characterRuleGlossary(profile,escape){
+  return `<dl class="character-rule-glossary">${profile.terms.map(([name,description])=>
+    `<div class="character-rule-entry"><dt>${characterRuleTag(name,'term',value=>formatCharacterRuleNumbers(value,escape))}</dt><dd>${formatCharacterRule(description,profile,escape)}</dd></div>`).join('')}</dl>`;
+}

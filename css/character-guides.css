@@ -1,0 +1,195 @@
+.character-rule-tag{
+  padding:.03em .38em .08em;
+  border:1px solid var(--effect-border,#a488508c);
+  border-radius:4px;
+  background:var(--effect-bg,transparent);
+  color:var(--effect-ink,inherit);
+  font-weight:650;
+  overflow-wrap:anywhere;
+  box-decoration-break:clone;
+  -webkit-box-decoration-break:clone;
+}
+:is(.character-rule-tag,.status-item)[data-effect-kind="buff"]{
+  --effect-border:#6a9e7a;
+  --effect-bg:#234334;
+  --effect-ink:#d9f0dc;
+}
+:is(.character-rule-tag,.status-item)[data-effect-kind="debuff"]{
+  --effect-border:#b67b7b;
+  --effect-bg:#502e34;
+  --effect-ink:#ffe0df;
+}
+:is(.character-rule-tag,.status-item)[data-effect-kind="neutral"]{
+  --effect-border:#89919a;
+  --effect-bg:#353b43;
+  --effect-ink:#e8edf1;
+}
+.status-item[data-effect-kind]{
+  border-color:var(--effect-border);
+  background:var(--effect-bg);
+  color:var(--effect-ink);
+}
+/* Match collapsed frame heights while letting the content set the width. */
+.status-item[data-effect-kind]:not([open]){
+  box-sizing:border-box;
+  block-size:26px;
+}
+.status-item[data-effect-kind]:not([open])>summary{
+  box-sizing:border-box;
+  block-size:100%;
+  min-block-size:0;
+  gap:4px;
+}
+.status-item[data-effect-kind]:not([open]) .status-item-label{
+  min-inline-size:0;
+  overflow:hidden;
+  text-overflow:ellipsis;
+  white-space:nowrap;
+}
+.status-item[data-effect-kind]>summary{
+  box-sizing:content-box;
+  min-block-size:1.5em;
+  line-height:1.5;
+}
+.status-item[data-effect-kind]>summary .status-icon{
+  flex:none;
+  width:1.35em;
+  height:1.35em;
+}
+.status-item[data-effect-kind]>summary::after{color:inherit}
+.status-item[data-effect-kind] .status-description{color:inherit}
+.status-item-icon-only>summary{
+  justify-content:center;
+  gap:.3em;
+}
+.status-item-icon-only[open]>summary{justify-content:flex-start}
+.status-item-icon-only>summary::after{display:none}
+.status-item-icon-only>summary .status-icon{margin-right:0}
+.status-detail-name{display:block;margin-bottom:2px}
+.status-stack-count{
+  color:inherit;
+  font-weight:750;
+  font-variant-numeric:tabular-nums;
+  line-height:1;
+}
+.character-rule-number{
+  color:inherit;
+  font-weight:800;
+  font-variant-numeric:tabular-nums;
+}
+
+
+:is(.character-profile,.battle-guide-content) :is(.profile-section,.battle-guide-group)[data-guide-tone="term"]{
+  margin-top:14px;
+  padding:12px 14px;
+  border:1px solid #64968b;
+  border-radius:7px;
+  background:linear-gradient(145deg,#285049,#172e2b 58%);
+  color:#e4ebe5;
+}
+.character-rule-panel[data-guide-tone="term"] .character-rule-heading{
+  margin:0;
+  padding:0 0 8px;
+  border-bottom:1px solid #64968b;
+  color:#d6f3e9;
+  font-weight:750;
+  letter-spacing:.07em;
+}
+.character-rule-glossary{
+  container-type:inline-size;
+  margin:0;
+  font-size:14px;
+  line-height:1.6;
+}
+.character-rule-entry{
+  display:grid;
+  grid-template-columns:minmax(5rem,min(35%,10.5rem)) minmax(0,1fr);
+  align-items:baseline;
+  gap:6px 14px;
+  padding-block:10px;
+}
+.character-rule-entry+.character-rule-entry{border-top:1px solid #64968b45}
+.character-rule-entry:last-child{padding-bottom:2px}
+.character-rule-glossary .character-rule-entry :is(dt,dd){
+  margin:0;
+  color:inherit;
+  overflow-wrap:anywhere;
+}
+@container(max-width:21rem){
+  .character-rule-entry{grid-template-columns:minmax(0,1fr);gap:4px}
+}
+@media(max-width:480px){
+  :is(.character-profile,.battle-guide-content) :is(.profile-section,.battle-guide-group)[data-guide-tone="term"]{padding:10px}
+}
+:is(.character-profile,.battle-guide-content) .profile-ultimate-title{
+  display:flex;align-items:baseline;gap:8px;margin:0;padding:0 0 9px;
+  border-bottom:1px solid #a488506e;color:#f6e8c8;
+  font:700 16px/1.15 "Noto Serif TC",Georgia,serif;letter-spacing:.16em;
+}
+:is(.character-profile,.battle-guide-content) .profile-ultimate-title::after{
+  content:'';align-self:center;margin-inline-start:auto;width:8px;height:8px;
+  border:1px solid #c3a16a;transform:rotate(45deg);
+}
+.profile-ultimate-number{font:italic 600 33px/.95 Georgia,serif;letter-spacing:-.07em;color:#f5d78f}
+:is(.character-profile,.battle-guide-content) :is(.profile-section,.battle-guide-group).profile-ultimate{
+  padding:14px 16px;border:1px solid #8a744b;border-radius:7px;color:#eeeade;
+  background:radial-gradient(ellipse at 6% 0%,#384e38 0%,transparent 65%),linear-gradient(155deg,#21372a,#16261e);
+  box-shadow:inset 0 0 0 2px #15251c,inset 0 0 0 3px #a488502b;
+}
+:is(.character-profile,.battle-guide-content) .profile-ultimate dl{margin-top:10px}
+:is(.character-profile,.battle-guide-content) .profile-ultimate dt{
+  position:relative;margin:0;padding-inline-start:14px;color:#f3dca2;
+  font:700 15px/1.5 "Noto Serif TC",Georgia,serif;overflow-wrap:anywhere;
+}
+:is(.character-profile,.battle-guide-content) .profile-ultimate dt::before{
+  content:'';position:absolute;inset-inline-start:2px;inset-block-start:.58em;
+  width:5px;height:5px;background:#c5a86c;transform:rotate(45deg);
+}
+:is(.character-profile,.battle-guide-content) .profile-ultimate dt:not(:first-child){
+  margin-top:10px;padding-top:10px;border-top:1px solid #a488504f;
+}
+:is(.character-profile,.battle-guide-content) .profile-ultimate dt:not(:first-child)::before{inset-block-start:calc(10px + .58em)}
+:is(.character-profile,.battle-guide-content) .profile-ultimate dd{
+  margin:3px 0 0;padding-inline-start:14px;color:#e1e0d1;font-size:14px;line-height:1.65;line-break:strict;
+}
+@media(max-width:480px){
+  :is(.character-profile,.battle-guide-content) :is(.profile-section,.battle-guide-group).profile-ultimate{padding:12px 11px}
+  :is(.character-profile,.battle-guide-content) .profile-ultimate-title{font-size:15px}
+  .profile-ultimate-number{font-size:29px}
+}
+
+.battle-guide-content .profile-ultimate ul{
+  margin:10px 0 0;
+  padding:0;
+  list-style:none;
+}
+.battle-guide-content .profile-ultimate li+li{
+  margin-top:10px;
+  padding-top:10px;
+  border-top:1px solid #a488504f;
+}
+.battle-guide-content .profile-ultimate li>strong{
+  position:relative;
+  display:block;
+  padding-inline-start:14px;
+  color:#f3dca2;
+  font:700 15px/1.5 "Noto Serif TC",Georgia,serif;
+}
+.battle-guide-content .profile-ultimate li>strong::before{
+  content:'';
+  position:absolute;
+  inset-inline-start:2px;
+  inset-block-start:.58em;
+  width:5px;
+  height:5px;
+  background:#c5a86c;
+  transform:rotate(45deg);
+}
+.battle-guide-content .profile-ultimate li>p{
+  margin:3px 0 0;
+  padding-inline-start:14px;
+  color:#e1e0d1;
+  font-size:14px;
+  line-height:1.65;
+  line-break:strict;
+}
