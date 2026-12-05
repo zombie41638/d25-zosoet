@@ -2576,7 +2576,7 @@ function preloadRienReplica(pos,quiet){
   preloadCombatImage(charArtSrc('rien2',pos));
   if(rienReplicaMedia===undefined){
     const warmGif=()=>preloadCombatImage(RIEN_REPLICA_GIF);
-    rienReplicaMedia=loadTransparentCombatVideo('assets/images/characters/rien/furioso-replica.webm',warmGif);
+    rienReplicaMedia=loadTransparentCombatVideo('assets/images/characters/rien/furioso-replica.webm?v=clear',warmGif);
     if(!rienReplicaMedia)warmGif();
   }
 }
@@ -2666,22 +2666,38 @@ function startRienReplicaArt(event,source,target){
     layer.className='mat-combat-scene rien-replica-scene';
     layer.setAttribute('aria-hidden','true');
     sprite.className='mat-combat-swing enhanced rien-replica-swing';
+    const inset=8,screenWidth=innerWidth,screenHeight=innerHeight;
+    const clamp=(value,min,max)=>Math.max(min,Math.min(max,value));
     const enemy=victim&&new Image();
+    let enemyX,enemyWidth;
     if(enemy){
+      const fit=Math.min(1,(screenWidth-2*inset)/victim.width,(screenHeight-2*inset)/victim.height);
+      enemyWidth=victim.width*fit;
+      const enemyHeight=victim.height*fit;
+      enemyX=clamp(victim.x,inset+enemyWidth/2,screenWidth-inset-enemyWidth/2);
+      const enemyTop=clamp(victim.y+victim.height/2-enemyHeight,inset,screenHeight-inset-enemyHeight);
       enemy.className='mat-combat-target';
       enemy.alt='';
       enemy.src=victim.url;
-      enemy.style.cssText=`left:${victim.x-victim.width/2}px;top:${victim.y-victim.height/2}px;width:${victim.width}px;height:${victim.height}px`;
+      enemy.style.cssText=`left:${enemyX-enemyWidth/2}px;top:${enemyTop}px;width:${enemyWidth}px;height:${enemyHeight}px`;
       layer.append(enemy);
     }
-    const direction=(victim?.x??(pos==='left'?innerWidth:0))<actor.x?-1:1;
-    const scale=actor.height/59,ground=actor.y+actor.height/2;
+    const direction=(enemyX??(pos==='left'?screenWidth:0))<actor.x?-1:1;
+    const opponentX=enemy?enemyX+((victim.body?.x??.5)-.5)*enemyWidth:actor.x+direction*175;
+    const approachRoom=direction>0?opponentX:screenWidth-opponentX;
+    // Fit the actor's full body on screen while keeping the first slash aligned with the enemy.
+    const scale=Math.min(actor.height/59,(screenWidth-2*inset)/100,(screenHeight-2*inset)/112,Math.max(.1,(approachRoom-inset)/205));
+    const ground=clamp(actor.y+actor.height/2,inset+94*scale,screenHeight-inset-18*scale);
     const width=720*scale,height=405*scale,top=ground-237*scale;
-    const padding=Math.min(innerWidth/2,Math.max(12,actor.width/2));
-    const home=actor.x-direction*55*scale,opponentX=victim?victim.x+((victim.body?.x??.5)-.5)*victim.width:actor.x+direction*175*scale;
-    const contact=opponentX-direction*229*scale;
-    const pushLimit=victim?Math.max(0,(direction>0?innerWidth-victim.x:victim.x)-victim.width/2-6):0;
-    const pushScale=Math.min(scale,pushLimit/259);
+    const padding=inset+40*scale;
+    const homeCentre=clamp(actor.x,padding,screenWidth-padding);
+    const contactOrigin=opponentX-direction*229*scale;
+    const contactCentre=clamp(contactOrigin+direction*159*scale,padding,screenWidth-padding);
+    const home=homeCentre-direction*55*scale;
+    const advanceLimit=Math.min(screenWidth*.12,Math.abs(opponentX-homeCentre)*.32);
+    const followScale=Math.min(scale*.42,advanceLimit/528);
+    const pushLimit=enemy?Math.min(screenWidth*.085,Math.max(0,(direction>0?screenWidth-enemyX:enemyX)-enemyWidth/2-inset)):0;
+    const pushScale=Math.min(scale*.55,pushLimit/259);
     sprite.style.cssText=`width:${width}px;height:${height}px;transform-origin:0 0;transform:translate(${home}px,${top}px) scaleX(${direction})`;
     layer.append(sprite);
     document.body.append(layer);
@@ -2691,9 +2707,15 @@ function startRienReplicaArt(event,source,target){
     const ease=t=>t*t*(3-2*t);
     const targetTrack=[[0,229],[680,229],[1490,242],[1940,293],[2380,300],[2680,434],
       [3020,449],[3400,477],[3600,484],[4500,488],[5200,482],[6200,488]];
-    const actorTrack=[[0,55],[480,35],[680,150],[1000,152],[1480,159],[1940,205],[2350,225],
-      [2680,340],[3050,344],[3600,347],[4030,455],[4500,516],[4850,586],[5200,671],[6200,687]];
-    let lastAt=-1,lastOrigin=home,lastAdvance=performance.now(),started=lastAdvance,returning=false;
+    // The source has several single-frame dashes. Track the body at those cuts before translating the whole effect.
+    const actorTrack=[[0,55],[195,89],[390,158],[554,44],[617,47],[682,60],[714,66],
+      [747,136],[779,160],[844,159],[1000,151],[1200,166],[1460,140],[1650,112],
+      [1900,187],[2060,209],[2260,210],[2440,211],[2650,211],[2790,175],[2890,164],
+      [2954,153],[2986,151],[3019,297],[3051,340],[3084,344],[3181,353],[3260,359],
+      [3450,362],[3700,346],[4000,343],[4123,340],[4252,325],[4285,476],[4382,481],
+      [4480,495],[4580,514],[4675,552],[4772,613],[4902,654],[5065,655],[5161,672],
+      [5390,684],[6200,687]];
+    let lastAt=-1,lastCentre=homeCentre,lastAdvance=performance.now(),started=lastAdvance,returning=false;
     const goHome=()=>{
       if(!current()||returning)return;
       returning=true;
@@ -2701,11 +2723,11 @@ function startRienReplicaArt(event,source,target){
       stand.className='mat-combat-swing rien-replica-return';
       stand.alt='';
       stand.src=charArtSrc('rien',pos);
-      const centre=lastOrigin+direction*687*scale;
-      stand.style.cssText=`left:${actor.x-actor.width/2}px;top:${ground-actor.height}px;width:${actor.width}px;height:${actor.height}px`;
+      const standHeight=59*scale,standWidth=actor.width*standHeight/actor.height;
+      stand.style.cssText=`left:${homeCentre-standWidth/2}px;top:${ground-standHeight}px;width:${standWidth}px;height:${standHeight}px`;
       layer.append(stand);
       sprite.animate([{opacity:1},{opacity:0}],{duration:150,fill:'forwards'});
-      stand.animate([{transform:`translateX(${centre-actor.x}px)`,opacity:0},{opacity:1,offset:.22},{transform:'translateX(0)',opacity:1}],{duration:420,easing:'ease-out',fill:'both'});
+      stand.animate([{transform:`translateX(${lastCentre-homeCentre}px)`,opacity:0},{opacity:1,offset:.22},{transform:'translateX(0)',opacity:1}],{duration:420,easing:'ease-out',fill:'both'});
       timer=setTimeout(transform,Math.max(420,RIEN_REPLICA_ATTACK_MS-(performance.now()-started)));
     };
     const completeOrRecover=()=>{
@@ -2713,22 +2735,30 @@ function startRienReplicaArt(event,source,target){
       if(lastAt>=5200)goHome();
       else transform();
     };
+    const draw=at=>{
+      const refX=sampleCombatTrack(actorTrack,at)[0];
+      const approach=ease(ratio(120,710,at));
+      const origin=home+(contactOrigin-home)*approach;
+      const actionCentre=at<=844?origin+direction*refX*scale:contactCentre+direction*(refX-159)*followScale;
+      lastCentre=clamp(actionCentre,padding,screenWidth-padding);
+      sprite.style.transform=`translate(${lastCentre-direction*refX*scale}px,${top}px) scaleX(${direction})`;
+      if(enemy){
+        const targetX=sampleCombatTrack(targetTrack,at)[0];
+        const offset=Math.max(0,(targetX-229)*pushScale);
+        enemy.style.transform=`translateX(${offset*direction*ease(ratio(680,820,at))}px)`;
+      }
+    };
+    const videoFrames=useVideo&&typeof sprite.requestVideoFrameCallback==='function';
+    const paintVideoFrame=(_,frame)=>{
+      if(!current()||visual.stage!=='attack'||returning)return;
+      draw(frame.mediaTime/sprite.duration*6200);
+      sprite.requestVideoFrameCallback(paintVideoFrame);
+    };
     const tick=now=>{
       if(!current()||visual.stage!=='attack'||returning)return;
       const at=useVideo?sprite.currentTime/sprite.duration*6200:now-started;
       if(useVideo&&sprite.ended||!useVideo&&at>=6200){goHome();return}
-      if(Number.isFinite(at)){
-        const refX=sampleCombatTrack(actorTrack,at)[0];
-        const origin=home+(contact-home)*ease(ratio(410,680,at));
-        const centre=Math.max(padding,Math.min(innerWidth-padding,origin+direction*refX*scale));
-        lastOrigin=centre-direction*refX*scale;
-        sprite.style.transform=`translate(${lastOrigin}px,${top}px) scaleX(${direction})`;
-        if(enemy){
-          const targetX=sampleCombatTrack(targetTrack,at)[0];
-          const offset=Math.max(0,(targetX-229)*pushScale);
-          enemy.style.transform=`translateX(${offset*direction*ease(ratio(680,820,at))}px)`;
-        }
-      }
+      if(!videoFrames&&Number.isFinite(at))draw(at);
       if(lastAt!==at){lastAt=at;lastAdvance=now}
       if(now-lastAdvance>=650||now-started>=RIEN_REPLICA_ATTACK_MS){completeOrRecover();return}
       requestAnimationFrame(tick);
@@ -2736,6 +2766,7 @@ function startRienReplicaArt(event,source,target){
     sound();
     if(useVideo){
       media.scene=visual;
+      if(videoFrames)sprite.requestVideoFrameCallback(paintVideoFrame);
       sprite.play().catch(completeOrRecover);
     }
     requestAnimationFrame(tick);
