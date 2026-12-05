@@ -2576,7 +2576,7 @@ function preloadRienReplica(pos,quiet){
   preloadCombatImage(charArtSrc('rien2',pos));
   if(rienReplicaMedia===undefined){
     const warmGif=()=>preloadCombatImage(RIEN_REPLICA_GIF);
-    rienReplicaMedia=loadTransparentCombatVideo('assets/images/characters/rien/furioso-replica.webm?v=clear',warmGif);
+    rienReplicaMedia=loadTransparentCombatVideo('assets/images/characters/rien/furioso-replica.webm?v=soft-slashes',warmGif);
     if(!rienReplicaMedia)warmGif();
   }
 }
@@ -2722,7 +2722,7 @@ function startRienReplicaArt(event,source,target){
     const approachRoom=direction>0?opponentX:screenWidth-opponentX;
     // Fit the actor's full body on screen while keeping the first slash aligned with the enemy.
     const gap=163;
-    const scale=.88*Math.min(actor.height/59,(screenWidth-2*inset)/100,(ground-inset)/94,
+    const scale=Math.min(actor.height/59,(screenWidth-2*inset)/100,(ground-inset)/94,
       Math.max(.1,(approachRoom-inset)/205),Math.max(.1,Math.abs(opponentX-actor.x)/gap));
     const stand=new Image();
     stand.src=charArtSrc('rien',pos);
@@ -2749,6 +2749,8 @@ function startRienReplicaArt(event,source,target){
     const targetTrack=[[0,229],[680,229],[1490,242],[1940,293],[2380,300],[2680,434],
       [3020,449],[3400,477],[3600,484],[4500,488],[6200,488]];
     const slashTrack=[[714,0],[747,70/94],[779,1]];
+    // The opening lunge covers the first scythe swing. Each later swing advances once, with a pause between swings.
+    const swings=[[1740,2070,.18],[2820,3140,.22],[4015,4350,.27],[4620,edgeAt,.33]];
     // The source has several single-frame dashes. Track the body at those cuts before translating the whole effect.
     const actorTrack=[[0,55],[195,89],[390,158],[554,44],[617,47],[682,60],[714,66],
       [747,136],[779,160],[844,159],[1000,151],[1200,166],[1460,140],[1650,112],
@@ -2763,23 +2765,23 @@ function startRienReplicaArt(event,source,target){
       settled=true;
       if(useVideo)sprite.pause();
       // Finish the authored attack first, then slide straight back to the pre-cast portrait.
-      const height=59*scale,returnX=actor.x,travel=returnX-lastCentre;
+      const attackHeight=59*scale,returnHeight=actor.height,returnX=actor.x,travel=returnX-lastCentre;
       const motion={duration:clamp(Math.abs(travel)*.6,460,620),easing:'ease-in-out',fill:'both'};
       sprite.classList.remove('rien-replica-at-edge');
       sprite.animate([{translate:'0px 0px'},{translate:`${travel}px 0px`}],motion);
-      visual.landing={x:returnX,ground,height,sprite};
+      visual.landing={x:returnX,ground,height:returnHeight*standFeet,sprite};
       if(stand.complete&&stand.naturalWidth){
-        const standWidth=height*stand.naturalWidth/stand.naturalHeight;
+        const standWidth=returnHeight*stand.naturalWidth/stand.naturalHeight;
         stand.className='mat-combat-swing enhanced rien-replica-return';
         stand.alt='';
-        stand.style.cssText=`left:${returnX-standWidth/2}px;top:${ground-height*standFeet}px;width:${standWidth}px;height:${height}px`;
+        stand.style.cssText=`left:${returnX-standWidth/2}px;top:${ground-returnHeight*standFeet}px;width:${standWidth}px;height:${returnHeight}px;transform-origin:50% ${standFeet*100}%`;
         layer.append(stand);
-        stand.animate([{translate:`${-travel}px 0px`},{translate:'0px 0px'}],motion);
+        stand.animate([{translate:`${-travel}px 0px`,scale:String(attackHeight/returnHeight)},{translate:'0px 0px',scale:'1'}],motion);
         crossfade(sprite,stand);
         visual.landing.sprite=stand;
       }
       if(room?.round===round&&room?.roundBase===base){
-        rienReplicaPlacements.set(key,{round,base,side:pos,dx:0,dy:ground+height*(1-standFeet)-homeBottom,scale:height/actor.height});
+        rienReplicaPlacements.set(key,{round,base,side:pos,dx:0,dy:ground-homeGround,scale:1});
         if(enemy)rienReplicaPlacements.set(targetKey,{round,base,side:victim.pos,dx:enemyX+lastPush*direction-victim.x,
           dy:enemyTop+enemyHeight-victim.y-victim.height/2,scale:enemyHeight/victim.height});
       }
@@ -2795,8 +2797,7 @@ function startRienReplicaArt(event,source,target){
       const approach=ease(ratio(120,714,at));
       const slash=sampleCombatTrack(slashTrack,at)[0];
       // Distribute the remaining travel across the lunges, then pin the source's leading edge to the viewport.
-      const follow=.18*ease(ratio(920,1950,at))+.21*ease(ratio(2370,3019,at))+
-        .30*ease(ratio(3220,4230,at))+.31*ease(ratio(4430,edgeAt,at));
+      const follow=swings.reduce((total,[from,to,part])=>total+part*ease(ratio(from,to,at)),0);
       const travel=approachTravel*approach+slashTravel*slash+followTravel*follow;
       if(!atEdge&&at>=edgeAt){
         atEdge=true;
