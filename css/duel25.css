@@ -2260,3 +2260,19 @@ body #aud .audio-control button[aria-pressed="false"]{
 .tutorial-shell button.tutorial-card:not(.sel){outline:2px solid #c9ad77;outline-offset:2px}
 
 .lobby-links{display:flex;align-items:center;justify-content:flex-end;gap:8px;flex-wrap:wrap}
+
+/* 理智讀數獨立於角色的狀態與被動。 */
+.fighter-identity-side{display:flex;align-items:center;justify-content:flex-end;gap:6px;flex-wrap:wrap}
+.sanity-field{display:inline-flex;flex:0 0 auto;align-self:center}
+.sanity-under-portrait{display:flex;margin-block:0 4px}
+.sanity-edge-right{justify-content:flex-end}
+.sanity-edge-left{justify-content:flex-start}
+.sanity-badge{--sanity-plate:#414b55;--sanity-edge:#9aa3ab;--sanity-number:#cbd5e3;--sanity-number-low:#9caebf;--sanity-shadow:#1e2935;--sanity-image:grayscale(.75) contrast(1.07);position:relative;display:grid;place-items:center;width:42px;aspect-ratio:1;isolation:isolate;border:1px solid var(--sanity-edge);border-radius:50%;background:radial-gradient(circle at 38% 24%,var(--sanity-plate),#12171c 96%);box-shadow:inset 0 0 0 2px #0006}
+.sanity-badge.positive{--sanity-plate:#1f63a6;--sanity-edge:#74ace8;--sanity-number:#bcdcff;--sanity-number-low:#80a9cf;--sanity-shadow:#113554;--sanity-image:saturate(1.75)}
+.sanity-badge.negative{--sanity-plate:#632833;--sanity-edge:#a36267;--sanity-number:#e9bfc0;--sanity-number-low:#bf898f;--sanity-shadow:#46222b;--sanity-image:grayscale(.8) sepia(.65) saturate(1.75) hue-rotate(305deg)}
+.sanity-badge.corrosion{--sanity-plate:#ed253a;--sanity-edge:#ff6a6a;--sanity-number:#ffd1c5;--sanity-number-low:#eb8b86;--sanity-shadow:#741c29;--sanity-image:grayscale(.45) sepia(.9) saturate(3) hue-rotate(316deg)}
+.sanity-badge img{grid-area:1/1;width:84%;height:84%;object-fit:contain;opacity:.7;filter:var(--sanity-image)}
+.sanity-badge b{grid-area:1/1;z-index:1;white-space:nowrap;color:var(--sanity-number);font:900 23px/1 Impact,"Arial Narrow","Nimbus Sans Narrow",system-ui,sans-serif;font-variant-numeric:tabular-nums;letter-spacing:-.045em;transform:scaleX(.78);-webkit-text-stroke:.5px var(--sanity-shadow);paint-order:stroke fill;filter:drop-shadow(0 1px 1px var(--sanity-shadow))}
+@supports (background-clip:text){.sanity-badge b{color:transparent;background:linear-gradient(var(--sanity-number),var(--sanity-number-low));background-clip:text}}
+@media(max-width:650px){.sanity-badge{width:35px}.sanity-badge b{font-size:21px}.fighter-identity-side{gap:4px}}
+@media(orientation:landscape) and (max-height:500px){.sanity-badge{width:30px}.sanity-badge b{font-size:18px}}
