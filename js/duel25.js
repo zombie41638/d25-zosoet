@@ -3003,29 +3003,21 @@ function startRingClosingArt(event,source,target){
   Object.assign(layer.style,{left:stage.left+'px',top:stage.top+'px',width:stage.width+'px',height:stage.height+'px'});
   const hpLayer=document.createElement('div');
   hpLayer.className='ring-closing-health';
-  const fighter=field.closest('.fighter');
-  // Mirror the battle readout at its own viewport coordinates while the rest of the UI is hidden.
-  const mirrorHealth=(element,properties,alignRight=false)=>{
-    if(!element)return null;
-    const copy=element.cloneNode(true),rect=element.getBoundingClientRect(),style=getComputedStyle(element);
-    copy.removeAttribute('data-hptext');
-    copy.querySelector('[data-bar]')?.removeAttribute('data-bar');
-    for(const property of properties)copy.style[property]=style[property];
-    Object.assign(copy.style,{position:'fixed',top:rect.top+'px',margin:0,
-      ...(alignRight?{right:innerWidth-rect.right+'px',whiteSpace:'nowrap'}:{left:rect.left+'px',width:rect.width+'px'})});
-    hpLayer.appendChild(copy);
-    return copy;
-  };
-  const hpText=mirrorHealth(fighter?.querySelector('.fighter-hp'),['font','letterSpacing','color','textShadow'],true);
-  const hpBar=mirrorHealth(fighter?.querySelector('.fighter-info .bar'),['height','background','borderRadius','boxShadow','border']);
+  hpLayer.style.setProperty('--health-center', ((stage.left+stage.width/2)/innerWidth*100)+'%');
+  const hpBar=field.closest('.fighter')?.querySelector('.fighter-info .bar')?.cloneNode(true);
+  const hpText=document.createElement('div');
+  hpText.className='fighter-hp';
+  hpLayer.append(hpText);
+  if(hpBar)hpLayer.append(hpBar);
   const fill=hpBar?.querySelector('i');
-  if(fill)fill.style.background=getComputedStyle(fighter.querySelector('.fighter-info .bar i')).background;
+  fill?.removeAttribute('data-bar');
+  hpLayer.hidden=!event.health?.length;
   let healthIndex=-1;
   const showHealth=index=>{
     const status=event.health?.[index];
     if(!status||index===healthIndex)return;
     healthIndex=index;
-    if(hpText)hpText.textContent=`${tidyHp(status.hp)} / ${tidyHp(status.max)}`;
+    hpText.textContent=`${tidyHp(status.hp)} / ${tidyHp(status.max)}`;
     if(fill)fill.style.width=`${Math.max(0,Math.min(1,status.hp/Math.max(1,status.max)))*100}%`;
   };
   showHealth(0);

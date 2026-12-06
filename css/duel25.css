@@ -1424,7 +1424,12 @@ body.in-battle #app{padding-top:2px}
 .ring-closing-sprite,.ring-closing-performer,.ring-closing-opponent{position:absolute;max-width:none;pointer-events:none}
 .ring-closing-sprite{left:0}
 .ring-closing-lift-threads{position:fixed;inset:0;overflow:hidden}
-.ring-closing-health{position:fixed;inset:0;z-index:2;pointer-events:none}
+.ring-closing-health{--health-width:min(12rem,calc(100vw - 24px));position:fixed;
+  bottom:max(12px,env(safe-area-inset-bottom));left:clamp(12px,calc(var(--health-center) - var(--health-width)/2),calc(100vw - var(--health-width) - 12px));
+  width:var(--health-width);z-index:2;pointer-events:none;color:#f4f5f4;text-align:right}
+.ring-closing-health .fighter-hp{margin:0 0 4px;font:650 14px/1.2 system-ui,sans-serif;text-shadow:0 1px 3px #000,0 0 5px #000}
+.ring-closing-health .bar{height:4px;background:#333d36}
+.ring-closing-health .bar i{background:#79ac88}
 .ring-closing-wide-field{position:fixed;inset:0;background:
   linear-gradient(180deg,#12161688,#24171555),
   url('../assets/images/characters/ring/closing-field.webp') center/cover #191817;pointer-events:none}
