@@ -2450,14 +2450,23 @@ const RING_CLOSING_SCENE={
     [4060,1,.43,-8],[4510,0,0,0]],
   hits:[2180,3160,3360,3600,3970],
 };
-const FIREFU_FLIGHT={flameStart:1850,flameEnd:3000,dash:3230,impact:3580,returnStart:3920,end:4500};
-const FIREFU_SKILL_ART='assets/images/characters/firefu/skill3.webp';
-let firefuSkillBlob=null,firefuSkillLoad=null;
+const FIREFU_FLIGHT={dash:540,impact:1760,end:12200,loadGrace:900};
+const FIREFU_SKILL_ART='assets/images/characters/firefu/ego-corrosion';
+const FIREFU_SKILL_SOUND='assets/audio/sfx/characters/firefu_corrosion.mp3';
+let firefuSkillMedia,firefuSkillAudio;
 function preloadFirefuSkill(){
-  firefuSkillLoad??=fetch(FIREFU_SKILL_ART,{priority:'low'}).then(response=>{
-    if(!response.ok)throw Error('Firefu animation unavailable');
-    return response.blob();
-  }).then(blob=>{firefuSkillBlob=blob}).catch(()=>{firefuSkillLoad=null});
+  if(!firefuSkillAudio&&sfxOn){
+    firefuSkillAudio=new Audio(audioSource(FIREFU_SKILL_SOUND));
+    firefuSkillAudio.preload='auto';
+  }
+  if(firefuSkillMedia===undefined){
+    const warmGif=()=>preloadCombatImage(FIREFU_SKILL_ART+'.gif');
+    firefuSkillMedia=loadTransparentCombatVideo(FIREFU_SKILL_ART+'.webm',warmGif);
+    if(!firefuSkillMedia)warmGif();
+  }
+}
+function playFirefuSkillSound(){
+  return playSfxAudio(FIREFU_SKILL_SOUND,null,1,firefuSkillAudio);
 }
 let configuredEffectSequence=0;
 function scheduleCombatFx(events,chars=room?.chars,quiet=false,state=room){
@@ -2557,10 +2566,10 @@ function flushCombatFx(){
       return;
     }
     if((e.fx==='matHit'||e.fx==='ringClosingHit')&&!quiet)return;
-    if(!target)return;
-    const rect=target.getBoundingClientRect(),sr=source?.getBoundingClientRect();if(!rect.width||!rect.height||rect.bottom<0||rect.top>window.innerHeight)return;
+    const rect=target?.getBoundingClientRect(),sr=source?.getBoundingClientRect();
+    if(e.fx!=='firefuFlight'&&(!rect?.width||!rect.height||rect.bottom<0||rect.top>innerHeight))return;
     if(!layer){layer=document.createElement('div');layer.id='combatFxLayer';layer.setAttribute('aria-hidden','true');document.body.appendChild(layer)}
-    if(e.fx==='firefuFlight'){if(!quiet)flushFirefuFlight(e,layer,source,rect);return}
+    if(e.fx==='firefuFlight'){flushFirefuFlight(e,layer,source,target);return}
     if(e.fx==='wardenBeam'){if(!e.executionPart)flushWardenBeam(e,layer,rect,sr,quiet);return}
     if(e.fx==='wardenExecution'){if(!e.executionPart)flushWardenExecution(e,layer,rect,target,quiet);return}
     if(e.fx==='wardenNail'){if(!e.nailPart)flushWardenNail(e,layer,rect,target,quiet);return}
@@ -4022,66 +4031,109 @@ function startLaevateinnArt(event,scene,source,target){
 function syncFirefuFlightArt(){
   document.querySelectorAll('#app [data-damage-target] img[data-k^="firefu"]').forEach(art=>{
     const target=art.closest('[data-damage-target]');
-    art.classList.toggle('firefu-in-flight',combatFx.firefuFlights.has(target.dataset.damageTarget));
+    art.classList.toggle('firefu-in-flight',!!combatFx.firefuFlights.get(target.dataset.damageTarget)?.playing);
   });
 }
-function flushFirefuFlight(e,layer,source,target){
-  const original=source?.querySelector('img[data-k^="firefu"]');
-  const origin=(original||source)?.getBoundingClientRect();
-  if(!origin?.width||!origin.height||origin.bottom<0||origin.top>window.innerHeight)return;
-  const t=FIREFU_FLIGHT,sourceX=origin.left+origin.width/2,dx=target.left+target.width/2-sourceX;
-  // 火焰段的遠端火焰與人物之間，在 GIF 的 x=418 有一段透明空隙。
-  const width=800,height=318,homeX=319,homeY=301,standingHeight=134,slashX=462,returnY=157,flameX=660,flameSplit=418;
-  // 第三型態立繪是 294×300，底部 15 像素透明。以可見高度及腳底對齊 GIF 首幀。
-  const portraitScale=Math.min(origin.width/294,origin.height/300);
-  const scale=portraitScale*285/standingHeight,top=origin.bottom-15*portraitScale-homeY*scale;
-  const facing=dx<0?-1:1;
-  const anchorX=facing===1?homeX:width-homeX;
-  const dashX=dx-facing*(Math.min(60,Math.abs(dx)*.16)+(slashX-homeX)*scale);
-  const targetOffsetY=target.bottom-origin.bottom;
-  const dashY=Math.max(targetOffsetY,8-top);
-  const homeOffsetX=facing*(homeX-slashX)*scale,homeOffsetY=(homeY-returnY)*scale;
-  const pose=(x,y)=>`translate(${x}px, ${y}px) scaleX(${facing})`;
-  const art=document.createElement('img');
-  art.className='firefu-flight-art';art.alt='';
-  art.style.cssText=`left:${sourceX-anchorX*scale}px;top:${top}px;width:${width*scale}px;height:${height*scale}px`;
-  const flame=art.cloneNode();
-  const split=flameSplit/width*100;
-  const flameOffsetX=dx-facing*(flameX-homeX)*scale;
-  flame.style.clipPath=`inset(0 0 0 ${split}%)`;
-  flame.style.transform=pose(flameOffsetX,targetOffsetY);
-  flame.style.opacity='0';
-  const url=firefuSkillBlob?URL.createObjectURL(firefuSkillBlob):null;
-  const key=`${e.source}:${e.sourceMember}`,previous=combatFx.firefuFlights.get(key);
-  previous?.finish();
-  const finish=()=>{
-    if(combatFx.firefuFlights.get(key)?.finish!==finish)return;
-    clearTimeout(timer);art.remove();flame.remove();if(url)URL.revokeObjectURL(url);
+function flushFirefuFlight(event,layer,source,target){
+  const actor=matFighterArt(source,true),defender=matFighterArt(target,true,true);
+  if(!actor||!defender){
+    if(!event.editorMuteStock)playFirefuSkillSound();
+    return;
+  }
+  preloadFirefuSkill();
+  const {dash,end,loadGrace}=FIREFU_FLIGHT;
+  const screenWidth=document.documentElement.clientWidth,screenHeight=document.documentElement.clientHeight;
+  const targetX=defender.x+((defender.body?.x??.5)-.5)*defender.width;
+  const direction=targetX<actor.x?-1:1;
+  const clamp=(value,min,max)=>Math.max(min,Math.min(max,value));
+  // Normalized anchors from the supplied no-target and target versions of the same cut.
+  const width=720,height=405,homeX=220,hitX=532,groundY=343;
+  const impactX=clamp(targetX,18,screenWidth-18);
+  const edgeRoom=direction>0?screenWidth-impactX:impactX;
+  const scale=Math.min(actor.height*.96/99,screenWidth/455,screenHeight/390,Math.max(.30,(edgeRoom-6)/150));
+  const ground=clamp(defender.y+defender.height*((defender.body?.feet??1)-.5),groundY*scale*.66+6,screenHeight-10);
+  const startGround=clamp(actor.y+actor.height*.45,groundY*scale*.66+6,screenHeight-10);
+  const home=clamp(actor.x,18,screenWidth-18);
+  const origin=impactX-direction*hitX*scale;
+  const initialOffset=home-origin-direction*homeX*scale;
+  const key=`${event.source}:${event.sourceMember}`;
+  combatFx.firefuFlights.get(key)?.finish();
+  const media=firefuSkillMedia;
+  let art,audio,timer,fallbackTimer,frame,sounded=false,loadingGif=false;
+  const current=()=>combatFx.firefuFlights.get(key)===flight;
+  const sound=()=>{
+    if(sounded||event.editorMuteStock)return;
+    sounded=true;audio=playFirefuSkillSound();
+  };
+  const release=()=>{
+    art?.remove();
+    if(media?.scene===flight){
+      media.video.pause();
+      media.video.currentTime=0;
+      media.scene=null;
+    }
+  };
+  const finish=(interrupted=true)=>{
+    if(!current())return;
+    clearTimeout(timer);clearTimeout(fallbackTimer);cancelAnimationFrame(frame);
+    release();
+    if(interrupted&&audio&&!audio.ended){audio.pause();activeSfx.delete(audio)}
     combatFx.firefuFlights.delete(key);syncFirefuFlightArt();
   };
-  art.addEventListener('error',finish,{once:true});
-  const timer=setTimeout(finish,t.end);
-  combatFx.firefuFlights.set(key,{finish});
-  art.src=flame.src=url||FIREFU_SKILL_ART;
-  layer.append(flame,art);syncFirefuFlightArt();
-  art.animate([
-    {offset:0,transform:pose(0,0)},
-    {offset:t.dash/t.end,transform:pose(0,0),easing:'ease-out'},
-    {offset:t.impact/t.end,transform:pose(dashX,dashY)},
-    {offset:t.returnStart/t.end,transform:pose(dashX,dashY),easing:'ease-in-out'},
-    {offset:1,transform:pose(homeOffsetX,homeOffsetY)}
-  ],{duration:t.end,fill:'both'});
-  const flameWindow={duration:t.end,fill:'both',easing:'linear'};
-  art.animate([
-    {offset:0,clipPath:'inset(0)',easing:'step-end'},
-    {offset:t.flameStart/t.end,clipPath:`inset(0 ${100-split}% 0 0)`,easing:'step-end'},
-    {offset:t.flameEnd/t.end,clipPath:'inset(0)'}
-  ],flameWindow);
-  flame.animate([
-    {offset:0,opacity:0,easing:'step-end'},
-    {offset:t.flameStart/t.end,opacity:1,easing:'step-end'},
-    {offset:t.flameEnd/t.end,opacity:0}
-  ],flameWindow);
+  const flight={finish,playing:false};
+  combatFx.firefuFlights.set(key,flight);
+  const fail=()=>{if(current()){sound();finish(false)}};
+  const play=(sprite,useVideo)=>{
+    if(!current()||flight.playing)return;
+    clearTimeout(timer);clearTimeout(fallbackTimer);
+    art=sprite;
+    art.className='firefu-flight-art';art.setAttribute('aria-hidden','true');
+    art.style.cssText=`left:0;top:0;width:${width*scale}px;height:${height*scale}px;transform-origin:0 0`;
+    const place=at=>{
+      const progress=clamp(at/dash,0,1);
+      const offset=1-progress*progress*(3-2*progress);
+      art.style.transform=`translate(${origin+initialOffset*offset}px,${ground-groundY*scale+(startGround-ground)*offset}px) scaleX(${direction})`;
+    };
+    place(0);
+    layer.append(art);flight.playing=true;syncFirefuFlightArt();
+    const started=performance.now();
+    if(useVideo){
+      media.scene=flight;
+      art.currentTime=0;
+      art.play().catch(()=>finish());
+    }
+    sound();
+    let lastTime=-1,lastAdvance=started;
+    const tick=now=>{
+      if(!current())return;
+      const at=useVideo?art.currentTime*1000:now-started;
+      if(at>=end||useVideo&&art.ended){finish(false);return}
+      if(at!==lastTime){
+        if(lastTime<dash)place(at);
+        lastTime=at;lastAdvance=now;
+      }else if(useVideo&&now-lastAdvance>=700){finish();return}
+      frame=requestAnimationFrame(tick);
+    };
+    frame=requestAnimationFrame(tick);
+    timer=setTimeout(()=>finish(false),end);
+  };
+  const fallback=()=>{
+    if(!current()||flight.playing||loadingGif)return;
+    loadingGif=true;
+    const gif=new Image();
+    gif.onload=()=>play(gif,false);
+    gif.onerror=fail;
+    gif.src=FIREFU_SKILL_ART+'.gif';
+  };
+  timer=setTimeout(fail,loadGrace);
+  if(media){
+    fallbackTimer=setTimeout(fallback,400);
+    media.ready.then(ok=>{
+      if(!current()||flight.playing)return;
+      if(ok&&!media.scene)play(media.video,true);
+      else fallback();
+    });
+  }else fallback();
 }
 function flushWardenNail(e,layer,rect,target,quiet){
   const compact=target.classList.contains('rchip')||!target.classList.contains('art-wrap'),x=rect.left+rect.width*.5,y=rect.top+rect.height*(compact?.5:.62),size=compact?48:Math.min(180,Math.max(100,rect.width*.55),rect.height*.9),impactAt=combatImpactDelay(e),life=WARDEN_NAIL.fallMs+WARDEN_NAIL.holdMs,fx=document.createElement('div');
@@ -4473,6 +4525,7 @@ const AUDIO_LEVELS={
   "assets/audio/sfx/characters/attack_fire2.mp3":{"gain":0.676083},
   "assets/audio/sfx/characters/attack_firefu.mp3":{"gain":0.562341},
   "assets/audio/sfx/characters/attack_firefu3.mp3":{"gain":0.354813},
+  "assets/audio/sfx/characters/firefu_corrosion.mp3":{"gain":0.380189},
   "assets/audio/sfx/characters/attack_fslu1.mp3":{"gain":0.462381},
   "assets/audio/sfx/characters/attack_fslu2.mp3":{"gain":0.543250},
   "assets/audio/sfx/characters/attack_fsfu1.mp3":{"gain":0.831764},
@@ -4861,7 +4914,7 @@ function combatPlaybackDuration(result,state){
     if(event.fx==='matHit')return combatImpactDelay(event);
     if(event.fx==='rienReplica')return RIEN_REPLICA_ATTACK_MS+RIEN_REPLICA_ART_MS+950;
     if(event.fx==='ringClosing')return RING_CLOSING_SCENE.duration+950;
-    if(event.fx==='firefuFlight')return FIREFU_FLIGHT.end;
+    if(event.fx==='firefuFlight')return FIREFU_FLIGHT.end+FIREFU_FLIGHT.loadGrace;
     if(event.fx==='fsfuSnipe')return 2750+750;
     if(event.fx==='fsluUltimate')return FSLU_ULTIMATE.duration+750;
     if(event.fx==='wardenNail')return event.delay+WARDEN_NAIL.fallMs+WARDEN_NAIL.holdMs;
@@ -4949,6 +5002,7 @@ function playFx(L){
   const combat=scheduleCombatFx(events.map(event=>soundOverrides.skills.has(event.source)?{...event,editorMuteStock:true}:event),L.chars||room?.chars,quiet),healing=scheduleHealingFx(L.healing,combat);
   const matScenes=combat.filter(e=>e.fx==='matScene');
   const replicas=combat.filter(e=>e.fx==='rienReplica');
+  const firefuFlights=combat.filter(e=>e.fx==='firefuFlight');
   if(matScenes.length||replicas.length){
     const slots=new Map(Array.from(document.querySelectorAll('#app [data-damage-target]'),slot=>[slot.dataset.damageTarget,slot]));
     matScenes.forEach(e=>{
@@ -4983,6 +5037,10 @@ function playFx(L){
   });
   cues.forEach(e=>{
     if(soundOverrides.skills.has(e.seat)&&!formSoundFiles.has(e.file))return;
+    if(e.firefuCorrosion){
+      if(!firefuFlights.some(scene=>scene.source===e.seat))playFirefuSkillSound();
+      return;
+    }
     if(e.rienReplica){
       if(!replicas.some(scene=>scene.source===e.seat))playRienReplicaSound();
       return;
@@ -4998,7 +5056,7 @@ function playFx(L){
     else if((!e.fsfuSnipe&&!e.fsluUltimate)||quiet)(formSoundFiles.has(e.file)?playFormSound:playSfxAudio)(e.file);
   });
   const laevateinn=cues.some(e=>e.file===MAT_COMBAT_ART.matLaevateinn.sound);
-  if(!soundOverrides.skills.size&&!cues.some(e=>e.file===VAL_DISPOSAL_SOUND)&&(L.log||[]).some(line=>
+  if(!soundOverrides.skills.size&&!cues.some(e=>e.file===VAL_DISPOSAL_SOUND||e.firefuCorrosion)&&(L.log||[]).some(line=>
     line.includes('發動')&&!(laevateinn&&line.includes('發動【萊萬汀】'))&&!line.includes('發動【Furioso-Replica】')&&!line.includes(`發動【${RING_CLOSING}】`)))sfx('skill');
 }
 function d25AuraOf(i){
@@ -7895,7 +7953,7 @@ function applyD25Effect(r,i,skillId,forced=false,target){
   const o=r.pair.find(x=>x!==i&&environmentEnemies(r,i).includes(x)&&r.hp[x]>0)??environmentEnemies(r,i).find(x=>r.hp[x]>0),nm=n=>r.seats[n].name;
   const c=r.chars&&r.chars[i],originalChars=[...(r.chars||[])],originalWeapons=valorantWeaponSnapshot(r),originalFirefuSounds=firefuSoundSnapshot(r),attackHits=[],attackDamage=[],attackCombat=[],attackHealing=[],soundCues=[];
   const firefuFlight=c==='firefu'&&skillId===2&&o!==undefined?{kind:'firefuFlight',source:i,sourceMember:r.act?.[i]??-1,seat:o,member:r.act?.[o]??-1}:null;
-  if(c==='firefu'&&skillId===2)originalFirefuSounds[i]='assets/audio/sfx/characters/attack_firefu3.mp3';
+  if(c==='firefu'&&skillId===2)soundCues.push({seat:i,file:FIREFU_SKILL_SOUND,firefuCorrosion:true,replaceAttack:true});
   if(c==='lkd'&&skillId===1)soundCues.push({seat:i,file:lkdSoundFile(4),replaceAttack:true});
   if(c==='spider'&&skillId===1)soundCues.push({seat:i,file:spiderSoundFile(3),replaceAttack:true});
   if(c==='val'&&skillId===1)soundCues.push({seat:i,file:VAL_DISPOSAL_SOUND,replaceAttack:true});
