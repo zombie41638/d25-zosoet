@@ -225,7 +225,7 @@ const ringClosingReady=s=>ringGaze(s)===0&&!s.ringClosingUsed;
 const ringWorks={ring:ringTibia,albina:albinaFascia,rufo:s=>s.rufoWolf>0};
 
 CHARS.ring={n:'卡利斯托',t:'環指父輩・環指人體派大師',
-  d:'【材料獲取-大師】攻擊命中使敵方最大生命-1（傷害為0也會觸發），梅花命中改為-2，成功斷補固定-5。按實際扣除量獲得等量〔活體材料〕，上限9，每3層給予1強壯。【一生之作-提比婭】活體材料達5層獲得〔作品名-提比婭〕，梅花牌傷害不再減半，攻擊降低最大生命的量加倍，斷補仍固定扣5。敵方最大生命最低1。【超越人體】開場21層〔眺望〕，自身及友方環指單位每次攻擊命中扣1層，持有作品則扣2層。牌攻擊與爆裂呈現命中時，傷害為0也會扣。層數歸零可發動一次閉館，對所有存活敵人含後備連擊5次，每擊基礎1點，單敵改為2點。命中按每擊基礎值扣除最大生命。',
+  d:'【材料獲取-大師】攻擊命中使敵方最大生命-1（含觀戰猜中後選擇傷害，命中但傷害為0也會觸發），梅花命中改為-2，成功斷補固定-5。按實際扣除量獲得等量〔活體材料〕，上限9，每3層給予1強壯。【一生之作-提比婭】活體材料達5層獲得〔作品名-提比婭〕，梅花牌傷害不再減半，攻擊降低最大生命的量加倍，斷補仍固定扣5。敵方最大生命最低1。【超越人體】開場21層〔眺望〕，自身及友方環指單位每次攻擊命中扣1層，持有作品則扣2層。牌攻擊、觀戰猜中後選擇傷害及爆裂呈現命中時，傷害為0也會扣。層數歸零可發動一次閉館，對所有存活敵人含後備連擊5次，每擊基礎1點，單敵改為2點。命中按每擊基礎值扣除最大生命。',
   ss:{n:RING_CLOSING,desc:'對存活敵人（含後備）連擊5次，每擊基礎1點，只有一名敵人時改為2點。命中時按每擊基礎值扣除生命上限。',cost:0,can:(r,i)=>r.pair.includes(i)&&r.hp[i]>0&&ringClosingReady(r.st[i]),
       fx:(r,i)=>{const next=resolve(r,{},null,null,null,{ringClosing:i}),result=next.instantResult;delete next.instantResult;Object.assign(r,next);r.instantFx={id:(r.instantFx?.id||0)+1,seat:i,chars:[...r.chars],...result};return result.log.join('；')}},
   d25Skills:[
@@ -4349,7 +4349,7 @@ function stTxt(i,member){if(!room.st)return'';if(envSilent(room)&&!member)return
   }
   if(c==='ring'){
     if(ringTibia(st))o.push(tip('✦','作品名-提比婭','梅花傷害不再減半，攻擊扣除敵方最大生命的量加倍，斷補維持固定扣5。'));
-    o.push(tip('◈',`眺望 ${ringGaze(st)}/${RING_GAZE_START}`,st.ringClosingUsed?'閉館已使用。':'自身及友方環指命中扣1層，持有作品改扣2層。牌攻擊與爆裂呈現命中但傷害為0時也會扣。歸零時解鎖閉館。'));
+    o.push(tip('◈',`眺望 ${ringGaze(st)}/${RING_GAZE_START}`,st.ringClosingUsed?'閉館已使用。':'自身及友方環指命中扣1層，持有作品改扣2層。牌攻擊、觀戰猜中後選擇傷害及爆裂呈現命中但傷害為0時也會扣。歸零時解鎖閉館。'));
     if(st.ringAesthetic)o.push(tip('🔬','在現場獲取並加工材料的美學','【25絕技被動】活體材料同時提升自身最大生命值與當前生命值。'));
   }
   if(c==='tkt'){const H=tktHealth(hp,characterMaxHp(room,i,c,st),st);o.push(tip('⏳',`血條 ${H.bars}/5・當前 ${H.current}/${Math.max(0,H.cap-Math.floor((H.bars-1)*H.unit+1e-9))}`,'單次傷害最多打掉當前血條。治療只補當前血條；原本滿條時可補回1條、該條1血。剩餘5／4／3／2／1條對應強壯4／強壯2／無加減成／虛弱2／虛弱4。'))}
@@ -6378,7 +6378,8 @@ function resolveBattle(rm0,mv,gs,sk,swaps,extra){if(wardenEndingPending(rm0))ret
   const ringHit=(arr,source,target,dealt,kind,profile,member)=>{
     const c=profile?.c||rm.chars[source],state=profile?.s||st[source],work=ringWorks[c];
     if(!work||state.sealT>0||kind==='burn'||envSilent(rm)||!enemies(source).includes(target))return;
-    if(dealt>0||isCardAttackKind(kind)||kind==='rufoBlast')for(const ally of alliedSeats(rm,source)){
+    const landed=dealt>0||isCardAttackKind(kind)||c==='ring'&&kind==='spectatorGuess';
+    if(landed||kind==='rufoBlast')for(const ally of alliedSeats(rm,source)){
       const update=(character,s,name)=>{
         if(character!=='ring'||s.sealT>0||ringGaze(s)===0)return;
         const before=ringGaze(s);
@@ -6392,7 +6393,7 @@ function resolveBattle(rm0,mv,gs,sk,swaps,extra){if(wardenEndingPending(rm0))ret
     }
     if(!RING_MATERIAL_CAPS[c]||profile)return;
     if(kind==='ringClosing')return ringHarvest(source,target,ringClosingBase,member,arr);
-    if(!(dealt>0)&&!isCardAttackKind(kind))return;
+    if(!landed)return;
     if(cblk[source]&&(kind==='club'||c==='albina'&&kind==='spade'))return;
     if(c==='albina'){
       if(kind==='spade'&&work(state))return ringHarvest(source,target,1,member,arr);
@@ -7238,7 +7239,14 @@ const fxStart=damage.length,combatStart=combat.length,n=nut[t];const finish=()=>
     else if(xRank===yRank){const before=hp[g];hp[g]=damagedHp(before,mx(g),5,rm.chars[g],st[g],log,nm(g));addDamageFx(damage,rm0,g,recordHpLoss(rm0.chars[g],st[g],before,hp[g]));log.push(`旁觀者 ${nm(g)} 猜了，但雙方牌面點數相同，自損 5 點`)}
     else if(gs.guess===big){
       if(gs.reward==='heal'){const v=envHeal(rm,Math.ceil(healingFactor(st[g]))),before=hp[g];hp[g]=healedHp(hp[g],mx(g),v,rm.chars[g],st[g],log,nm(g));recordHeal(g,hp[g]-before);log.push(`旁觀者 ${nm(g)} 猜中，回復 ${v} 血${healingNote(st[g])}`)}
-      else if(hp[big]>0){const dealt=take(hp,big,dm(g,1),g);if(dealt>0)hits.push(g);if(got[big]===undefined)guessOnly[big]=1;got[big]=g;if(rm.chars[g]==='san')ls({i:g,s:'X'},1,hp);log.push(`旁觀者 ${nm(g)} 猜中，對 ${nm(big)} 造成 1 點傷害`)}
+      else if(hp[big]>0){
+        const dealt=take(hp,big,dm(g,1),g,undefined,'spectatorGuess');
+        if(dealt>0)hits.push(g);
+        if(got[big]===undefined)guessOnly[big]=1;
+        got[big]=g;
+        if(rm.chars[g]==='san')ls({i:g,s:'X'},1,hp);
+        log.push(`旁觀者 ${nm(g)} 猜中，對 ${nm(big)} 造成基礎1點傷害（實際${tidyHp(dealt)}）`);
+      }
       else log.push(`旁觀者 ${nm(g)} 猜中，但目標已倒下`)}
     else log.push(`旁觀者 ${nm(g)} 猜錯，無事發生`)}
   guard();
