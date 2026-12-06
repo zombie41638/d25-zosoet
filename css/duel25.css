@@ -2281,6 +2281,7 @@ body[data-warden-ending-quake="on"] #app{animation:wardenBeamQuake 110ms steps(1
 .lobby-tutorial small{margin-left:8px;font-size:12px;color:#b7c5b3}
 @media(min-width:651px){.lobby-modes{grid-template-columns:repeat(3,minmax(0,1fr))}}
 .battle-mid .pc.training-preview-card{opacity:.58}
+.battle-mid .clash-slot .training-preview-skill{color:#ffdc78;text-align:center}
 .battle-mid:has(.training-preview-card) .clash-slot{align-self:flex-start}
 .tutorial-lesson{padding:0 0 12px;text-align:left;color:#ebeee6}
 .tutorial-lesson h2{margin:0 0 6px;font-size:20px}
@@ -2497,8 +2498,7 @@ img[data-p="left"]:is([src$="_right-shared.webp"],[src$="_right-shared-card.webp
 .training-opening-topic{color:#ffdc78}
 .training-coach[hidden]{display:none}
 .training-outcome{border-left:2px solid #ffd952;padding-left:8px;margin:4px 0;color:#ffdf86}
-.training-coach .training-feedback-next{padding:3px 0;border:0;background:transparent;box-shadow:none;color:#d7c696;font-size:12px}
-.training-feedback-next:is(:hover,:focus-visible){text-decoration:underline}
+.training-coach .training-feedback-next{margin-top:3px;color:#d7c696;font-size:12px}
 .training-slot-comparison{display:block}
 .combat-shell:has([data-training-outcome="clash"][data-training-side="mine"]) .clash-slot:first-child .pc,
 .combat-shell:has([data-training-outcome="clash"][data-training-side="enemy"]) .clash-slot:last-child .pc,

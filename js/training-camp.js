@@ -2,7 +2,7 @@
 const TRAINING_DRILLS={
   yoshi:[
     ['天殺命中','勾選天殺並出牌，觀察雙方的牌槽。','S8','H4',{result:'發動【天殺】'}],
-    ['天殺被擋下','天殺冷卻時先正常出牌。冷卻結束後再發動，看看方塊如何擋下天殺。','S8','D6',{rounds:2,result:'方塊免疫傷害，但無法反擊'}]
+    ['方塊格擋天殺','冷卻結束後再次發動天殺。','S8','D6',{result:'方塊免疫傷害，但無法反擊'}]
   ],
   umb:[
     ['累積神罰','用紅心迎接木人樁的攻擊並回復生命。受擊累積到3層神罰時會進入神怒。','H4','S4',{cards:['H7','H9'],enemyCards:['S2','S3'],goal:'rage'}],
@@ -117,6 +117,12 @@ function returnToTrainingCamp(){
   leave();
   openTrainingCamp(cards);
 }
+function endTrainingPractice(){
+  if(!trainingRoom()){returnToTrainingCamp();return;}
+  trainingPractice.ended=true;
+  render();
+  document.getElementById('trainingPracticeTitle')?.focus();
+}
 function filterTrainingCharacters(query){
   if(!trainingCamp)return;
   trainingCamp.query=query;
@@ -159,8 +165,9 @@ function trainingCampUI(){
 function trainingScenario(id,step,roundBase,playerId,cards={hand:6,open:4}){
   const [title,,card,opponentCard,options={}]=trainingDrills(id)[step];
   const player=0;
-  const seats=[{id:playerId,name:myName||'玩家'},{id:'training-opponent',name:'木人樁'}];
-  const picks=[[id],[TEST_DUMMY]];
+  const opponent=id==='yoshi'?'san':TEST_DUMMY;
+  const seats=[{id:playerId,name:myName||'玩家'},{id:'training-opponent',name:opponent===TEST_DUMMY?'木人樁':CHARS[opponent].n}];
+  const picks=[[id],[opponent]];
   const cfg={n:seats.length,hp:35,...cards,time:0,chars:true,events:false,
     training:id,hostId:playerId};
   const used=new Set(),planned=seats.map(()=>[]);
@@ -195,7 +202,6 @@ function trainingDeck(id,exclude){
 // These pairs teach the expected interactions. Repeating a prerequisite uses
 // the same sequence until the player actually triggers its effect.
 const TRAINING_PLAY_PAIRS={
-  yoshi:[null,[['C13','H6'],['S8','D6']]],
   umb:[[['H4','S4'],['H7','S2'],['H9','S3'],['S5','H6']]],
   val:[null,[['H4','S8']]],
   san:[[['S8','S5'],['H5','D4'],['S9','H6'],['H7','S4']]],
@@ -221,6 +227,10 @@ function trainingRoundPair(r){
     if(score.ready||score.bust)return null;
     const staged=TRAINING_FINISH_PAIRS[[0,8,14].indexOf(score.val)];
     return staged||['C'+Math.min(13,25-score.val),'H4'];
+  }
+  if(id==='yoshi'&&step===1){
+    const opponent=r.pair.find(i=>i!==player);
+    return r.st[player].yoshiCd||diamondBanned(r,opponent)?['C13','H6']:['S8','D6'];
   }
   const sequence=trainingDrills(id)[step][4]?.exchanges||TRAINING_PLAY_PAIRS[id]?.[step];
   if(sequence&&elapsed<sequence.length)return sequence[elapsed];
@@ -259,6 +269,11 @@ function stageTrainingRound(r){
       next.deck=next.deck.filter(c=>c!==wanted);
       if(!next.deck.includes(replace)&&!next.hands[other].includes(replace))next.deck.push(replace);
     }
+  }
+  if(trainingPractice.id==='yoshi'&&trainingPractice.step===0&&next.chars[opponent]==='san'){
+    const st={...next.st[opponent],feast:Math.max(5,next.st[opponent].feast||0)};
+    next.st=next.st.map((s,i)=>i===opponent?st:s);
+    next.team=next.team.map((members,i)=>i===opponent?members.map((m,k)=>k===next.act[i]?{...m,st:{...st}}:m):members);
   }
   if(commandUser(next.chars[player])&&!next.st[player].sealT){
     const pool=next.cfg.open?next.up[player]:next.hands[player];
@@ -304,13 +319,17 @@ function trainingIntroActive(){
   return trainingRoom()&&trainingPractice.intro;
 }
 function startTrainingDemonstration(){
-  if(!trainingIntroActive()||trainingPractice.introReading)return;
-  trainingPractice.introReading=true;
+  if(!trainingIntroActive())return;
+  trainingPractice.intro=false;
   render();
   document.getElementById('trainingPracticeTitle')?.focus();
+  tick();
+}
+function trainingOpponentAt(r,i){
+  return trainingRoom(r)&&r.seats[i]?.id==='training-opponent';
 }
 function trainingDummyAt(r,i){
-  return r.cfg.training&&trainingRoom(r)&&i!==trainingPractice.player&&r.chars[i]===TEST_DUMMY;
+  return trainingOpponentAt(r,i)&&r.chars[i]===TEST_DUMMY;
 }
 function trainingGoalReached(r){
   const {player,goal,result,ultimate}=trainingPractice;
@@ -325,6 +344,7 @@ function trainingGoalReached(r){
 }
 function trainingPracticeFinished(r=room){
   if(!trainingRoom(r))return false;
+  if(trainingPractice.ended)return true;
   if(trainingPractice.ultimate&&trainingPractice.ultimateUse)return !!trainingPractice.completed;
   if(r.status==='over')return true;
   return !isoPending(r)&&(r.phase==='play'||valorantShopPending(r))&&r.round-trainingPractice.startedRound>=trainingPractice.rounds&&trainingGoalReached(r);
@@ -418,7 +438,7 @@ function retryTrainingScoring(){
   save(prepareTrainingScoring(room,trainingPractice.player));
 }
 function trainingContinuation(){
-  if(!trainingRoom()||trainingPractice.intro||trainingPractice.completed||combatActionLocked())return null;
+  if(!trainingRoom()||trainingPractice.intro||trainingPractice.ended||trainingPractice.completed||combatActionLocked())return null;
   if(trainingPractice.ultimateUse)return trainingUltimateResult()?finishTrainingUltimate:null;
   if(trainingPracticeFinished()&&room.hp[trainingPractice.player]>0&&
     (trainingNeedsNewDummy()||trainingPractice.step+1<trainingDrills(trainingPractice.id).length))return nextTrainingPractice;
@@ -428,9 +448,6 @@ function reopenTrainingUltimate(){
   if(!trainingRoom()||!trainingD25Visible(room)||!room.d25[trainingPractice.player].ready||room.d25[trainingPractice.player].used)return;
   d25BannerDismissed=false;
   render();
-}
-function retryTrainingPractice(){
-  if(trainingRoom()&&!combatActionLocked())startTrainingPractice(trainingPractice.id,0,trainingPractice.cards);
 }
 function trainingCommand(r){
   const {id,player,step,goal,ultimate}=trainingPractice;
@@ -444,7 +461,6 @@ function trainingBotMove(r,i){
   let preferred=r.trainingDeal?.pair[1]||trainingPractice.opponentCard;
   const command=trainingCommand(r);
   if(command&&(command[0]==='D'?!'SC'.includes(preferred[0]):preferred[0]!=='H'))preferred=command[0]==='D'?'S5':'H4';
-  if(trainingPractice.id==='yoshi'&&trainingPractice.step===1&&r.st[trainingPractice.player].yoshiCd&&preferred[0]!=='H')preferred='H4';
   if(trainingPractice.goal==='bladeScar'&&preferred[0]==='D'&&!(r.st[i].renMarks||[]).some(mark=>!mark.c4&&mark.placed<r.round&&mark.remaining===1))preferred='H4';
   const {goal}=trainingPractice;
   const drunkCard=goal==='drunkAwake'||goal==='drunkSober'?
@@ -452,13 +468,14 @@ function trainingBotMove(r,i){
   const safeDrunkCard=goal==='drunkAwake'?valid.find(c=>'HD'.includes(c[0])):null;
   const practiceTarget=goal==='rufoSkillUses'&&trainingRuferoCard(r)?.[0]==='D'?valid.find(c=>'SC'.includes(c[0])):null;
   const card=practiceTarget||valid.find(c=>c===preferred)||drunkCard||safeDrunkCard||valid.find(c=>c[0]===preferred[0])||valid[0];
-  return {card,visible:r.up[i].includes(card)};
+  const skill=trainingPractice.id==='yoshi'&&trainingPractice.step===0&&r.chars[i]==='san'&&card[0]==='H'&&r.st[i].feast>=5;
+  return {card,visible:r.up[i].includes(card),...(skill?{skill:true}:{})};
 }
 function trainingOpponentPreview(r,i){
   if(r.status!=='playing'||r.phase!=='play'||combatActionLocked(r))return null;
-  if(r.cfg.tutorial)return i===1?tutorialLesson()?.opponent:null;
+  if(r.cfg.tutorial){const card=tutorialLesson()?.opponent;return i===1&&card?{card}:null;}
   if(!trainingRoom(r)||trainingPractice.intro||trainingPracticeFinished(r))return null;
-  return trainingBotMove(r,i)?.card;
+  return trainingBotMove(r,i);
 }
 function trainingBotAnswer(r,q){
   if(!trainingRoom(r)||q.target===trainingPractice.player)return null;
@@ -550,9 +567,7 @@ function trainingExplanationLines(text){
   return lines;
 }
 function trainingFeedbackSequence(r){
-  if(!trainingRoom(r)||trainingPractice.completed)return null;
-  if(trainingPractice.intro)return trainingPractice.introReading?
-    {key:'opening',beats:[{text:trainingSoloSummary(trainingPractice.id)}]}:null;
+  if(!trainingRoom(r)||trainingPractice.intro||trainingPractice.ended||trainingPractice.completed)return null;
   const {id,startedRound,ultimate,ultimateUse,feedbackPositions}=trainingPractice;
   const prefix=`${trainingPractice.step}:${r.trainingReplay||0}`;
   if(ultimateUse){
@@ -563,15 +578,19 @@ function trainingFeedbackSequence(r){
   const log=r.last?.round>=startedRound?r.last.log||[]:[];
   if(id==='yoshi'){
     const key=`${prefix}:turn:${r.last?.round}`;
+    const opponent=r.seats.findIndex((_,i)=>i!==trainingPractice.player);
+    const enemy=r.seats[opponent].name;
+    const feast=trainingPractice.step===0&&r.chars[opponent]==='san'&&
+      r.last?.plays?.some(play=>play.i===opponent&&play.card?.startsWith('H'));
     if(log.some(line=>line.includes('方塊免疫傷害，但無法反擊')))return {key,beats:[
-      {kind:'clash',side:'enemy',text:'木人樁的方塊擋下了天殺。'},
+      {kind:'clash',side:'enemy',text:`${enemy}的方塊擋下了天殺。`},
       {kind:'clash',side:'enemy',text:'這張方塊沒有反擊。'},
-      {kind:'slots',side:'enemy',text:'木人樁的牌槽保留了。'},
+      {kind:'slots',side:'enemy',text:`${enemy}的牌槽保留了。`},
       {kind:'slots',side:'mine',text:'良秀仍然會失去本次使用的牌槽。'}
     ]};
     if(log.some(line=>line.includes('發動【天殺】')))return {key,beats:[
       {kind:'clash',side:'mine',text:'天殺優先結算。'},
-      {kind:'clash',side:'enemy',text:'木人樁打出的牌失去效果。'},
+      {kind:'clash',side:'enemy',text:feast?'桑丘的血宴強化被天殺取消。':`${enemy}打出的牌失去效果。`},
       {kind:'slots',text:'雙方本次使用的牌槽被永久消除。'}
     ]};
     return null;
@@ -611,13 +630,8 @@ function advanceTrainingFeedback(){
   const position=trainingPractice.feedbackPositions?.get(key)||0;
   const feedback=sequence?.beats[position];
   if(feedback){
-    if(key==='opening'){
-      trainingPractice.intro=false;
-      trainingPractice.introReading=false;
-    }else{
-      const positions=trainingPractice.feedbackPositions??=new Map();
-      positions.set(key,position+1);
-    }
+    const positions=trainingPractice.feedbackPositions??=new Map();
+    positions.set(key,position+1);
   }
   const next=trainingFeedback()?null:trainingContinuation();
   if(next){next();return;}
@@ -631,14 +645,14 @@ globalThis.document?.addEventListener?.('click',event=>{
     window.getSelection()?.isCollapsed===false)return;
   advanceTrainingFeedback();
 });
-const trainingContinueButton='<button class="training-feedback-next" type="button" onclick="advanceTrainingFeedback()">點空白處繼續</button>';
+const trainingContinueHint='<p class="training-feedback-next">點擊空白處繼續</p>';
 function trainingOutcomeUI(feedback){
   if(!feedback)return '';
   const slots=feedback.kind==='slots'&&room.last?.trainingSlots;
   const comparison=slots?slots.flatMap((count,i)=>{
     const mine=i===trainingPractice.player;
     if(feedback.side&&feedback.side!==(mine?'mine':'enemy'))return [];
-    return [`${mine?'你':'木人樁'} ${count} → ${room.hands[i].length}`];
+    return [`${mine?'你':room.seats[i].name} ${count} → ${room.hands[i].length}`];
   }).join(' · '):'';
   return `<div class="training-outcome" data-training-outcome="${feedback.kind}"${feedback.side?` data-training-side="${feedback.side}"`:''}${feedback.label?` data-training-effect-label="${esc(feedback.label)}"`:''} role="status">
     <p>${formatBattleSkillNumbers(feedback.text)}${comparison?`<span class="training-slot-comparison">${esc(comparison)}</span>`:''}</p>
@@ -646,31 +660,32 @@ function trainingOutcomeUI(feedback){
 }
 function trainingPracticeUI(){
   const {id,title,step,player,ultimate,ultimateUse}=trainingPractice,done=trainingPracticeFinished();
+  if(trainingPractice.ended||trainingPractice.completed)return `<section class="training-practice" aria-labelledby="trainingPracticeTitle">
+    <h2 id="trainingPracticeTitle" tabindex="-1">訓練結束</h2>
+    ${trainingPractice.completed?trainingCoachUI('<p role="status">25 絕技演示完畢。</p>'):''}
+    <div class="row"><button type="button" class="pri" onclick="returnToTrainingCamp()">返回訓練場</button></div>
+  </section>`;
   if(trainingPractice.intro){
     return `<section class="training-practice training-opening" aria-labelledby="trainingPracticeTitle">
       <h2 id="trainingPracticeTitle" tabindex="-1">${esc(CHARS[id].n)} · 主要玩法</h2>
-      ${trainingPractice.introReading?
-        trainingCoachUI(`<p class="training-opening-topic" role="status">${formatBattleSkillNumbers(trainingSoloSummary(id))}</p>${trainingContinueButton}`):
-        '<div class="row"><button type="button" class="pri" onclick="startTrainingDemonstration()">開始演示</button></div>'}
+      ${trainingCoachUI(`<p class="training-opening-topic" role="status">${formatBattleSkillNumbers(trainingSoloSummary(id))}</p>`)}
+      <div class="row"><button type="button" class="pri" onclick="startTrainingDemonstration()">開始演練</button></div>
     </section>`;
   }
   const score=room.d25[player],showUltimate=ultimate&&score.ready&&!score.used;
   const effect=!combatActionLocked()&&trainingFeedback();
-  const heading=ultimateUse?.skill.name||(id==='yoshi'&&!ultimate?(step===0?'天殺':'再次演練天殺'):title);
-  const last=step+1>=trainingDrills(id).length;
+  const heading=ultimateUse?.skill.name||(id==='yoshi'&&!ultimate?(step===0?'天殺':effect?title:'再次演練天殺'):title);
   const newDummy=done&&trainingNeedsNewDummy();
   let message;
-  if(trainingPractice.completed)message='<p role="status">25 絕技演示完畢，訓練完成。</p>';
-  else if(effect)message=trainingOutcomeUI(effect)+trainingContinueButton;
-  else if(trainingContinuation())message=`<p role="status">${newDummy?'準備換上新的木人樁。':'這段演示已完成。'}</p>${trainingContinueButton}`;
+  if(effect)message=trainingOutcomeUI(effect)+trainingContinueHint;
+  else if(trainingContinuation())message=`<p role="status">${newDummy?'準備更換練習對手。':'這段演示已完成。'}</p>${trainingContinueHint}`;
   else if(done&&room.hp[player]<=0)message='<p role="status">這場對局已結束。</p>';
   return `<section class="training-practice" aria-labelledby="trainingPracticeTitle">
     <h2 id="trainingPracticeTitle" tabindex="-1">${esc(CHARS[id].n)} · ${esc(heading)}</h2>
     ${trainingCoachUI(message||'<p data-training-action role="status"></p>',!message)}
     <div class="row">${ultimate&&score.bust?'<button type="button" class="pri" onclick="retryTrainingScoring()">重新練習計分</button>':''}
       ${showUltimate&&!done&&room.chars[player]===id?'<button type="button" class="pri" onclick="reopenTrainingUltimate()">選擇25絕技</button>':''}
-      <button type="button" onclick="retryTrainingPractice()">重新開始訓練</button>
-      ${done&&last&&!newDummy&&(room.hp[player]>0||trainingPractice.completed)?'<button type="button" class="pri" onclick="returnToTrainingCamp()">完成訓練</button>':''}</div>
+      <button type="button" onclick="endTrainingPractice()">結束訓練</button></div>
   </section>`;
 }
 
@@ -737,7 +752,8 @@ function preferredTrainingControl(){
       const action=find(TRAINING_SKILL_TARGETS[id]||[]);
       if(action)return action;
     }
-    if(sel||!trainingPractice.ultimate&&!(TRAINING_CARD_MECHANICS.has(id)||id==='yoshi'&&skOn))return null;
+    const yoshiCard=id==='yoshi'&&(skOn||step===1&&room.st[trainingPractice.player].yoshiCd);
+    if(sel||!trainingPractice.ultimate&&!(TRAINING_CARD_MECHANICS.has(id)||yoshiCard))return null;
   }else if(!tutorialLesson())return null;
   else if(sel)return find(['.commit-card:not([disabled])']);
   const card=trainingSuggestedCard();
@@ -759,7 +775,11 @@ function preferredTrainingControl(){
   return null;
 }
 function trainingActionText(target){
-  if(target.dataset.trainingCard)return `選擇 ${cs(target.dataset.trainingCard)}。`;
+  if(target.dataset.trainingCard){
+    const card=cs(target.dataset.trainingCard);
+    if(trainingPractice?.id==='yoshi'&&trainingPractice.step===1&&room.st[trainingPractice.player].yoshiCd)return `天殺冷卻中，先出 ${card}。`;
+    return `選擇 ${card}。`;
+  }
   if(target.matches('.hand .c'))return '選擇這張暗牌。';
   if(target.matches('input[onchange*="fsluPick"]'))return '選擇本次消耗的彈藥量。';
   if(target.matches('button.pd-btn'))return '選擇聚光燈標示的絕技。';

@@ -4397,7 +4397,7 @@ function stTxt(i,member){if(!room.st)return'';if(envSilent(room)&&!member)return
   }
   Object.entries(st.fingerRevenge||{}).forEach(([side])=>{const n=revengeStacks(room,+side,st);if(n)o.push(tip('🎯',`復仇對象×${n}`,`受到玩家${+side+1}方中指成員的非固定傷害時，額外增加${n}點傷害。`))});
   return o.length?`<div class="mut">${o.join('　')}</div>`:''}
-const characterMaxHp=(r,i,c,s0)=>r.silentMax?r.silentMax[i]:Math.max(1,(c===TEST_DUMMY&&(soloTestRoom(r)||r.cfg.training&&trainingDummyAt(r,i))?100:c==='leoc'?5:c==='warden'?Math.ceil(r.cfg.hp*(s0?.wardenFactor||WARDEN_STAGES[Math.min(3,Math.max(1,s0?.wardenStage||1))].factor)):(c==='xichn'?Math.ceil(r.cfg.hp*(70+10*xichnStages(s0||{})[3])/100*(bossHealthFactor(r.cfg,i))):Math.round(r.cfg.hp*(c==='san'||c==='nut'?1.2:1)*(bossHealthFactor(r.cfg,i))*(c==='lucio'&&s0?.lucioDespair?0.8:1))))-((s0&&s0.mdec)||0)+(c==='ring'&&s0?.ringAesthetic?ringMaterials(s0):0)+(c==='albina'?(s0?.albinaMaxBonus||0):0));
+const characterMaxHp=(r,i,c,s0)=>r.silentMax?r.silentMax[i]:Math.max(1,((c===TEST_DUMMY&&soloTestRoom(r)||r.cfg.training&&trainingOpponentAt(r,i))?100:c==='leoc'?5:c==='warden'?Math.ceil(r.cfg.hp*(s0?.wardenFactor||WARDEN_STAGES[Math.min(3,Math.max(1,s0?.wardenStage||1))].factor)):(c==='xichn'?Math.ceil(r.cfg.hp*(70+10*xichnStages(s0||{})[3])/100*(bossHealthFactor(r.cfg,i))):Math.round(r.cfg.hp*(c==='san'||c==='nut'?1.2:1)*(bossHealthFactor(r.cfg,i))*(c==='lucio'&&s0?.lucioDespair?0.8:1))))-((s0&&s0.mdec)||0)+(c==='ring'&&s0?.ringAesthetic?ringMaterials(s0):0)+(c==='albina'?(s0?.albinaMaxBonus||0):0));
 const maxHp=i=>characterMaxHp(room,i,room.chars&&room.chars[i],room.st&&room.st[i]);
 const AUDIO_VOLUME_KEY='d25-audio-volumes';
 const DEFAULT_AUDIO_VOLUME=65;
@@ -5373,7 +5373,7 @@ function perfectDuelBannerUI(){
   if(lastSeenD25Round!==room.round||lastSeenD25Key!==bannerKey){lastSeenD25Round=room.round;lastSeenD25Key=bannerKey;d25BannerDismissed=false;try{sfx('skill')}catch(e){}if(!canUseNow)setTimeout(()=>{if(lastSeenD25Key===bannerKey&&!battleObservationActive())dismissD25Banner()},5000)}
   if(d25BannerDismissed)return'';
   const c=room.chars&&room.chars[caster],C=CHARS[c],art=imgK(c,undefined,room.hp[caster]),charSkills=C&&C.d25Skills||[{id:1,name:'崩滅之刃',type:'進攻型',desc:'對敵方造成15點直接傷害'},{id:2,name:'天命之泉',type:'輔助型',desc:'自身回復15點生命'}];
-  return presentBattlePopup(`<div id="pdModal" class="perfect-duel-modal combat-ultimate" role="dialog" aria-modal="true" aria-labelledby="pdTitle" onkeydown="d25DialogKey(event)" onclick="${canUseNow?'':'dismissD25Banner()'}"><div class="pd-content" onclick="event.stopPropagation()"><div class="ultimate-portrait"><img alt="${esc(C?C.n:'決鬥者')}" data-k="${art}" data-p="left" data-s="0" src="${charArtSrc(art,'left')}" onerror="imgFb(this)"><div class="ultimate-owner">${C?esc(C.n)+' · ':''}${esc(room.d25Banner.name)}</div></div><div class="ultimate-body"><button type="button" class="ultimate-close" aria-label="不發動絕技，關閉彈窗" onclick="dismissD25Banner()">×</button><div class="pd-sub">二十五之刻 · 25 / 25</div><h2 id="pdTitle" class="pd-title">完美決鬥</h2><div class="pd-desc"><b>${esc(room.d25Banner.name)}</b> 的二十五之刻剛好集滿25點。<br>${canUseNow?'選擇一項專屬絕技，立即發動。':'全場唯一的絕技資格已達成。'}</div>${canUseNow?`<div class="ultimate-options">${charSkills.map((sk,idx)=>c==='fsfu'&&canUseNow&&sk.id===1&&trainingUltimateAllowed(room,caster,sk.id)?fsfuSnipeUI(room,caster):`<button type="button" class="pd-btn" ${d25SkillAvailable(room,caster,sk.id||idx+1)&&trainingUltimateAllowed(room,caster,sk.id||idx+1)?'':'disabled'} onclick="triggerD25(${sk.id||idx+1})"><span class="ultimate-type ${sk.type==='輔助型'?'support':''}">${esc(sk.type||(idx?'輔助型':'進攻型'))}</span><b>${esc(sk.name)}</b>${trainingRoom()?'':`<span class="ultimate-effect">${battleEffectText(sk.desc,formatBattleSkillNumbers)}</span>`}<span class="ultimate-activate">發動絕技 →</span></button>`).join('')}</div>${trainingRoom()?'<div class="ultimate-footer"><button type="button" class="ultimate-skip" onclick="returnToTrainingCamp()">退出訓練營</button></div>':'<div class="ultimate-footer"><button type="button" class="ultimate-skip" onclick="dismissD25Banner()">不發動絕技，直接出牌</button><span class="ultimate-note">絕技僅限於此彈窗出現時發動，關閉後出牌階段將無法再使用。</span></div>'}`:'<button type="button" class="pd-btn pd-enter" onclick="dismissD25Banner()">進入決鬥 →</button>'}</div></div></div>`,'ultimate');
+  return presentBattlePopup(`<div id="pdModal" class="perfect-duel-modal combat-ultimate" role="dialog" aria-modal="true" aria-labelledby="pdTitle" onkeydown="d25DialogKey(event)" onclick="${canUseNow?'':'dismissD25Banner()'}"><div class="pd-content" onclick="event.stopPropagation()"><div class="ultimate-portrait"><img alt="${esc(C?C.n:'決鬥者')}" data-k="${art}" data-p="left" data-s="0" src="${charArtSrc(art,'left')}" onerror="imgFb(this)"><div class="ultimate-owner">${C?esc(C.n)+' · ':''}${esc(room.d25Banner.name)}</div></div><div class="ultimate-body"><button type="button" class="ultimate-close" aria-label="不發動絕技，關閉彈窗" onclick="dismissD25Banner()">×</button><div class="pd-sub">二十五之刻 · 25 / 25</div><h2 id="pdTitle" class="pd-title">完美決鬥</h2><div class="pd-desc"><b>${esc(room.d25Banner.name)}</b> 的二十五之刻剛好集滿25點。<br>${canUseNow?'選擇一項專屬絕技，立即發動。':'全場唯一的絕技資格已達成。'}</div>${canUseNow?`<div class="ultimate-options">${charSkills.map((sk,idx)=>c==='fsfu'&&canUseNow&&sk.id===1&&trainingUltimateAllowed(room,caster,sk.id)?fsfuSnipeUI(room,caster):`<button type="button" class="pd-btn" ${d25SkillAvailable(room,caster,sk.id||idx+1)&&trainingUltimateAllowed(room,caster,sk.id||idx+1)?'':'disabled'} onclick="triggerD25(${sk.id||idx+1})"><span class="ultimate-type ${sk.type==='輔助型'?'support':''}">${esc(sk.type||(idx?'輔助型':'進攻型'))}</span><b>${esc(sk.name)}</b>${trainingRoom()?'':`<span class="ultimate-effect">${battleEffectText(sk.desc,formatBattleSkillNumbers)}</span>`}<span class="ultimate-activate">發動絕技 →</span></button>`).join('')}</div>${trainingRoom()?'<div class="ultimate-footer"><button type="button" class="ultimate-skip" onclick="endTrainingPractice()">結束訓練</button></div>':'<div class="ultimate-footer"><button type="button" class="ultimate-skip" onclick="dismissD25Banner()">不發動絕技，直接出牌</button><span class="ultimate-note">絕技僅限於此彈窗出現時發動，關閉後出牌階段將無法再使用。</span></div>'}`:'<button type="button" class="pd-btn pd-enter" onclick="dismissD25Banner()">進入決鬥 →</button>'}</div></div></div>`,'ultimate');
 }
 function focusD25Dialog(){
   const modal=battleObservationActive()?null:battleConfirm?document.getElementById('battleConfirmModal'):mirrorPending()?document.getElementById('mirrorModal'):document.getElementById('pdModal');if(document.body)document.body.classList.toggle('d25-dialog-open',!!modal);
@@ -5522,7 +5522,10 @@ const phase=room.status!=='playing'?(room.cfg.tutorial?'教學完成':'對戰結
   const slot=(i,sideIndex)=>{
     const m=room.phase==='play'&&room.status==='playing'&&moves[room.round+'_'+i],oldSeat=lastPair&&lastPair[sideIndex]!==undefined?lastPair[sideIndex]:i,lc=L&&L.plays.find(p=>p.i===oldSeat);
     const planned=!reviewingClash&&(room.cfg.training||room.cfg.tutorial)&&trainingOpponentPreview(room,i);
-    if(planned)return `<div class="clash-slot"><div class="pc training-preview-card ${RED[planned[0]]?'r':''}" role="img" aria-label="對手預定出 ${esc(cs(planned))}">${cardFace(planned)}</div></div>`;
+    if(planned){
+      const skill=planned.skill&&room.chars[i]==='san'?'血宴強化':'';
+      return `<div class="clash-slot"><div class="pc training-preview-card ${RED[planned.card[0]]?'r':''}" role="img" aria-label="對手預定出 ${esc(cs(planned.card))}">${cardFace(planned.card)}</div>${skill?`<small class="training-preview-skill">${skill}</small>`:''}</div>`;
+    }
     const label=m?'已出牌':lc&&lc.card?'上一回合':'';
     const hiddenLast=lc&&lc.card&&!drunkCanSee(room,viewer,oldSeat,true);
     const face=m?'<div class="pc back" aria-label="已出牌，尚未揭曉">25</div>':hiddenLast?'<div class="pc back" aria-label="牌面隱藏">🂠</div>':lc&&lc.card?`<div class="pc ${lc.eff?'glow':'old'} ${RED[lc.card[0]]?'r':''}" title="${esc(room.seats[oldSeat].name)} 上回合：${cs(lc.card)}${lc.eff?'，效果已發動':'，效果未發動'}">${cardFace(lc.card)}</div>`:'<div class="pc empty"><span>等待出牌</span></div>';
@@ -8241,7 +8244,7 @@ function renderBattleApp(app,html){
   }
   previous.forEach(node=>node.remove());
 }
-function render(){document.body?.classList.toggle('training-active',!!(trainingRoom()||room?.cfg.tutorial));syncCombatActionLock();syncTrainingSpotlight();document.getElementById('forceNextRound').hidden=!canForceNextRound();document.getElementById('resetTestBattleButton').hidden=!canResetTestBattle(room)||combatActionLocked();syncReserveStatus();syncWardenRewrite();scheduleWardenJoint();syncWardenAudio();try{syncBgm()}catch(e){}
+function render(){document.body?.classList.toggle('training-active',!!(trainingRoom()&&!trainingPractice.ended&&!trainingPractice.completed||room?.cfg.tutorial));syncCombatActionLock();syncTrainingSpotlight();document.getElementById('forceNextRound').hidden=!canForceNextRound();document.getElementById('resetTestBattleButton').hidden=!canResetTestBattle(room)||combatActionLocked();syncReserveStatus();syncWardenRewrite();scheduleWardenJoint();syncWardenAudio();try{syncBgm()}catch(e){}
   preloadBattleArt(room);
   syncWardenFinalFx();
   if(room?.cfg.warden){if(wardenIntroPending())preloadWardenStage(1);else if(room.st)preloadWardenStage(Math.min(3,wardenStage(room)+1))}
@@ -8269,7 +8272,7 @@ function render(){document.body?.classList.toggle('training-active',!!(trainingR
     if(!trainingCamp)updateLobbyOptions();
     return;
   }
-  const top=trainingRoom()||room?.cfg.tutorial?'<div class="combat-room-strip row"><button type="button" onclick="returnToTrainingCamp()">返回訓練營</button></div>':room?.cfg.effectPreview?'<div class="combat-room-strip row"><a href="tools/effects/">返回特效編輯器</a></div>':room?.cfg.warden?'':`<div class="combat-room-strip room-exit-available row"><span class="mut match-room-code">房間代碼 <b class="code">${esc(code)}</b></span></div>`;
+  const top=trainingRoom()?'':room?.cfg.tutorial?'<div class="combat-room-strip row"><button type="button" onclick="returnToTrainingCamp()">返回訓練場</button></div>':room?.cfg.effectPreview?'<div class="combat-room-strip row"><a href="tools/effects/">返回特效編輯器</a></div>':room?.cfg.warden?'':`<div class="combat-room-strip room-exit-available row"><span class="mut match-room-code">房間代碼 <b class="code">${esc(code)}</b></span></div>`;
   if(!room){
     const j=sortedJoins(),cfg=j[0]&&j[0].cfg,host=j[0]&&j[0].id===uid;
     if(!cfg){A.innerHTML=top+`<div class="box">找不到這個房間（或正在連線…）</div>`;return}
@@ -8283,6 +8286,7 @@ function render(){document.body?.classList.toggle('training-active',!!(trainingR
   if(room.status==='pick'){A.innerHTML=top+normalPickUI(rd());return}
   if(room.status==='ban'){A.innerHTML=top+banUI(rd());return}
   if(room.status==='draft'||room.status==='bossDraft'){A.innerHTML=top+draftUI(rd())+wardenDraftUI(rd());return}
+  if(trainingRoom()&&(trainingPractice.ended||trainingPractice.completed)){A.innerHTML=trainingPracticeUI();return;}
   if(trainingIntroActive()){
     renderBattleApp(A,top+arena(trainingPracticeUI()));
     return;
