@@ -6,7 +6,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <title>決鬥25點</title>
 <script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"></script>
-<link rel="stylesheet" href="css/duel25.css?v=mobile-lobby-topbar">
+<link rel="stylesheet" href="css/duel25.css?v=settings-above-game">
 <link rel="stylesheet" href="css/character-guides.css?v=13">
 <style>
 .lobby-shell .lobby-title-with-logo{display:block;width:min(100%,440px)}
@@ -14,7 +14,7 @@
 </style>
 </head>
 <body>
-<div id="gameView">
+<header id="gameTopbar" aria-label="遊戲操作">
 <div id="gameToolbar">
 <details id="gameSettings">
 <summary>設定</summary>
@@ -31,6 +31,8 @@
 </details>
 <button type="button" id="gameRoomExit" onclick="leave()">離開</button>
 </div>
+</header>
+<div id="gameView">
 <div id="app"><div class="box">載入中…</div></div>
 </div>
 <dialog id="mobileFullscreenHelp" aria-labelledby="mobileFullscreenTitle" aria-describedby="mobileFullscreenMessage">
@@ -46,7 +48,7 @@
 <div id="combatPlaybackStatus" role="status" hidden>戰鬥動畫播放中 · 暫停操作與倒數</div>
 <script src="js/combat-effects.js?v=3"></script>
 <script src="js/character-rules.js?v=13"></script>
-<script src="js/training-camp.js?v=7"></script>
-<script src="js/duel25.js?v=training-lobby-topbar"></script>
+<script src="js/training-camp.js?v=9"></script>
+<script src="js/duel25.js?v=training-normal-start"></script>
 </body>
 </html>
