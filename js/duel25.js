@@ -1314,7 +1314,14 @@ function playIsoCard(card){if(!isoPending()||room.phase!=='isoDuel')return;const
 function acceptIsoCard(cn,req){
   if((!isHost&&!test)||!isoPending()||room.phase!=='isoDuel'||!req)return false;const D=room.isoDuel;
   if(req.round!==room.round||req.id!==D.id||req.duelRound!==D.round||!D.seats.includes(req.seat)||D.cards[req.seat]||!['S13','D13'].includes(req.card)||req.card==='D13'&&!isoDiamondsLeft(D,req.seat)||(test?!!cn:(cn?cn.uid:uid)!==req.uid||room.seats[req.seat]?.id!==req.uid))return false;
-  const r=JSON.parse(JSON.stringify(room));r.isoDuel.cards[req.seat]=req.card;save(r.isoDuel.seats.every(i=>r.isoDuel.cards[i])?resolveIsoRound(r):r);return true;
+  const r=JSON.parse(JSON.stringify(room));
+  r.isoDuel.cards[req.seat]=req.card;
+  if(trainingRoom(r)){
+    const dummy=r.isoDuel.seats.find(i=>trainingDummyAt(r,i));
+    if(dummy!==undefined)r.isoDuel.cards[dummy]='S13';
+  }
+  save(r.isoDuel.seats.every(i=>r.isoDuel.cards[i])?resolveIsoRound(r):r);
+  return true;
 }
 function resolveIsoRound(r){
   const D=r.isoDuel,[a,b]=D.seats,ca=D.cards[a],cb=D.cards[b],log=[],damage=[],combat=[],hits=[];
@@ -5348,7 +5355,7 @@ function combatStatusUI(i,member){
     const stackCount=count?`<strong class="status-stack-count" aria-hidden="true">${count}</strong>`:'';
     const summary=iconKey?`<summary aria-label="${esc(name)}">${statusIcon(iconKey)}${stackCount}</summary>`:`<summary><span class="status-item-label">${clearLabel}</span></summary>`;
     const detailName=iconKey?`<strong class="status-detail-name">${esc(name)}</strong>`:'';
-    return `<details class="status-item ${style||''}${iconClass}" data-effect-kind="${kind}">${summary}<div class="status-description">${detailName}${battleEffectText(detail,value=>value)}</div></details>`;
+    return `<details class="status-item ${style||''}${iconClass}" data-effect-kind="${kind}" ${trainingHighlightedStatus(name)?'data-training-highlight':''}>${summary}<div class="status-description">${detailName}${battleEffectText(detail,value=>value)}</div></details>`;
   });
   return `<div class="status-items" aria-label="狀態與被動">${statuses.join('')||'<span class="status-empty">狀態正常</span>'}</div>`;
 }
@@ -5849,10 +5856,11 @@ function testEnvironment(){if(!canTestEnvironment(room))return;
 }
 const mirrorPending=(r=room)=>!!(r&&r.status==='playing'&&r.mirrorChoice&&r.mirrorChoice.round===r.round);
 const mirrorEventPool=r=>Object.keys(ENV_EVENTS).filter(id=>environmentEligible(r,id));
-function prepareMirror(r){if(r.cfg.warden||r.cfg.training&&trainingScoringInProgress(r))return r;if(envSilent(r)||r.mirrorRound===r.round||(r.round-(r.roundBase||1)+1)%3!==0)return r;
+function prepareMirror(r){if(r.cfg.warden)return r;if(envSilent(r)||r.mirrorRound===r.round||(r.round-(r.roundBase||1)+1)%3!==0)return r;
   const member=environmentMembers(r).find(m=>m.c==='yisang'&&!(m.st.sealT>0));if(!member)return r;
-  const pool=mirrorEventPool(r),search=!!member.st.mirrorSearch,options=search?pool:[...pool];
-  if(!search){options.length=0;const left=[...pool];while(options.length<4&&left.length){const id=pickEnvironment(left);options.push(id);left.splice(left.indexOf(id),1)}}
+  const pool=mirrorEventPool(r),search=!!member.st.mirrorSearch,guided=trainingRoom(r);
+  const options=guided?['quake','peace','mirrorResonance','assassin'].filter(id=>pool.includes(id)):search?pool:[];
+  if(!search&&!guided){const left=[...pool];while(options.length<4&&left.length){const id=pickEnvironment(left);options.push(id);left.splice(left.indexOf(id),1)}}
   r.mirrorRound=r.round;r.mirrorChoice={id:`${r.roundBase||1}:${r.round}:${member.i}:${Date.now()}`,round:r.round,seat:member.i,member:member.k,search,options,startedAt:Date.now()};r.phase='play';r.deadline=0;return r;
 }
 function chooseMirror(event){if(battleObservationActive())return;if(!mirrorPending()||rd()!==room.mirrorChoice.seat)return;const Q=room.mirrorChoice,req={type:'mirrorChoice',uid,seat:Q.seat,round:room.round,choiceId:Q.id,event};if(test||isHost)acceptMirrorChoice(null,req);else if(hostConn)hostConn.send({privateRequest:req})}
@@ -7233,11 +7241,11 @@ const fxStart=damage.length,combatStart=combat.length,n=nut[t];const finish=()=>
       if(k===2){const r=rnd(hands[i]);hands[i]=removeCardOnce(hands[i],r);if(up[i].includes(r)){up[i]=removeCardOnce(up[i],r);oc[i]--}}
       log.push(`${nm(i)} 永久失去 ${k} 個卡牌槽`)}
     else if(rm.chars[i]==='firefu'&&st[i].firefuThirst&&c===st[i].firefuCard){hands[i]=[rnd(['S','C','H','D'])+'10'];st[i].firefuCard=hands[i][0];up[i]=[];oc[i]=0}
-    else{if(!deck.length)deck=newDeck(Object.values(hands).flat());hands[i]=[...hands[i],deck.shift()]}
+    else{if(!deck.length)deck=(rm.cfg.training?trainingFixedDeck:newDeck)(Object.values(hands).flat());hands[i]=[...hands[i],deck.shift()]}
   });
   const valDodgeSeats=[...new Set([...Object.keys(valDodgeCards),...Object.keys(valDodgeSun)])];
   valDodgeSeats.forEach(i=>{const n=(valDodgeCards[i]||[]).length+(valDodgeSun[i]||[]).length;
-    for(let k=0;k<n;k++){if(!deck.length)deck=newDeck(Object.values(hands).flat());hands[i]=[...hands[i],deck.shift()]}
+    for(let k=0;k<n;k++){if(!deck.length)deck=(rm.cfg.training?trainingFixedDeck:newDeck)(Object.values(hands).flat());hands[i]=[...hands[i],deck.shift()]}
     log.push(`${nm(i)} 的預知眼閃避消耗${n}張方塊，補抽${n}張手牌（連閃不重複補抽）`);
   });
   enforceFirefuHands({...rm,st,hp,hands,up,oc});const wardenHand=enforceWardenHands({...rm,hp,hands,deck});deck=wardenHand.deck;
@@ -7383,7 +7391,7 @@ function expireTimeClocks(){
 function timeClockText(i){if(!room||room.hp[i]<=0||room.status!=='playing')return'';if(!room.pair.includes(i))return'⌛ 出戰時限5秒';if(combatActionLocked()||!timeCanPlay(room,i))return'⌛ 5秒死線・暫停';if(timeMoveDone(room,i))return'⌛ 已出牌・倒數停止';const C=room.timeClocks?.[i];return`⌛ 出牌剩餘 ${C?(Math.max(0,C.endsAt-d25Now())/1000).toFixed(1):'5.0'} 秒・逾時死亡`}
 function timeClockUI(i){return room.timeTargets?.includes(i)&&room.hp[i]>0&&room.status==='playing'?`<div class="time-death-clock" data-time-clock="${i}" role="timer">${timeClockText(i)}</div>`:''}
 function syncTimeClockUI(){document.querySelectorAll('[data-time-clock]').forEach(el=>el.textContent=timeClockText(+el.dataset.timeClock))}
-const save=r=>db.doc('rooms/'+code).set(syncDrunkSight(refreshTimeClocks(syncBattleHealth(syncWardenState(initTeaflower(r)))))).catch(()=>{busy=''});
+const save=r=>{prepareTrainingRound(r);return db.doc('rooms/'+code).set(syncDrunkSight(refreshTimeClocks(syncBattleHealth(syncWardenState(initTeaflower(r)))))).catch(()=>{busy=''})};
 // 回合中技能退回已提交的牌；暫時手牌只清除提交紀錄，仍留在原玩家手中。
 function returnBattleMoves(r,seat,log,originalPair=r.pair){const changed=originalPair.some((i,k)=>i!==r.pair[k]),writes=[];let returned=false;
   new Set([...originalPair,...r.pair]).forEach(i=>{const key=r.round+'_'+i;
@@ -7423,7 +7431,7 @@ function enter(c,snapshot=null){
   unsubs.push(db.collection(base+'/moves').onSnapshot(s=>{moves=readMoves(s);if(room&&moves[room.round+'_'+rd()])localWardenPreview=null;if(room)syncDrunkSight(room);tick();render()}));
   render()}
 function tick(){ // 房主負責結算、輪盤與逾時
-  if(combatActionLocked()||!room||room.cfg.tutorial||room.cfg.effectPreview||room.cfg.training&&(trainingIntroActive()||trainingPracticeFinished())||(!test&&(room.hostId?room.hostId!==uid:rd()!==0)))return;
+  if(combatActionLocked()||!room||room.cfg.tutorial||room.cfg.effectPreview||trainingPracticeFinished()||(!test&&(room.hostId?room.hostId!==uid:rd()!==0)))return;
   if(wardenEndingPending()){const at=nextWardenEndingAt(room);if(Date.now()<at){scheduleWardenEndingTick(room);return}const next=advanceWardenEnding(JSON.parse(JSON.stringify(room)));room=next;save(next);return}
   if(wardenRewritePending()){if(Date.now()<room.wardenRewrite.endsAt){syncWardenRewrite();return}save(finishWardenRewrite(JSON.parse(JSON.stringify(room))));return}
   if(wardenContinuePending()){if(busy==='wardenContinueDone')return;const next=advanceWardenContinue(JSON.parse(JSON.stringify(room)));if(JSON.stringify(next.wardenContinue)===JSON.stringify(room.wardenContinue)&&next.status===room.status){scheduleWardenContinueTick(room);return}busy='wardenContinueDone';save(next).finally(()=>{if(busy==='wardenContinueDone')busy='';tick()});return}
@@ -7518,14 +7526,15 @@ function tick(){ // 房主負責結算、輪盤與逾時
     busy=key;save(resolve(room,mv,gs,sk,swapsOf(),{...auto,bombPass,teaCardIds}))}
   else{const next=finishReveal(room,late);if(next){busy=key;save(next)}}}
 function finishReveal(r,allowAuto){
-  const up={...r.up};
+  const up={...r.up},guided=trainingRoom(r);
   for(const i of r.pend){
     const m=moves['v'+r.round+'_'+i],hid=subtractCards(r.hands[i],up[i]),need=hid.length-Math.max(0,r.oc[i]-up[i].length);
     let hide=null;
-    if(drunkActive(r,i)&&drunkStacks(r.st[i])>=2)hide=hid.slice().sort(()=>Math.random()-.5).slice(0,need);
+    if(guided)hide=hid.slice(hid.length-need);
+    else if(drunkActive(r,i)&&drunkStacks(r.st[i])>=2)hide=hid.slice().sort(()=>Math.random()-.5).slice(0,need);
     if(!hide&&m&&Array.isArray(m.hide)&&m.hide.length===need&&containsCards(hid,m.hide))hide=m.hide;
     if(!hide){
-      if(!allowAuto&&!(r.cfg.training&&trainingRoom(r)&&i!==trainingPractice.player))return null;
+      if(!allowAuto)return null;
       hide=hid.slice().sort(()=>Math.random()-.5).slice(0,need);
     }
     up[i]=[...up[i],...subtractCards(hid,hide)];
@@ -8131,9 +8140,12 @@ function render(){syncCombatActionLock();syncTrainingAdvance();syncTrainingSpotl
   if(room.status==='pick'){A.innerHTML=top+normalPickUI(rd());return}
   if(room.status==='ban'){A.innerHTML=top+banUI(rd());return}
   if(room.status==='draft'||room.status==='bossDraft'){A.innerHTML=top+draftUI(rd())+wardenDraftUI(rd());return}
-  if(trainingIntroActive()){A.innerHTML=top+trainingPracticeUI();return}
   if(isoPending()&&!battleObservationActive()){A.innerHTML=top+(trainingRoom()?trainingPracticeUI():'')+(room.phase==='isoTarget'?`<div class="battle-stage-panel">${popupEyeUI()}${isoDuelUI(rd())}</div>`:isoDuelUI(rd()));flushCombatFx();flushHealingFx();flushDamageFx();return}
-  if(valorantShopVisible()&&!battleObservationActive()){A.innerHTML=top+(trainingRoom()?trainingPracticeUI():'')+`<div class="battle-stage-panel">${popupEyeUI()}${valorantShopUI(rd())}</div>`;return}
+  if(valorantShopVisible()&&!battleObservationActive()){
+    const shop=`<div class="battle-stage-panel">${popupEyeUI()}${valorantShopUI(rd())}</div>`;
+    A.innerHTML=top+(trainingRoom()?arena(trainingPracticeUI()+shop):shop);
+    return;
+  }
   const s=rd(),cfg=room.cfg,names=room.seats.map(p=>p.name),playing=room.status==='playing';
   const pls=room.seats.map((p,i)=>{
     const inPair=playing&&room.phase==='play'&&room.pair.includes(i),done=inPair&&moves[room.round+'_'+i]||room.phase==='reveal'&&moves['v'+room.round+'_'+i];
@@ -8145,7 +8157,7 @@ function render(){syncCombatActionLock();syncTrainingAdvance();syncTrainingSpotl
   let act='';
   if(cfg.effectPreview)act=`<div class="row"><strong>${CombatEffects.catalog[cfg.effectPreview].label}</strong><button type="button" class="pri" onclick="replayCombatEffect()">播放特效</button></div>`;
   else if(cfg.tutorial)act=tutorialActionUI();
-  else if(trainingPracticeFinished())act='';
+  else if(trainingPracticeFinished()||trainingRoom()&&room.phase==='reveal')act='';
   else if(!playing)act=`<b style="font-size:18px">${room.winner>=0?'🏆 '+(cfg.boss?bossSideName(cfg,room.winner)+'（'+esc(names[room.winner])+'）':esc(names[room.winner]))+' 獲勝！':'平手！全員倒下'}</b><div class="row" style="justify-content:center"><button class="pri" onclick="rematch()">再來一場</button><button onclick="leave()">離開房間</button></div>`;
   else if(battleObservationActive())act=observationHandUI(s);
   else if(valorantShopPending())act='<span class="mut">等待 Valorant 玩家確認裝備，回合尚未開始…</span>';
