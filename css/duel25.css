@@ -2044,15 +2044,6 @@ body[data-warden-ending-quake="on"] #app{animation:wardenBeamQuake 110ms steps(1
   .combat-shell .art-wrap.v3.left>.d25-aura{left:24px}
   .combat-shell .art-wrap.v3.right>.d25-aura{right:24px}
 
-  .combat-shell:not(.warden-shell) .battle-core{display:contents}
-  .combat-shell:not(.warden-shell) .battlefield>.fighter{grid-row:3}
-  .combat-shell:not(.warden-shell) .battlefield>.fighter:has(>.art-wrap.left){grid-column:1}
-  .combat-shell:not(.warden-shell) .battlefield>.fighter:has(>.art-wrap.right){grid-column:2}
-  .combat-shell .battle-core .clock25-panel{grid-column:1/-1;grid-row:2}
-  .combat-shell .battle-core .battle-mid{
-    grid-column:1/-1;grid-row:4;justify-content:center;
-    margin:0!important;padding-top:6px;border-top:1px solid var(--duel-line);gap:7px;
-  }
   .combat-shell .battlefield .pc,.warden-shell .pc{width:34px;height:46px;min-width:0}
   .combat-shell .battlefield .versus,.warden-shell .versus{font-size:12px}
   .combat-shell .pc.empty{padding:0}
@@ -2158,16 +2149,27 @@ body[data-warden-ending-quake="on"] #app{animation:wardenBeamQuake 110ms steps(1
   }
   .combat-shell:not(.warden-shell) .art-wrap{height:clamp(84px,27vw,130px)}
   .warden-shell .warden-fighter .art-wrap{height:clamp(72px,22.5vw,118px)}
+  .combat-shell:not(.warden-shell) .battlefield{
+    grid-template-areas:"heading heading" "meter meter" "left right" "clash clash";
+  }
+  .combat-shell:not(.warden-shell) .table-heading{grid-area:heading}
+  .combat-shell:not(.warden-shell) .battlefield>.fighter:has(>.art-wrap.left){grid-area:left}
+  .combat-shell:not(.warden-shell) .battlefield>.fighter:has(>.art-wrap.right){grid-area:right}
+  .combat-shell:not(.warden-shell) .battle-core{display:contents}
+  .combat-shell:not(.warden-shell) .battle-core .clock25-panel{grid-area:meter}
   .combat-shell:not(.warden-shell) .battle-core .clash-eyebrow{display:none}
   .combat-shell:not(.warden-shell) .battle-core .battle-mid{
     --clash-card-height:46px;
-    align-items:flex-start;gap:9px;padding-top:4px;
+    grid-area:clash;align-items:flex-start;gap:9px;padding-top:4px;border-top:1px solid var(--duel-line);
   }
   .combat-shell:not(.warden-shell) .battle-mid .pc{height:var(--clash-card-height)}
   .combat-shell:not(.warden-shell) .battle-mid .versus{
     display:grid;place-items:center;height:var(--clash-card-height);
   }
-  .combat-shell .combat-actions:has(.hand-workspace){
+  .combat-shell:not(.warden-shell) .combat-actions:has(.hand-workspace){
+    position:static;overflow:visible;
+  }
+  .warden-shell .combat-actions:has(.hand-workspace){
     bottom:env(safe-area-inset-bottom);max-height:44dvh;
   }
 }
