@@ -1447,6 +1447,7 @@ const singleSidedPortraits=new Map([
   ['rouge','left'],
   ['rouge2','left'],
   ['ring','right'],
+  ['lei','right'],
   ['jia_qiu','right'],
   ['umb','left'],
   ['bamboo','left'],
