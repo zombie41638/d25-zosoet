@@ -6,12 +6,12 @@ const TRAINING_DRILLS={
   ],
   umb:[
     ['累積神罰','用紅心迎接木人樁的攻擊並回復生命。受擊累積到3層神罰時會進入神怒。','H4','S4',{cards:['H7','H9'],enemyCards:['S2','S3'],goal:'rage'}],
-    ['神怒出牌','在神怒時打出一張低點數黑牌。比較牌面點數與神怒固定為 K 的出牌點數。','S3','H6']
+    ['神怒出牌','神怒時打出一張低點數黑牌，觀察它轉成同花色的 K。','S3','H6']
   ],
   val:[
     ['預知眼與拼點','選擇黑牌，觀察平手時預知眼如何贏下拼點並累積巴勒莫劍術。','S6','S12',{cards:['C13','S13','C12'],result:'獲得巴勒莫劍術'}],
     ['用剩餘方塊閃避','保留♦K，打出紅心讓對方先攻擊，觀察預知眼和方塊的消耗。','H4','S8',{cards:['D13'],result:'預知眼閃避'}],
-    ['預知眼過熱與恢復','用紅心迎接木人樁的兩次黑桃，觀察預知眼耗盡。過熱時繼續按提示出牌，觀察預知眼恢復。','H6','S11',{exchanges:[['H6','S11'],['H7','S10'],['H8','D2'],['H9','H10'],['H11','H12']],rounds:5}]
+    ['預知眼過熱與恢復','先讓預知眼耗盡，再觀察過熱結束時的恢復。','H6','S11',{exchanges:[['H6','S11'],['H8','D2']],result:'過熱結束'}]
   ],
   rien:[
     ['完成指令','打出標記的指令牌並斷補，取得加護，觀察解放一階提供的守護。','C6','H4',{goal:'grace'}],
@@ -41,11 +41,11 @@ const TRAINING_DRILLS={
     ['從酌酒到覺醒','每次出牌前按酌酒，回合末累積1層小酌。留意2層時暗牌的變化，達5層時會覺醒並看見暗牌。','H4','S6',{cards:['H7','H9','H11','D5'],enemyCards:['S5','S4','S3','S2'],goal:'drunkAwake'}],
     ['受傷退酒','出紅心，讓木人樁用原始牌面至少7點的黑桃打中你。觀察退酒後暗牌如何蓋起。','H5','S8',{goal:'drunkSober'}]
   ],
-  shi_faust:[['拉弓、蓄矢與放矢','勾選拉弓並出牌。後續用紅心避開減點，累積矢後再勾選放矢。','H4','D5',{cards:['H7','H9'],rounds:3,result:'發動【放矢】'}]],
+  shi_faust:[['拉弓、蓄矢與放矢','勾選拉弓並出牌。累積矢後勾選放矢。','H4','D5',{cards:['H7','H9'],result:'發動【放矢】'}]],
   lei:[['打完虎標彈並換彈','開場會配給虎標彈。用出牌介面選擇耗彈量，普通彈用盡後再一次消耗5枚猛虎標彈。','S8','H4',{result:'發動特殊攻擊【快刀亂麻】'}]],
   dihui:[['順行與逆行','先打紅牌累積順行，再打黑牌累積逆行。用介面選擇下一回合的路線。','H4','D5',{rounds:3}]],
   ailan:[['從創傷到追擊','用黑桃命中從零累積創傷。繼續造成傷害，觀察深度創傷與追擊何時觸發。','S8','H4',{rounds:3}]],
-  firefu:[['第二次上場燒牌','連打兩回合，觀察第二次自己上場時的牌槽、最大生命和強壯。','S8','H4',{rounds:2}]],
+  firefu:[['第二次上場燒牌','觀察第二次自己上場時的牌槽、最大生命和強壯。','S8','H4',{goal:'firefuBurned'}]],
   fsfu:[['使用高速粉碎彈','開場彈藥由角色規則決定。彈藥滿時勾選高速粉碎彈並出牌，觀察耗彈，再用攻擊補彈。','S8','H4',{rounds:2,goal:'fsfuShellUsed'}]],
   fslu:[['消耗彈藥','選擇黑牌後，調整這次出牌消耗的彈藥。','S8','H4']],
   lucio:[['達標黑牌與決鬥高潮','打出至少5點的黑牌拼點，觀察新施加的決鬥高潮與教材。','S8','C7'],['黑牌不足5點','試著打出低於5點的黑牌，觀察這次是否啟動拼點。','S4','C7']],
@@ -216,6 +216,41 @@ function trainingIsoSkill(r=room){
   if(trainingPractice.step===0)return round===1?'adapt':null;
   if(trainingPractice.step===1)return round===0?'cut':round>=2?'dual':null;
   return null;
+}
+
+// 只在訓練中略過已看過的累積過程，並保留觸發技能的最後一步。
+const TRAINING_SHORTCUTS={
+  umb:[[0,s=>s.stack===1&&{stack:2}]],
+  val:[[2,s=>!s.heat&&s.eye>2&&{eye:2}],[2,s=>s.heat>1&&{heat:1}]],
+  ring:[[1,s=>{
+    const lastHit=ringTibia(s)?2:1;
+    return ringGaze(s)>lastHit&&{ringGaze:lastHit};
+  }]],
+  mat:[[0,s=>s.wrap===1&&{wrap:2}]],
+  sora:[[1,s=>s.soraEgo&&soraPressureCount(s)>0&&soraPressureCount(s)<SORA_PRESSURE_CAP-1&&{soraPressure:SORA_PRESSURE_CAP-1}]],
+  ren:[[1,s=>renBlue(s)<REN_BLUE_CAP&&{renBlue:REN_BLUE_CAP}],[2,s=>renBlue(s)<REN_BLUE_CAP&&{renBlue:REN_BLUE_CAP}]],
+  sinclair:[
+    [0,s=>s.endlessHunger>0&&s.endlessHunger<19&&{endlessHunger:19}],
+    [0,s=>s.noble&&s.endlessHunger<39&&{endlessHunger:39}]
+  ],
+  jia_qiu:[[0,s=>s.expectation===2&&{expectation:1}]],
+  verg:[[0,(s,r)=>!s.vergEgo&&s.shield>1&&s.shield<damageAmount(r.cfg.hp*.6)&&{shield:1}]],
+  card_ish:[[0,s=>s.light>0&&s.light<4&&{light:4}]]
+};
+
+function trainingPreparedState(r){
+  if(!trainingRoom(r)||trainingPractice.intro||trainingPractice.ultimate||r.phase!=='play')return r;
+  const {id,step,player}=trainingPractice,used=r.trainingShortcuts||[];
+  const shortcuts=TRAINING_SHORTCUTS[id]||[];
+  for(const [index,[lesson,prepare]] of shortcuts.entries()){
+    if(lesson!==step||used.includes(index))continue;
+    const changes=prepare(r.st[player],r);
+    if(!changes)continue;
+    const st=r.st.map((s,i)=>i===player?{...s,...changes}:s);
+    const team=r.team.map((members,i)=>i===player?members.map((member,k)=>k===r.act[i]?{...member,st:{...st[i]}}:member):members);
+    return {...r,st,team,trainingDeal:null,trainingShortcuts:[...used,index]};
+  }
+  return r;
 }
 
 function trainingRoundPair(r){
@@ -465,7 +500,8 @@ function trainingSetupMove(r,i){
     (r.st[i].yoshiCd||diamondBanned(r,battleOpponent(r,i)));
   const waitingForMirror=id==='yisang'&&r.round-r.roundBase<2;
   const waitingForQuestion=id==='jia_qiu'&&r.round<r.st[i].askReadyRound;
-  if(!settlingCooldown&&!waitingForMirror&&!waitingForQuestion)return null;
+  const waitingForEye=id==='val'&&step===2&&r.st[i].heat>0;
+  if(!settlingCooldown&&!waitingForMirror&&!waitingForQuestion&&!waitingForEye)return null;
   const card=trainingSuggestedCard(r);
   return card?{card,visible:r.up[i].includes(card)}:null;
 }
@@ -518,7 +554,7 @@ const TRAINING_OPENING_STATUS={
   ring:['眺望','活體材料'],albina:['鐵處女','活體材料'],san:['血宴'],mat:['包裝紙','中指'],
   spider:['赤曈','懺悔'],lkd:['反擊累積','償還'],kira:['反擊累積','熱絲'],teaflower:['開花','山茶花'],
   drunk:['小酌'],shi_faust:['拉弓','矢'],lei:['虎標彈','猛虎標彈'],dihui:['順行','逆行'],
-  ailan:['創傷'],firefu:['渴火'],fsfu:['彈藥'],fslu:['彈藥'],lucio:['教材','決鬥高潮'],
+  ailan:['創傷'],firefu:['渴火','紅艷煞'],fsfu:['彈藥'],fslu:['彈藥'],lucio:['教材','決鬥高潮'],
   sora:['指令牌','加護','業'],ren:['月下青刀'],xichn:['待'],sinclair:['迫切的飢餓','無盡的飢餓'],
   jia_qiu:['期待'],zilu:['破裂'],rufo:['任務','狼面'],sad:['淚鋒'],heathcliff:['棺','花色盾'],verg:['護盾','毅力'],
   card_ish:['組札','光'],yisang:['鏡世界'],bamboo:['捨吾皮肉'],moses:['紅煙','紫煙','白煙'],
@@ -555,6 +591,18 @@ function trainingExplanationLines(text){
   if(last)lines.push(/[。！？]$/.test(last)?last:last+'。');
   return lines;
 }
+function trainingFeedbackPosition({key,beats}){
+  let index=trainingPractice.feedbackPositions?.get(key)||0;
+  while(beats[index]?.repeatKey&&trainingPractice.seenFeedback?.has(beats[index].repeatKey))index++;
+  return index;
+}
+function trainingRepeatKey(text){
+  return text
+    .replace(/[（(](?:共|剩(?:餘)?|目前)?\s*[-×+]?\d+\s*(?:[／/]\s*\d+)?\s*(?:層|次|張|點)?\s*[）)]/g,'')
+    .replace(/[-+＋−]?\s*\d+(?=\s*(?:層|點|血|張))/g,'#')
+    .replace(/×\s*\d+/g,'×#')
+    .replace(/\s+/g,'');
+}
 function trainingFeedbackSequence(r){
   if(!trainingRoom(r)||trainingPractice.intro||trainingPractice.ended||trainingPractice.completed)return null;
   const {id,startedRound,ultimate,ultimateUse,feedbackPositions}=trainingPractice;
@@ -588,39 +636,40 @@ function trainingFeedbackSequence(r){
   const statuses=TRAINING_OPENING_STATUS[id]||[];
   const names=[...statuses,...[...(profile?.skills||[]),...(profile?.terms||[])].map(([name])=>name)];
   const triggered=line=>
-    /發動|觸發|耗盡|耗掉|消耗|獲得|累積|解除|解放|進入|倒下|退酒|覺醒|閃避|格擋|禁止|施加|封鎖|歸零|使用|轉為|無效|失去|減少|抵擋|恢復|清除|標記|生效|選擇額外事件/.test(line)&&
+    /發動|觸發|耗盡|耗掉|消耗|獲得|累積|解除|解放|進入|倒下|退酒|覺醒|閃避|格擋|禁止|施加|封鎖|歸零|使用|轉為|無效|失去|減少|抵擋|恢復|清除|標記|生效|燒毀|受到攻擊|選擇額外事件/.test(line)&&
     names.some(name=>line.includes(name));
   const playerName=r.seats[trainingPractice.player].name+' ';
   const describe=lines=>[...new Set(lines.filter(triggered))].flatMap(line=>{
     const nameIn=value=>names.find(name=>value.includes(name));
     const spoken=line.startsWith(playerName)?`你${line.slice(playerName.length).trimStart()}`:line;
-    return trainingExplanationLines(spoken).map(text=>({kind:'status',text,label:nameIn(text)||nameIn(line)}));
+    return trainingExplanationLines(spoken).map(text=>({kind:'status',text,label:nameIn(text)||nameIn(line),repeatKey:trainingRepeatKey(text)}));
   });
   const instantKey=round=>`${prefix}:instant:${round}`;
   if(log.length){
     // 即時效果也會被收進回合紀錄，已講過的段落可以跳過。
     const key=`${prefix}:turn:${r.last.round}`;
     const beats=describe(log).slice(feedbackPositions?.get(instantKey(r.last.round))||0);
-    if(beats[feedbackPositions?.get(key)||0])return {key,beats};
+    if(trainingFeedbackPosition({key,beats})<beats.length)return {key,beats};
   }
   const key=instantKey(r.round);
   const beats=describe(r.sLog||[]);
-  return beats[feedbackPositions?.get(key)||0]?{key,beats}:null;
+  return trainingFeedbackPosition({key,beats})<beats.length?{key,beats}:null;
 }
 function trainingFeedback(r=room){
   const sequence=trainingFeedbackSequence(r);
   if(!sequence)return null;
-  return sequence.beats[trainingPractice.feedbackPositions?.get(sequence.key)||0]||null;
+  return sequence.beats[trainingFeedbackPosition(sequence)]||null;
 }
 function advanceTrainingFeedback(){
   if(!trainingRoom()||combatActionLocked())return;
   const sequence=trainingFeedbackSequence(room);
   const key=sequence?.key;
-  const position=trainingPractice.feedbackPositions?.get(key)||0;
+  const position=sequence?trainingFeedbackPosition(sequence):0;
   const feedback=sequence?.beats[position];
   if(feedback){
     const positions=trainingPractice.feedbackPositions??=new Map();
     positions.set(key,position+1);
+    if(feedback.repeatKey)(trainingPractice.seenFeedback??=new Set()).add(feedback.repeatKey);
   }
   const next=trainingFeedback()?null:trainingContinuation();
   if(next){next();return;}

@@ -62,7 +62,7 @@ const CHARS={yoshi:{n:'良秀',t:'天殺星',d:'【天殺】（冷卻1回合，�
       }
     }
   ]}};
-CHARS.umb={n:'傘神',t:'',d:'被動：每次受到攻擊疊加1層神罰，滿3層進入【神怒】（你的攻擊被方塊反擊成功時也會疊1層），持續2場自己參與的戰鬥（旁觀回合不扣）：出牌點數皆以K（13）計算；結束後神罰歸零重新累積。25絕技：【神雷】（全場敵人含後備獲得2回合麻痺，最終出牌點數固定為1）、【神滅】（自身獲得2回合神滅，最終出牌點數固定為24）。麻痺與神滅在角色參與戰鬥後扣除回合數，旁觀與後備期間不扣；兩者同時存在時麻痺優先。',
+CHARS.umb={n:'傘神',t:'',d:'被動：每次受到攻擊疊加1層神罰，滿3層進入【神怒】（你的攻擊被方塊反擊成功時也會疊1層），持續2場自己參與的戰鬥（旁觀回合不扣）：打出的牌轉為同花色的K（牌面13）；結束後神罰歸零重新累積。25絕技：【神雷】（全場敵人含後備獲得2回合麻痺，最終出牌點數固定為1）、【神滅】（自身獲得2回合神滅，最終出牌點數固定為24）。麻痺與神滅在角色參與戰鬥後扣除回合數，旁觀與後備期間不扣；兩者同時存在時麻痺優先。',
   d25Skills:[
     {id:1,name:'神雷',type:'進攻型',desc:'使全場敵人（含後備）獲得2回合麻痺，任何牌的最終點數固定為1；旁觀與後備期間不扣回合',
       instantFx:(r,i,o)=>{
@@ -1092,6 +1092,7 @@ function enterXichn(before,state,options){if(!state.team||before.d25Batch||optio
 const lucioAllies=(r,i)=>r.cfg.boss&&i!==1?[0,2]:[i];
 const lucioBase=(s,card)=>+card.slice(1)<5&&(s.lucioLesson||0)>0?(s.lucioHeart?8:5)+s.lucioLesson:+card.slice(1);
 const lucioCard=(c,s,card)=>c==='lucio'?card[0]+lucioBase(s,card):card;
+const umbRageCard=(c,s,card)=>c==='umb'&&s.rage>0&&card&&'SCHD'.includes(card[0])?card[0]+'13':card;
 const addLucioLesson=s=>s.lucioLesson=s.lucioHeart?(s.lucioLesson||0)+1:Math.min(3,(s.lucioLesson||0)+1);
 // 在選角完成後初始化所有實例，後備與Boss友軍也套用；換人不重複初始化。
 function initLucio(r){
@@ -2272,10 +2273,11 @@ function estimateCard(c,h,up=sel===c?!!selUp:room?.up?.[rd()]?.includes(c)){if(h
   if(C[0]==='fsfu'&&skOn&&fsfuShellAvailable(room,s))S[0].fsfuShellForCard=true;
   const fsluBonus=C[0]==='fslu'?fsluSpendAmount(S[0],fsluPick):0;
   const darkBonus=C[0]==='drunk'?drunkDarkBonus(S[0],up):0;
-  const originalCard=c;if(C[0]==='teaflower'&&skOn&&teaClubAvailable(room,s))c='C'+c.slice(1);c=lucioCard(C[0],S[0],c);const spiderPreview=C[0]==='spider'?spiderSpendAmount(S[0],c[0],spiderPick):0,spiderNote=C[0]==='spider'?`（消耗${spiderPreview}層${'SC'.includes(c[0])?'赤曈：黑牌點數+'+spiderPreview/5:'懺悔：出牌立即獲得'+spiderPreview/5+'盾'}；牌效成功獲得最終點數×${S[0].spiderGain||1}層，失敗減半，小數捨去）`:'';
+  const originalCard=c;if(C[0]==='teaflower'&&skOn&&teaClubAvailable(room,s))c='C'+c.slice(1);c=umbRageCard(C[0],S[0],lucioCard(C[0],S[0],c));const spiderPreview=C[0]==='spider'?spiderSpendAmount(S[0],c[0],spiderPick):0,spiderNote=C[0]==='spider'?`（消耗${spiderPreview}層${'SC'.includes(c[0])?'赤曈：黑牌點數+'+spiderPreview/5:'懺悔：出牌立即獲得'+spiderPreview/5+'盾'}；牌效成功獲得最終點數×${S[0].spiderGain||1}層，失敗減半，小數捨去）`:'';
   if(s!==1&&'SC'.includes(c[0])&&wardenCandle(room)(wardenCandleTarget)){const rank=fixedCardRank(S[0],effRank(C[0],S[0],c,prevMult(C[0],S[0],c[0]),wardenPreviewJoint(s,originalCard)+spiderPreview/5+fsluBonus)+darkBonus),pulse=S[0].wardenPulse?5:0,sanity=S[0].san||0;return cs(originalCard)+'：攻擊刑罰之燭台，'+`基礎傷害${rank+pulse}點（梅花不減傷；理智與角色攻擊加成照常）`+`；看守仍會攻擊你。${sanity>=45?'理智45傷害＋2。':''}`}
 
-  const lucioConversionNote=C[0]==='lucio'&&originalCard!==c?`（教材${S[0].lucioLesson}：原牌基礎${+originalCard.slice(1)}轉為${+c.slice(1)}）`:'';
+  const rageConversionNote=C[0]==='umb'&&originalCard!==c?`（神怒：${cs(originalCard)}轉為${cs(c)}）`:'',
+    lucioConversionNote=C[0]==='lucio'&&originalCard!==c?`（教材${S[0].lucioLesson}：原牌基礎${+originalCard.slice(1)}轉為${+c.slice(1)}）`:'';
   id.forEach((i,j)=>syncTktState(C[j],S[j],room.hp[i],maxHp(i)));
   const fastPreview=C[0]==='zilu'&&S[0].ziluFast&&S[0].ziluFastRound!==room.round&&!(S[0].stun>0)&&!moves[room.round+'_'+s]&&!moves[room.round+'_'+o];if(fastPreview)S[0].ziluStrong=(S[0].ziluStrong||0)+2;
   const halved=()=>!!room.team&&(room.cfg.boss&&s===1||rufoGroupFactor(room,s)===1);
@@ -2286,7 +2288,7 @@ function estimateCard(c,h,up=sel===c?!!selUp:room?.up?.[rd()]?.includes(c)){if(h
   const valEvasionNote=C[1]==='val'&&S[1].eye>=2&&!(S[1].heat>0)&&'SC'.includes(suit)?`（預知眼：若對方剩餘手牌中最大方塊原始點數≥${+c.slice(1)}，可消耗2層及該牌，該回合持續閃避符合點數的傷害；每回合只消耗並補抽一次，梅花斷補仍生效）`:'';
   const sadNote=C[0]==='sad'?(sadEmpowered(S[0])?`（淚鋒+6已計入；${S[0].sadPride&&S[0].sadTears>=3?'固定3層，持續生效':'本張牌後消耗加成'}，攻擊或反擊命中使對方${CHARS[room.chars[o]]?.f==='bus'&&room.chars[o]!=='verg'?'理智-20':'追加3點固定傷害'}）`:'')+(suit==='D'?`（出牌後淚鋒+1，不要求反擊成功；${S[0].sadPride?'上限3層且不消耗，反擊點數×1.5已計入':S[0].sadTears>=2?'消耗3層並準備下一張牌+6':'累積至3層時消耗'}；免空防禁止）`:''):'';
   const sn=(!envSilent(room)&&room.chars[s]&&CHARS[room.chars[s]]&&CHARS[room.chars[s]].f==='bus')?(room.st[s].san||0):0,
-    note=spiderNote+valEvasionNote+sadNote+(xichnProtection?'（余桓：本次可保留50%生命並隨機免費換人，後續連擊依接替角色結算）':'')+(C[0]==='lucio'?lucioConversionNote+('SC'.includes(suit)?`（雙方出黑牌且盧西奧點數≥5時拼點；目標原有高潮${S[1].duelClimax||0}提供拼點+${S[1].duelClimax||0}，本回合強壯${S[0].lucioStrong||0}已計入；本次新增高潮不計加成）`:''):'')+(envActive(room,'assassin')?'（刺客：J／Q／K點數+5；若對手出A／2／3，自己的最終點數歸零）':'')+(C[0]==='moses'?`（出牌即累積${+c.slice(1)}層煙霧-${SMOKE_NAMES[S[0].smokeCrimson?'crimson':'SC'.includes(suit)?'red':suit==='D'?'purple':'white']}，上限${S[0].smokeCrimson?20:6}）`:'')+(C[1]==='tkt'?'（時間殺人魔：單次傷害不跨血條）':'')+(wall?'（對方有大地之牆，將抵擋這次傷害）':'')+(sh>0?`（護盾吸收最多${sh}點，溢出扣生命）`:'')+(envActive(room,'allIn')&&+c.slice(1)>=10?'（孤注一擲：點數×1.5，回合結束失去5血）':'')+(envActive(room,'peace')&&'SC'.includes(suit)?'（和平鐘聲：黑牌傷害−4）':'')+(torchMul>1?'（火炬：點數×2）':'')+(C[0]==='verg'?'（維吉里烏斯：攻擊額外隨機+1～3）':'')+(sn>=45?'（理智45：傷害+2）':sn<=-45?'（理智-45：侵蝕，系統隨機出牌；下回合理智重置為0）':sn?`（理智${sn}：${50+Math.abs(sn)}%機率${sn>0?'+1':'-1'}）`:''),
+    note=rageConversionNote+spiderNote+valEvasionNote+sadNote+(xichnProtection?'（余桓：本次可保留50%生命並隨機免費換人，後續連擊依接替角色結算）':'')+(C[0]==='lucio'?lucioConversionNote+('SC'.includes(suit)?`（雙方出黑牌且盧西奧點數≥5時拼點；目標原有高潮${S[1].duelClimax||0}提供拼點+${S[1].duelClimax||0}，本回合強壯${S[0].lucioStrong||0}已計入；本次新增高潮不計加成）`:''):'')+(envActive(room,'assassin')?'（刺客：J／Q／K點數+5；若對手出A／2／3，自己的最終點數歸零）':'')+(C[0]==='moses'?`（出牌即累積${+c.slice(1)}層煙霧-${SMOKE_NAMES[S[0].smokeCrimson?'crimson':'SC'.includes(suit)?'red':suit==='D'?'purple':'white']}，上限${S[0].smokeCrimson?20:6}）`:'')+(C[1]==='tkt'?'（時間殺人魔：單次傷害不跨血條）':'')+(wall?'（對方有大地之牆，將抵擋這次傷害）':'')+(sh>0?`（護盾吸收最多${sh}點，溢出扣生命）`:'')+(envActive(room,'allIn')&&+c.slice(1)>=10?'（孤注一擲：點數×1.5，回合結束失去5血）':'')+(envActive(room,'peace')&&'SC'.includes(suit)?'（和平鐘聲：黑牌傷害−4）':'')+(torchMul>1?'（火炬：點數×2）':'')+(C[0]==='verg'?'（維吉里烏斯：攻擊額外隨機+1～3）':'')+(sn>=45?'（理智45：傷害+2）':sn<=-45?'（理智-45：侵蝕，系統隨機出牌；下回合理智重置為0）':sn?`（理智${sn}：${50+Math.abs(sn)}%機率${sn>0?'+1':'-1'}）`:''),
     nm=SU[suit]+NM(+c.slice(1))+'（點數 '+r+'）'+(fastPreview?'（超高速：先出牌強壯+2）':'')+(C[0]==='sinclair'&&S[0].laDemande?'【la demande】回合結束追加基礎3點追擊，並隨機附加1層虛弱或易損（各3回合）；本牌':'')+(C[0]==='rufo'&&skOn&&S[0].rufoReady?`【爆裂呈現】先進行4連擊${S[0].rufoColor?'群體攻擊（含後備）':'廣域亂射'}，每擊基礎傷害${(S[0].rufoSkillUses||0)+1}${S[0].rufoColor&&rufoGroupFactor(room,s)===2?'（群體效果×2）':''}；接著本牌`:'');
   if('SC'.includes(suit)&&id.some((i,j)=>C[j]==='iso'&&S[j].isoAdapt))return nm+'【應變】本回合雙方黑牌攻擊傷害固定為0；反擊與技能追擊照常。';
   if(room.cfg.warden&&s!==1&&S[0].wardenGebura)return nm+'【Gebura之刃】本牌視為特殊攻擊，預計傷害 '+finText(r,false,2,'gebura')+'；對方塊傷害減半且不可反擊。回復實際傷害（含扣盾）的一半，向上取整；本回合生命不低於1。'+note;
@@ -4316,7 +4318,7 @@ function stTxt(i,member){if(!room.st)return'';if(envSilent(room)&&!member)return
   }
   if(st.paralysis>0)o.push(tip('⚡',`麻痺（剩${st.paralysis}回合）`,'任何牌的最終點數固定為1，優先於神滅與其他點數增減；參與戰鬥後扣除回合，旁觀與後備期間不扣。'));
   if(st.divineAnnihilation>0)o.push(tip('🌩',`神滅（剩${st.divineAnnihilation}回合）`,'任何牌的最終點數固定為24；參與戰鬥後扣除回合，旁觀與後備期間不扣，麻痺優先。'));
-  if(c==='umb')o.push(st.rage>0?tip('🌩',`神怒（剩${st.rage}場戰鬥）`,room.cfg.warden&&wardenTipherethActive(st)?'神怒與Tiphereth的期待同時生效，基礎出牌點數為28，再套用原本加減及倍率；結束後神罰歸零。':'神怒期間出牌點數皆視為K（13）；結束後神罰歸零。'):tip('','神罰 '+st.stack+'/3','每次受到攻擊累積1層；達3層進入神怒。'));
+  if(c==='umb')o.push(st.rage>0?tip('🌩',`神怒（剩${st.rage}場戰鬥）`,room.cfg.warden&&wardenTipherethActive(st)?'出牌轉為同花色的K。Tiphereth的期待生效時，基礎出牌點數為28，再套用加減及倍率。':'神怒期間打出的牌轉為同花色的K（牌面13）。結束後神罰歸零。'):tip('','神罰 '+st.stack+'/3','每次受到攻擊累積1層；達3層進入神怒。'));
   if(c==='val')o.push(tip('👁',st.eye>0?`預知眼×${st.eye}`:st.xinVal?'預知眼×0':`預知眼過熱（剩${st.heat||0}場，傷害-2）`,'預知眼參與攻擊拼點；拼點成功消耗1層並獲得巴勒莫劍術。至少2層時，若剩餘手牌中最大方塊的原始點數≥對方黑牌，自動消耗2層及該方塊閃避該次傷害並補抽一張手牌；每回合只消耗一張方塊與2層預知眼，該回合持續以該牌原始點數判定閃避，即使預知眼耗盡也能連閃，梅花斷補仍生效。預知眼歸零後過熱，恢復時重置為6層；心-瓦倫希娜不會過熱。')+(st.sw?tip('🗡',`巴勒莫×${st.sw}`,'永久增加等量出牌點數。'):'')+(st.xinVal?tip('💖','心-瓦倫希娜','獲得被動【心-瓦倫希娜】：預知眼不再過熱，且每回合結束自動回復 1 層預知眼。'):''));
   if(st.shield>0&&c!=='san')o.push(tip('🛡',`護盾${st.shield}`,'護盾只吸收現有盾量，溢出傷害會繼續扣除生命。實際扣盾算攻擊命中，會觸發音效及命中效果。'));
   if(c==='san')o.push(tip('🍷',`血宴×${st.feast}`,'血宴由治療或吸血累積；達5層可發動血宴強化。')+(st.feastBoost?tip('🩸','飢餓滿足','【25絕技被動】接下來獲得的血宴提升為 1.5 倍。'):'')+(st.shield?tip('🛡',`護盾${st.shield}`,'護盾只吸收現有盾量，溢出傷害會繼續扣除生命。實際扣盾算攻擊命中，會觸發音效及命中效果。'):'')+(st.hard?tip('🔰',`硬血盾×${st.hard}`,'持續期間受到傷害減少2點，最低為0。'):''));
@@ -6161,7 +6163,7 @@ function calcBuffs(c,s0){const o={strong:0,weak:0,vuln:0,guard:0};if(!s0)return 
   if((s0.fx||[]).some(x=>x.k==='ns'))o.strong=0;
   return o}
 const fixedCardRank=(s0,r)=>(s0.paralysis||0)>0?1:(s0.divineAnnihilation||0)>0?24:r;
-function effRank(c,s0,card,mult,bonus){mult=mult===undefined?1:mult;bonus=bonus||0;const raw=+card.slice(1),b=calcBuffs(c,s0);let base=wardenTipherethActive(s0)?(c==='umb'&&(s0.rage||0)>0?28:15):c==='lucio'?lucioBase(s0,card):(c==='umb'&&(s0.rage||0)>0)?13:valorantBase(c,s0,card);if(commandUser(c)&&s0.cmd===card)base+=(s0.cmdAddict?8:1);
+function effRank(c,s0,card,mult,bonus){mult=mult===undefined?1:mult;bonus=bonus||0;card=umbRageCard(c,s0,card);const b=calcBuffs(c,s0);let base=wardenTipherethActive(s0)?(c==='umb'&&(s0.rage||0)>0?28:15):c==='lucio'?lucioBase(s0,card):valorantBase(c,s0,card);if(commandUser(c)&&s0.cmd===card)base+=(s0.cmdAddict?8:1);
   if(bonus>0)base+=bonus;if(c==='shi_faust'&&(s0.rarrow||0)>0){if(card[0]==='S')base*=3;else if(card[0]==='C')base*=5}
   let r=Math.max(0,Math.floor(base*mult+1e-9)+b.strong-b.weak+(c==='fsfu'&&s0.fsfuShellForCard?10:0));
   if(c==='sad'){if(sadEmpowered(s0))r+=6;if(s0.sadPride&&card[0]==='D')r=Math.floor(r*1.5+1e-9)}
@@ -6603,7 +6605,7 @@ function resolveBattle(rm0,mv,gs,sk,swaps,extra){if(wardenEndingPending(rm0))ret
     if(raw>=7&&raw<=13)soberingHits.push(...combat.slice(start).filter(e=>e.source===source&&e.attackKind===kind&&e.amount>0));
     return dealt;
   };
-  const playedBlackRank=i=>rm.chars[i]==='lucio'?P[i].base:+submittedMv[i].slice(1);
+  const playedBlackRank=i=>['lucio','umb'].includes(rm.chars[i])?P[i].base:+submittedMv[i].slice(1);
   const groupRes=(a,v0,fm,arr=hp)=>{
     if(!rm.team)return;
     const kind=a.s==='S'?'spade':'club',blackRank=playedBlackRank(a.i),target=extra?.wardenCandleTargets?.[a.i];
@@ -6946,6 +6948,12 @@ const fxStart=damage.length,combatStart=combat.length,n=nut[t];const finish=()=>
   }
   if(wardenFinalPriest(rm0)&&extra?.wardenLeg)rm.pair.forEach(i=>{const e=wardenMaintenance(st[i]);if(i!==1&&e.kind==='Breakpoint'&&e.n&&'SC'.includes(submittedMv[i]?.[0])&&!(extra.wardenExecution||extra.wardenShiftDelete)){const dealt=takeBody(hp,i,e.n*2,undefined,undefined,'fixed');log.push(`【釘-Breakpoint】${nm(i)} 出黑牌，受到${e.n*2}點固定傷害（實際${dealt}）`);guard0();if(hp[i]<=0){mv[i]=null;sk={...sk,[i]:false}}}});
   rm.pair.forEach(i=>{if(!mv[i])return;const card=lucioCard(rm.chars[i],st[i],mv[i]);if(card!==mv[i]){log.push(`${nm(i)} 的教材${st[i].lucioLesson}使${cs(mv[i])}基礎點數轉換為${lucioBase(st[i],mv[i])}`);mv[i]=card}});
+  rm.pair.forEach(i=>{
+    const card=umbRageCard(rm.chars[i],st[i],mv[i]);
+    if(card===mv[i])return;
+    log.push(`${nm(i)} 的【神怒】將 ${cs(mv[i])} 轉為 ${cs(card)}`);
+    mv[i]=card;
+  });
   const environmentPlaySuit=(i,suit)=>{
     const marks=teaBlooms(rm0,i);
     if(!marks.length)return suit;
@@ -6961,7 +6969,7 @@ const fxStart=damage.length,combatStart=combat.length,n=nut[t];const finish=()=>
     log.push(`🔀【倒錯舞台】雙方交換花色：${nm(a)} ${cs(mv[a])}；${nm(b)} ${cs(mv[b])}`)}
   if(envActive(rm,'invertedStage')&&rm.pair.every(i=>mv[i]))cueEnvironment('invertedStage','impact',rm.pair,'雙方花色交換');
   rm.pair.forEach(i=>{if(mv[i]&&sk?.[i]&&teaClubAvailable(rm,i)){mv[i]='C'+mv[i].slice(1);st[i].teaClubCd=1;st[i].teaClubUsedRound=rm.round;recordCombatEffect(rm,combat,i,battleOpponent(rm,i),'camellia');log.push(`${nm(i)} 發動【綻放E.G.O::山茶花】，本張牌轉為同點數梅花`)}});
-  rm.pair.forEach(i=>{const c=mv[i];if(!c){P[i]={i,s:'N',r:0,none:1,o:rm.pair.find(x=>x!==i)};return}const raw=+c.slice(1),rg=rm.chars[i]==='umb'&&rm.st[i].rage>0;
+  rm.pair.forEach(i=>{const c=mv[i];if(!c){P[i]={i,s:'N',r:0,none:1,o:rm.pair.find(x=>x!==i)};return}const raw=+c.slice(1);
     P[i]={i,s:c[0],base:raw,r:effRank(rm.chars[i],commandRankState(i),c),o:rm.pair.find(x=>x!==i)};if((extra?.wardenPunishment||extra?.wardenExecution||extra?.wardenShiftDelete)&&i!==1){P[i].s='N';P[i].v=true;P[i].none=1;return}if(st[i].wardenException){P[i].s='N';P[i].r=0;P[i].none=1;return}if(facOk(i)&&sanAtStart(i)<=-45){P[i].corrosion=true;P[i].corrodeBlack='SC'.includes(P[i].s)&&Math.random()<.7;P[i].corrodeDiamond=P[i].s==='D'&&Math.random()<.7;P[i].corrodeHeart=P[i].s==='H'&&Math.random()<.7;if(P[i].corrodeBlack){P[i].v=1;log.push(`${nm(i)} 侵蝕：黑牌反噬，將攻擊自己`)}if(P[i].s==='D')log.push(`${nm(i)} 侵蝕：方塊${P[i].corrodeDiamond?'失效':'正常生效'}`);if(P[i].s==='H'&&P[i].corrodeHeart)log.push(`${nm(i)} 侵蝕：紅心治療轉而治療敵人`)}
     if(rm.chars[i]==='fslu'){
       const spent=fsluSpendAmount(st[i],sk?.[i]?.fsluSpend);
@@ -7037,7 +7045,9 @@ const fxStart=damage.length,combatStart=combat.length,n=nut[t];const finish=()=>
   });
   rm.pair.forEach(i=>{if(rm.chars[i]!=='dihui')return;const target=st[i].markTarget;
     if(target===undefined||target===null||!rm.pair.includes(target)||!mv[target])return;
-    if(!(st[i].markedCards||[]).includes(mv[target])){
+    const rageChangedCard=umbRageCard(rm.chars[target],st[target],submittedMv[target])!==submittedMv[target];
+    const markedCards=rageChangedCard?rm0.st[i].markedCards:st[i].markedCards;
+    if(!(markedCards||[]).includes(rageChangedCard?submittedMv[target]:mv[target])){
       st[i].afterimage=(st[i].afterimage||0)+1;
       log.push(`${nm(target)} 使用未被標記的牌，${nm(i)} 獲得1層殘像糾纏（共${st[i].afterimage}）`);
       if(st[i].afterimageRampage){
@@ -7583,6 +7593,10 @@ function enter(c,snapshot=null){
 function tick(){ // 房主負責結算、輪盤與逾時
   if(combatActionLocked()||!room||room.cfg.tutorial||room.cfg.effectPreview||trainingPracticeFinished()||(!test&&(room.hostId?room.hostId!==uid:rd()!==0)))return;
   if(room.phase==='play'&&(trainingFeedback()||trainingContinuation()))return;
+  if(room.cfg.training){
+    const prepared=trainingPreparedState(room);
+    if(prepared!==room){save(prepared);return;}
+  }
   if(wardenEndingPending()){const at=nextWardenEndingAt(room);if(Date.now()<at){scheduleWardenEndingTick(room);return}const next=advanceWardenEnding(JSON.parse(JSON.stringify(room)));room=next;save(next);return}
   if(wardenRewritePending()){if(Date.now()<room.wardenRewrite.endsAt){syncWardenRewrite();return}save(finishWardenRewrite(JSON.parse(JSON.stringify(room))));return}
   if(wardenContinuePending()){if(busy==='wardenContinueDone')return;const next=advanceWardenContinue(JSON.parse(JSON.stringify(room)));if(JSON.stringify(next.wardenContinue)===JSON.stringify(room.wardenContinue)&&next.status===room.status){scheduleWardenContinueTick(room);return}busy='wardenContinueDone';save(next).finally(()=>{if(busy==='wardenContinueDone')busy='';tick()});return}
