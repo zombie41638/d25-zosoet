@@ -5365,7 +5365,7 @@ function triggerD25(sid){
 }
 
 function perfectDuelBannerUI(){
-  if(!room||room.cfg.tutorial||room.cfg.training&&!trainingD25Visible(room)||isoPending()||valorantShopPending()||mirrorPending()||envSilent(room)||environmentTradePending()||!room.d25Banner||room.status!=='playing'||room.d25Banner.round!==room.round)return'';
+  if(!room||room.cfg.tutorial||room.cfg.training&&(!trainingD25Visible(room)||trainingPractice?.qualifiedRound===room.round)||isoPending()||valorantShopPending()||mirrorPending()||envSilent(room)||environmentTradePending()||!room.d25Banner||room.status!=='playing'||room.d25Banner.round!==room.round)return'';
   if(d25DrawPending())return perfectDuelDrawUI();
   const mySeat=d25PopupSeat(),caster=room.d25Banner.seat,isMe=caster===mySeat,d=isMe?d25Of(mySeat):null,canUseNow=isMe&&d&&d.ready&&!d.used;
   const bannerKey=room.d25Banner.draw?.id||room.d25Banner.id||`${room.round}:${caster}`;
@@ -5396,7 +5396,7 @@ function activeBattlePopup(){
   if(valorantShopPending())return valorantShopVisible()?{kind:'shop',key:`${base}:shop:${room.valorantShop.id||room.valorantShop.round}`,title:'商店'}:null;
   if(mirrorPending())return{kind:'mirror',key:`${base}:mirror:${room.mirrorChoice.id}`,title:room.mirrorChoice.search?'鏡世界搜索':'鏡世界觀測'};
   if(battleConfirm)return{kind:'confirm',key:`${base}:confirm:${battleConfirm.id}`,title:battleConfirm.title};
-  const B=room.d25Banner;if(!B||room.cfg.training&&!trainingD25Visible(room)||B.round!==room.round||envSilent(room)||environmentTradePending())return null;
+  const B=room.d25Banner;if(!B||room.cfg.training&&(!trainingD25Visible(room)||trainingPractice?.qualifiedRound===room.round)||B.round!==room.round||envSilent(room)||environmentTradePending())return null;
   if(d25DrawPending())return{kind:'draw',key:`${base}:draw:${B.draw.id||'legacy'}`,title:'完美決鬥爭奪'};
   const id=B.draw?.id||B.id||`${room.round}:${B.seat}`;if(d25BannerDismissed&&lastSeenD25Round===room.round&&lastSeenD25Key===id)return null;
   return{kind:'ultimate',key:`${base}:ultimate:${id}`,title:'25絕技選擇'};
@@ -7245,7 +7245,7 @@ const fxStart=damage.length,combatStart=combat.length,n=nut[t];const finish=()=>
     if(s0.sadTears===3&&!s0.sadPride){s0.sadTears=0;s0.sadNext=1;log.push(`${nm(i)} 消耗全部淚鋒，恢復虛弱1、移除淚鋒強壯；下一張牌點數+6，命中使敵方理智-20或追加3點固定傷害`)}
   });
   rm.pair.forEach(i=>{const card=mv[i];if(rm.chars[i]!=='moses'||!card)return;const color='SC'.includes(card[0])?'red':card[0]==='D'?'purple':card[0]==='H'?'white':null;if(color)addMosesSmoke(st[i],color,+submittedMv[i].slice(1),log,nm(i),'基本點數'+submittedMv[i].slice(1))});
-  if(!rm.cfg.warden&&!extra?.noD25)rm.pair.forEach(i=>{if(hp[i]<=0||!mv[i])return;const d=d25List[i];if(d.bust||d.ready||d.used)return;const gain=mv[i][0]==='H'?(d25HeartGain[i]||0):d25Success[i]?+mv[i].slice(1):0;if(gain>0){d.val=tidyHp(d.val+gain);if(d.val===25){if(!d25Claimed){d25Candidates.push(i);log.push(`🌟【二十五之刻】${nm(i)} 累積 +${gain} 點，剛好集滿25點！`)}else log.push(`⏳【二十五之刻】${nm(i)} 累積 +${gain} 點（達到25點，但全場已有一位達成完美決鬥）`)}else if(d.val>25){d.bust=true;log.push(`💥【二十五之刻】${nm(i)} 累積 +${gain} 點，達到 ${d.val} 點（超過25點），爆牌崩壞！`)}else log.push(`⏳【二十五之刻】${nm(i)} 累積 +${gain} 點（目前 ${d.val} / 25 點）`)}});
+  if(!rm.cfg.warden&&!extra?.noD25)rm.pair.forEach(i=>{if(hp[i]<=0||!mv[i])return;const d=d25List[i];if(d.bust||d.ready||d.used)return;const earned=mv[i][0]==='H'?(d25HeartGain[i]||0):d25Success[i]?+mv[i].slice(1):0,gain=trainingScoreGain(rm,i,d.val,earned);if(gain>0){d.val=tidyHp(d.val+gain);if(d.val===25){if(!d25Claimed){d25Candidates.push(i);log.push(`🌟【二十五之刻】${nm(i)} 累積 +${gain} 點，剛好集滿25點！`)}else log.push(`⏳【二十五之刻】${nm(i)} 累積 +${gain} 點（達到25點，但全場已有一位達成完美決鬥）`)}else if(d.val>25){d.bust=true;log.push(`💥【二十五之刻】${nm(i)} 累積 +${gain} 點，達到 ${d.val} 點（超過25點），爆牌崩壞！`)}else log.push(`⏳【二十五之刻】${nm(i)} 累積 +${gain} 點（目前 ${d.val} / 25 點）`)}});
   rm.pair.forEach(i=>{if(!mv[i])return;if(rm.chars[i]==='sad'||extra?.forcedCards?.[i]&&st[i].noD&&mv[i][0]==='D'){st[i].noD=0;st[i].dDefFail=0;return}const suit=mv[i][0];if(suit==='D'){if(cntd[i]){st[i].dDefFail=0;}else{st[i].dDefFail=(st[i].dDefFail||0)+1;if(st[i].dDefFail>=2){st[i].noD=1;st[i].dDefFail=0;log.push(`🛡️【連續防守懲罰】${nm(i)} 連續兩回合出方塊且未反擊成功，第三回合無法出方塊牌！`);}else{log.push(`🛡️【防守警告】${nm(i)} 出方塊未反擊成功（連續 1 回合；若連續 2 回合未反擊成功，下回合將無法出方塊）`);}}}else{st[i].dDefFail=0;if(st[i].noD)st[i].noD=0;}});
   rm.pair.forEach(i=>{if(rm.chars[i]!=='rufo'||rufoUsed[i]||st[i].rufoReady)return;const task=st[i].rufoTasks||(st[i].rufoTasks={S:false,C:false,H:false,D:false}),quest=st[i].rufoQuest;
     if(quest){if(!rufoTaskEvents[i][quest])return;st[i].rufoReady=true;st[i].rufoQuest=null;st[i].rufoTasks={S:false,C:false,H:false,D:false};log.push(`${nm(i)} 完成追加任務【${rufoTaskSuit[quest]}】，重新解鎖【爆裂呈現】`);return}
@@ -7674,6 +7674,15 @@ function tick(){ // 房主負責結算、輪盤與逾時
   if(room.phase==='play'){const mv={};
     const d25Seat=envSilent(room)?-1:room.seats.findIndex((_,i)=>{const m=moves['u25_'+room.round+'_'+i],d=room.d25&&room.d25[i];return m&&m.skill&&d25SkillAvailable(room,i,m.skill)&&(room.chars[i]!=='fsfu'||m.skill!==1||!!fsfuSnipeTarget(room,i,m.target))&&d&&d.ready&&!d.used&&!(room.st[i].stun>0)&&room.hp[i]>0});
     if(d25Seat>=0){const k2='u25_'+room.round+'_'+d25Seat;if(busy===k2)return;busy=k2;useD25(d25Seat,moves[k2].skill,moves[k2].target);return}
+    if(trainingRoom()&&trainingPractice.ultimateUse){
+      const action=trainingUltimateAction(room);
+      if(action==='instant'){useS(trainingPractice.player);return}
+      if(action==='crimson'){useMosesBreath(action);return}
+      if(action==='c4'){useS(trainingPractice.player,null,'mark',0);return}
+      if(action==='forward'||action==='reverse'){
+        if(!moves['h'+room.round+'_'+trainingPractice.player]){chooseDihui(action);return}
+      }
+    }
     const coverSeat=room.pair.find(i=>moves['s'+room.round+'_'+i]?.fsfuCover&&fsfuCoverAvailable(room,i));
     if(coverSeat!==undefined){armFsfuCover(coverSeat);return}
     const sq=envSilent(room)?undefined:room.pair.find(i=>{
@@ -7978,6 +7987,7 @@ function useD25(i,skillId,target){
   const lock=`u25_${r.round}_${i}`;busy=lock;
   try{
     d.ready=false;d.used=true;const pair=[...r.pair],clearsPlay=r.chars[i]==='fslu'&&skillId===1,result=applyD25Effect(r,i,skillId,false,target);
+    if(r.cfg.training)trainingPractice.ultimateUse.effects=result.log.slice(1);
     if(isoPending(r)){save(r);return}
     returnBattleMoves(r,clearsPlay?-1:i,result.log,pair);r.sLog=result.log;
     r.instantFx={id:(r.instantFx?.id||0)+1,seat:i,...result};

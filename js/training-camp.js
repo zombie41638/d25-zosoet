@@ -28,27 +28,44 @@ const TRAINING_DRILLS={
   ],
   san:[['從吸血到血宴強化','用黑牌與木人樁互攻，受傷後再靠吸血或紅心收集血宴。達5層時勾選血宴強化並出牌。','S8','S5',{cards:['H5','S9','H7'],result:'發動【血宴強化'}]],
   mat:[['從反擊到萊萬汀','先出紅心讓木人樁打中你，建立復仇對象。再用方塊反擊累積3份包裝紙，勾選萊萬汀並出牌。','H4','S8',{cards:['D6','D7','D8','D9'],result:'發動【萊萬汀'}]],
-  spider:[['累積赤曈與懺悔','先打黑牌命中或用紅牌取得資源。累積後再出牌，觀察加點和護盾。','S8','H4',{cards:['H6','D7','C9'],rounds:3}]],
+  spider:[
+    ['赤曈強化黑牌','先用黑桃累積赤曈，再消耗至少5層強化下一張黑牌。','S8','H4',{goal:'spiderEyeSpent'}],
+    ['懺悔轉為護盾','用方塊成功反擊累積懺悔，再消耗至少5層取得護盾。','D7','S5',{goal:'spiderPenitenceSpent'}]
+  ],
   lkd:[['從復仇到理髮卷','先讓黑桃打中你，觀察復仇與償還。接著用方塊成功反擊兩次，獲得理髮卷後立即發動。','H4','S8',{exchanges:[['H4','S8'],['D6','S7'],['D7','S6']],result:'發動【我的理髮卷'}]],
   kira:[
     ['累積復仇與熱絲','讓黑桃先命中以標記復仇對象。接著用兩次方塊反擊，觀察熱絲和技能資格，再發動「這樣做就可以了吧，老爸」。','H4','S10',{exchanges:[['H4','S10'],['D6','S7'],['D7','S6']],result:'發動【這樣做就可以了吧，老爸】'}]
   ],
   teaflower:[
-    ['讓梅花開花','勾選山茶花，把原始牌面 J 轉成梅花後斷補，觀察黃花標記。','S11','H4',{enemyCards:['C2','C3']}],
-    ['春風爛漫','沿用木人樁身上的開花。先試春風爛漫封鎖梅花，再用命中累積開花試引爆。','C11','H4',{cards:['C6','C7','C8'],enemyCards:['H2','H3','C2','C3','C5'],rounds:4}]
+    ['讓梅花開花','勾選山茶花，把原始牌面 J 轉成梅花後斷補，觀察黃花標記。','S11','H4',{enemyCards:['C2','C3'],result:'獲得1層〔開花〕'}],
+    ['春風爛漫封鎖梅花','開花未滿3層時，用春風爛漫封鎖對手的梅花。','H4','C5',{goal:'teaBan'}],
+    ['三層開花引爆','開花達3層後用春風爛漫引爆，觀察最低標記牌如何決定傷害。','C6','H5',{rounds:0,result:'引爆'}],
+    ['盛放','用高點數梅花將開花疊滿。引爆5層時用最高標記牌計算傷害，對手也會空過本回合。','C11','H5',{exchanges:[['C11','H5'],['C12','H5'],['C6','H5']],rounds:0,goal:'teaBloomCap'}]
   ],
   drunk:[
     ['從酌酒到覺醒','每次出牌前按酌酒，回合末累積1層小酌。留意2層時暗牌的變化，達5層時會覺醒並看見暗牌。','H4','S6',{cards:['H7','H9','H11','D5'],enemyCards:['S5','S4','S3','S2'],goal:'drunkAwake'}],
     ['受傷退酒','出紅心，讓木人樁用原始牌面至少7點的黑桃打中你。觀察退酒後暗牌如何蓋起。','H5','S8',{goal:'drunkSober'}]
   ],
-  shi_faust:[['拉弓、蓄矢與放矢','勾選拉弓並出牌。累積矢後勾選放矢。','H4','D5',{cards:['H7','H9'],result:'發動【放矢】'}]],
+  shi_faust:[
+    ['拉弓與蓄矢','勾選拉弓後出牌。下一回合使用黑牌，觀察點數降低及矢的累積。','H4','H5',{exchanges:[['H4','H5'],['S8','H4']],goal:'arrow'}],
+    ['放矢與紅矢','矢滿4層後勾選放矢。觀察對手的易損、虛弱及取得的紅矢。','H7','H6',{result:'發動【放矢】'}],
+    ['消耗紅矢','用黑牌消耗紅矢，觀察出牌點數倍率。','S6','H5',{result:'的紅矢發動'}]
+  ],
   lei:[['打完虎標彈並換彈','開場會配給虎標彈。用出牌介面選擇耗彈量，普通彈用盡後再一次消耗5枚猛虎標彈。','S8','H4',{result:'發動特殊攻擊【快刀亂麻】'}]],
-  dihui:[['順行與逆行','先打紅牌累積順行，再打黑牌累積逆行。用介面選擇下一回合的路線。','H4','D5',{rounds:3}]],
+  dihui:[
+    ['累積順行－憐憫','打出紅牌，累積順行。','H4','S6',{goal:'shunxing'}],
+    ['啟用順行並累積逆行','選擇啟用順行，再打出黑牌累積逆行。','S7','H4',{goal:'dihuiForward'}],
+    ['啟用逆行與殘像追擊','選擇啟用逆行。對手用未標記的牌後，再打出黑牌觀察殘像追擊。','S6','H5',{rounds:2,goal:'dihuiAfterimage'}]
+  ],
   ailan:[['從創傷到追擊','用黑桃命中從零累積創傷。繼續造成傷害，觀察深度創傷與追擊何時觸發。','S8','H4',{rounds:3}]],
   firefu:[['第二次上場燒牌','觀察第二次自己上場時的牌槽、最大生命和強壯。','S8','H4',{goal:'firefuBurned'}]],
   fsfu:[['使用高速粉碎彈','開場彈藥由角色規則決定。彈藥滿時勾選高速粉碎彈並出牌，觀察耗彈，再用攻擊補彈。','S8','H4',{rounds:2,goal:'fsfuShellUsed'}]],
   fslu:[['消耗彈藥','選擇黑牌後，調整這次出牌消耗的彈藥。','S8','H4']],
-  lucio:[['達標黑牌與決鬥高潮','打出至少5點的黑牌拼點，觀察新施加的決鬥高潮與教材。','S8','C7'],['黑牌不足5點','試著打出低於5點的黑牌，觀察這次是否啟動拼點。','S4','C7']],
+  lucio:[
+    ['黑牌不足5點','還沒有教材時，打出不足5點的黑牌，觀察這次不會拼點。','S4','C7',{goal:'lucioNoClash'}],
+    ['決鬥高潮與教材','用達標黑牌贏下拼點，取得教材。','S8','C7',{goal:'lucioLesson'}],
+    ['教材補足點數','再打一次不足5點的黑牌，觀察教材如何讓它達標並觸發拼點。','S4','C7',{result:'使♠4基礎點數轉換為'}]
+  ],
   sora:[
     ['從指令到 E.G.O.','依高亮打出指令牌，觀察一次失敗與後續命中所給的加護。升到解放二階後會自動解除抑制。','S6','D4',{exchanges:[['S6','D4'],['C6','H4'],['C7','H5']],goal:'soraEgo'}],
     ['壓迫感與代行','用梅花命中累積壓迫感。達到 5 層時，發動「代行：抹殺-本望」，觀察壓迫感清空。','C8','H6',{exchanges:[['C8','H6'],['C9','H7'],['C10','H8'],['C11','H9'],['C12','H10']],result:'代行：抹殺-本望'}],
@@ -59,7 +76,12 @@ const TRAINING_DRILLS={
     ['方塊擋下劍痕','累積月下青刀到10層，放置下1回合的劍痕，觀察木人樁用方塊格擋。','S8','D6',{rounds:2,goal:'bladeScar'}],
     ['劍痕命中','繼續累積月下青刀，再放置下1回合的劍痕。這次木人樁優先用紅心，觀察傷害與永久易損。','S8','H4',{rounds:2,goal:'bladeScar'}]
   ],
-  xichn:[['切磋琢春','用梅花斷補，提高生命上限。','C6','H4',{result:'切磋琢春'}]],
+  xichn:[
+    ['以黑牌鍛鍊威力','黑牌造成超過5點傷害時，威力路線成長。','S11','H4',{goal:'xichnPower'}],
+    ['回血改善治療','承受攻擊再用紅心回血，降低自己的治療衰減。','H10','S8',{goal:'xichnHeal'}],
+    ['反擊改善防護','用方塊成功反擊並造成超過5點傷害，降低自己的易損。','D10','S8',{goal:'xichnGuard'}],
+    ['斷補提升生命','用梅花斷補，提高目前與最大生命。','C6','H4',{goal:'xichnHealth'}]
+  ],
   sinclair:[['用血換點與累積飢餓','先用黑桃觀察血量換成點數，再打紅心回復生命以持續累積飢餓。觀察 20 層的高貴品格，達 40 層後勾選 La Castration。','S8','H4',{exchanges:[['S8','H4'],['H10','H5'],['H11','H6'],['H12','H7'],['H13','H8'],['H9','H3'],['H10','H5'],['H11','H6'],['H12','H7'],['H13','H8'],['H9','H3'],['D6','S5']],goal:'laCastrationUsed'}]],
   jia_qiu:[['問與不再期待','先問木人樁手牌。每次答錯都會降低期待，觀察期待歸零後的變化。','S8','H4',{wrongAnswer:true,goal:'notExpecting'}]],
   zilu:[['先施加破裂再觸發','先用攻擊施加破裂，再用牌面較小的牌命中，觀察破裂如何消耗。','S5','H4',{rounds:2}]],
@@ -188,7 +210,7 @@ function trainingScenario(id,step,roundBase,playerId,cards={hand:6,open:4}){
   r.hp[1]=100;
   r.team[1][0].hp=100;
   return {r:options.ultimate?prepareTrainingUltimate(r,player):r,title,card,player,cards,
-    rounds:options.rounds||1,startedRound:r.round,goal:options.goal,result:options.result,
+    rounds:options.rounds??1,startedRound:r.round,goal:options.goal,result:options.result,
     ultimate:!!options.ultimate,opponentCard,wrongAnswer:!!options.wrongAnswer};
 }
 
@@ -221,6 +243,7 @@ function trainingIsoSkill(r=room){
 // 只在訓練中略過已看過的累積過程，並保留觸發技能的最後一步。
 const TRAINING_SHORTCUTS={
   umb:[[0,s=>s.stack===1&&{stack:2}]],
+  shi_faust:[[1,s=>s.bow&&s.arrow>0&&s.arrow<4&&{arrow:4}]],
   val:[[2,s=>!s.heat&&s.eye>2&&{eye:2}],[2,s=>s.heat>1&&{heat:1}]],
   ring:[[1,s=>{
     const lastHit=ringTibia(s)?2:1;
@@ -256,7 +279,17 @@ function trainingPreparedState(r){
 function trainingRoundPair(r){
   const {id,step,player,startedRound,goal,ultimate,card,opponentCard}=trainingPractice;
   const elapsed=r.round-startedRound;
-  if(ultimate)return null;
+  if(ultimate){
+    if(trainingQualifying(r)){
+      const remaining=25-r.d25[player].val;
+      // 教材會抬高小牌。先出一張中點數牌，保留可精確補上的差額。
+      const lowLucio=id==='lucio'&&r.st[player].lucioLesson>0;
+      const rank=lowLucio&&remaining>=14?Math.min(13,remaining-5):Math.min(13,remaining);
+      return ['C'+rank,'H1'];
+    }
+    return trainingUltimateExercise(r)?.pairs[r.round-trainingPractice.ultimateUse.round]||null;
+  }
+  if(id==='teaflower'&&step===1&&!teaBlooms(r,battleOpponent(r,player)).length)return ['C6','H4'];
   if(id==='yoshi'&&step===1){
     const opponent=r.pair.find(i=>i!==player);
     return r.st[player].yoshiCd||diamondBanned(r,opponent)?['C13','H6']:['S8','D6'];
@@ -266,10 +299,6 @@ function trainingRoundPair(r){
   if(goal==='drunkAwake')return ['H4','S3'];
   if(goal==='rufoSkillUses'&&r.st[player].rufoReady)return ['S5','H7'];
   if(goal==='bladeScar'&&renBlue(r.st[player])<10&&!r.st.some(st=>st.renMarks?.some(mark=>mark.by===player)))return ['H4','H5'];
-  const remaining=25-r.d25[player].val;
-  if(remaining>0&&remaining<+card.slice(1)&&opponentCard[0]==='H'&&'SC'.includes(card[0])&&!['lucio','teaflower','val','bamboo'].includes(id)){
-    return [card[0]+remaining,opponentCard];
-  }
   return [card,opponentCard];
 }
 
@@ -282,7 +311,9 @@ function stageTrainingRound(r){
   if(!pair)return r;
   const player=trainingPractice.player,opponent=r.pair.find(i=>i!==player);
   const next={...r,hands:{...r.hands},up:{...r.up},deck:[...r.deck],trainingDeal:{key,pair}};
-  for(const [i,other,wanted,otherWanted] of [[player,opponent,...pair],[opponent,player,pair[1],pair[0]]]){
+  const deals=[[player,opponent,...pair],[opponent,player,pair[1],pair[0]]];
+  if(trainingPractice.id==='val'&&trainingPractice.step===1)deals.push([player,opponent,'D13',pair[0]]);
+  for(const [i,other,wanted,otherWanted] of deals){
     if(!next.hands[i]?.length||next.hands[i].includes(wanted))continue;
     const choices=next.hands[i].filter(c=>c!==otherWanted&&!(trainingPractice.id==='val'&&i===player&&c==='D13')&&
       !teaCardMark(r,i,c,r.up[i].includes(c)));
@@ -315,6 +346,16 @@ function stageTrainingRound(r){
       next.team=next.team.map((members,i)=>i===player?members.map((m,k)=>k===next.act[i]?{...m,st:{...st}}:m):members);
     }
   }
+  if(trainingPractice.id==='dihui'&&next.st[player].markTarget===opponent){
+    const state=next.st[player],marks=state.markedCards;
+    // 用可預期的一張未標記牌呈現殘像糾纏，保留正常的標記張數。
+    if(marks.length<next.hands[opponent].length&&marks.includes(pair[1])){
+      const unmarked=next.hands[opponent].find(c=>!marks.includes(c));
+      const st={...state,markedCards:marks.map(c=>c===pair[1]?unmarked:c)};
+      next.st=next.st.map((s,i)=>i===player?st:s);
+      next.team=next.team.map((members,i)=>i===player?members.map((m,k)=>k===next.act[i]?{...m,st:{...st}}:m):members);
+    }
+  }
   if(trainingPractice.id==='heathcliff'&&!trainingPractice.ultimate&&next.st[player].shieldSuit){
     const suit=(r.round-trainingPractice.startedRound)%2===0?pair[1][0]:'H';
     const st={...next.st[player],shieldSuit:suit};
@@ -325,8 +366,15 @@ function stageTrainingRound(r){
   return next;
 }
 function trainingRoomState(r){
-  const next=stageTrainingRound(trainingRoom(r)&&r.phase==='reveal'?finishReveal(r,true):r);
-  return trainingRoom(next)&&trainingD25Visible(next)?prepareTrainingBanner(next):next;
+  let next=stageTrainingRound(trainingRoom(r)&&r.phase==='reveal'?finishReveal(r,true):r);
+  if(!trainingRoom(next))return next;
+  if(trainingPractice.qualifying&&next.d25[trainingPractice.player].val===25&&next.hp[trainingPractice.player]>0){
+    if(next.status==='over')next=trainingReplaceOpponent(next,trainingPractice.player);
+    trainingPractice.qualifying=false;
+    trainingPractice.qualifiedRound=next.round;
+    next=prepareTrainingUltimate(next,trainingPractice.player);
+  }
+  return trainingD25Visible(next)?prepareTrainingBanner(next):next;
 }
 
 function startTrainingPractice(id,step,cards){
@@ -361,20 +409,28 @@ function trainingDummyAt(r,i){
   return trainingOpponentAt(r,i)&&r.chars[i]===TEST_DUMMY;
 }
 function trainingGoalReached(r){
-  const {player,goal,result,ultimate}=trainingPractice;
-  const st=r.st[player],log=r.last?.log||[];
+  const {player,goal,result,ultimate,startedRound}=trainingPractice;
+  const st=r.st[player],log=r.last?.round>=startedRound?r.last.log||[]:[];
   if(ultimate)return !!trainingPractice.completed;
   if(result)return [...log,...(r.sLog||[])].some(line=>line.includes(result));
   if(goal==='bladeScar')return log.some(line=>/劍痕.*移除標記/u.test(line));
   if(goal==='drunkAwake')return drunkAwake(st);
   if(goal==='drunkSober')return !drunkAwake(st)&&st.drunkWakeRound===r.last?.round;
   if(goal==='albinaFascia')return albinaFascia(st);
+  if(goal==='lucioNoClash')return r.last?.plays?.some(play=>play.i===player&&play.card==='S4')&&!log.some(line=>line.includes('觸發拼點'));
+  if(goal==='teaBloomCap')return (r.sLog||[]).some(line=>line.includes('引爆'+Math.min(5,r.cfg.hand)+'層'));
+  if(goal==='teaBan')return r.teaClubBan?.[battleOpponent(r,player)]===r.last?.round&&r.last?.round>=startedRound;
+  if(goal==='dihuiForward')return st.nixing>0&&!!st.dihuiBuff?.guard;
+  if(goal==='dihuiAfterimage')return log.some(line=>line.includes('殘像糾纏追擊'))&&st.afterimage>0;
+  const route=['xichnPower','xichnHeal','xichnGuard','xichnHealth'].indexOf(goal);
+  if(route>=0)return st.xichnStages[route]>0;
   return !goal||!!st[goal];
 }
 function trainingPracticeFinished(r=room){
   if(!trainingRoom(r))return false;
-  if(trainingPractice.ended)return true;
-  if(trainingPractice.ultimate&&trainingPractice.ultimateUse)return !!trainingPractice.completed;
+  if(trainingPractice.ended||trainingPractice.completed)return true;
+  if(trainingPractice.ultimate&&r.status==='playing')return false;
+  if(trainingPractice.ultimateUse)return !!trainingPractice.completed;
   if(r.status==='over')return true;
   return !isoPending(r)&&(r.phase==='play'||valorantShopPending(r))&&r.round-trainingPractice.startedRound>=trainingPractice.rounds&&trainingGoalReached(r);
 }
@@ -384,23 +440,25 @@ function trainingNeedsNewDummy(r=room){
 function nextTrainingPractice(){
   if(!trainingPracticeFinished()||combatActionLocked())return;
   const {id,step,player}=trainingPractice,drills=trainingDrills(id);
-  const next=trainingNeedsNewDummy()?step:step+1;
+  const next=trainingNeedsNewDummy()||trainingQualifying()?step:step+1;
   if(next>=drills.length)return;
   if(room.hp[player]<=0)return;
   const [title,,card,opponentCard,options={}]=drills[next];
   if(next!==step)Object.assign(trainingPractice,{step:next,title,card,opponentCard,startedRound:room.round,
-    rounds:options.rounds||1,goal:options.goal,result:options.result,ultimate:!!options.ultimate,wrongAnswer:!!options.wrongAnswer});
-  let nextRoom=room;
-  if(room.status==='over'){
-    // 打倒木人樁後可換上新木樁。玩家與友方、手牌、資源全都接續使用。
-    const target=room.seats.findIndex((_,i)=>i!==player),hp=[...room.hp],st=[...room.st],team=room.team.map(members=>[...members]);
-    hp[target]=100;st[target]=newSt();
-    team[target][room.act[target]]={...team[target][room.act[target]],hp:100,st:st[target],dead:false};
-    nextRoom={...room,hp,st,team,status:'playing',phase:'play',pair:[player,target],winner:null,pend:[]};
+    rounds:options.rounds??1,goal:options.goal,result:options.result,ultimate:!!options.ultimate,wrongAnswer:!!options.wrongAnswer});
+  let nextRoom=room.status==='over'?trainingReplaceOpponent(room,player):room;
+  if(next!==step&&trainingPractice.ultimate){
+    trainingPractice.qualifying=nextRoom.d25[player].val!==25;
+    if(!trainingPractice.qualifying)nextRoom=prepareTrainingUltimate(nextRoom,player);
   }
-  if(next!==step&&trainingPractice.ultimate)nextRoom=prepareTrainingUltimate(nextRoom,player);
   save(nextRoom);
   document.getElementById('trainingPracticeTitle')?.focus();
+}
+function trainingReplaceOpponent(r,player){
+  const target=r.seats.findIndex((_,i)=>i!==player),hp=[...r.hp],st=[...r.st],team=r.team.map(members=>[...members]);
+  hp[target]=100;st[target]=newSt();
+  team[target][r.act[target]]={...team[target][r.act[target]],hp:100,st:st[target],dead:false};
+  return {...r,hp,st,team,status:'playing',phase:'play',pair:[player,target],winner:null,pend:[]};
 }
 function prepareTrainingUltimate(r,player){
   // 保留角色演練的戰況，直接開啟絕技示範。
@@ -417,8 +475,18 @@ function prepareTrainingBanner(r){
 function trainingUltimateStage(r){
   return trainingRoom(r)&&trainingPractice.ultimate;
 }
+function trainingQualifying(r=room){
+  return trainingRoom(r)&&!!trainingPractice.qualifying;
+}
+function trainingScoreGain(r,i,score,gain){
+  if(!trainingRoom(r)||i!==trainingPractice.player)return gain;
+  // 讓角色機制先走完。會超過25的出牌照常結算，但不結束這段練習。
+  const next=score+gain;
+  if(next>25||r.chars[i]==='lucio'&&next>20&&next<25)return 0;
+  return gain;
+}
 function trainingD25Visible(r){
-  return !trainingRoom(r)||trainingPractice.ultimate&&!trainingPractice.ultimateUse&&r.chars[trainingPractice.player]===trainingPractice.id;
+  return !trainingRoom(r)||trainingPractice.ultimate&&!trainingPractice.qualifying&&!trainingPractice.ultimateUse&&r.chars[trainingPractice.player]===trainingPractice.id;
 }
 function trainingUltimateAllowed(r,i,skill){
   if(!trainingRoom(r))return true;
@@ -431,9 +499,61 @@ function noteTrainingUltimate(r,i,skillId){
   if(!trainingPractice.ultimateCheckpoint)trainingPractice.ultimateCheckpoint=JSON.parse(JSON.stringify(r));
   trainingPractice.ultimateUse={skill,round:r.round};
 }
+// 有些絕技只在出牌或回合結算時見效。這裡沿用結算引擎演示，
+// 待戰鬥結果看完再還原選擇絕技前的戰況。
+const TRAINING_ULTIMATE_EXERCISES={
+  yoshi:{2:{pairs:[['H4','H6'],['S8','H4']],skill:(r,i)=>!r.st[i].yoshiCd,observe:/天殺|血缘|牌槽/}},
+  umb:{1:{pairs:[['H4','S8']],observe:/麻痺|攻擊/},2:{pairs:[['S6','H4']],observe:/神滅|造成/}},
+  val:{2:{pairs:[['C9','S9']],observe:/預知眼|拼點/}},
+  rien:{1:{pairs:[['C6','H5']],observe:/指令牌|加護|斷補/}},
+  mat:{1:{pairs:[['H4','H5']],observe:/炎傷/}},
+  spider:{1:{pairs:[['S6','H5']],observe:/赤曈成功/}},
+  teaflower:{
+    1:{pairs:[['S8','H5']],observe:/開花|盛開的內心/},
+    2:{pairs:[['C11','H4'],['C7','H4'],['H4','C6']],action:(r,i)=>teaBlooms(r,battleOpponent(r,i)).length>=3&&teaSpringAvailable(r,i)?'instant':null,observe:/開花|引爆|馥郁芬芳/}
+  },
+  shi_faust:{
+    1:{pairs:[['S6','H4']],observe:/紅矢|造成/},
+    2:{pairs:[['H4','H5'],['S6','H5']],skill:(r,i)=>!r.st[i].bow,observe:/拉弓|層矢/}
+  },
+  dihui:{
+    1:{pairs:[['S6','H4'],['S6','H4']],action:(r,i)=>r.round===trainingPractice.ultimateUse.round&&!r.st[i].dihuiNext?'forward':null,observe:/標記|殘像/},
+    2:{pairs:[['H4','H5'],['S6','H5']],action:(r,i)=>r.round===trainingPractice.ultimateUse.round&&!r.st[i].dihuiNext?'reverse':null,observe:/無負面|啟用逆行/}
+  },
+  ailan:{1:{pairs:[['S7','H4']],observe:/超追擊|夜錐追擊/},2:{pairs:[['S5','H8']],observe:/無法回復|超深度創傷|治療/}},
+  lucio:{2:{pairs:[['S4','C7']],observe:/教材|拼點/}},
+  sora:{2:{pairs:[['H4','H5'],['H5','H6']],observe:/強烈的壓迫感/}},
+  ren:{2:{
+    pairs:[['H4','H5'],['H6','H7'],['H7','H8']],
+    action:(r,i)=>!renC4Marks(r,i).length&&renActive(r,i,'mark',0)?'c4':null,
+    complete:r=>(r.last?.log||[]).some(line=>line.includes('落星一轟')&&line.includes('移除標記')),
+    observe:/落星一轟|永久易損/
+  }},
+  sinclair:{1:{pairs:[['S6','H5']],observe:/la demande|追擊/i}},
+  sad:{2:{pairs:[['D8','S5']],observe:/淚鋒|反擊/}},
+  heathcliff:{2:{pairs:[['S6','H5']],observe:/杜拉罕|群體/}},
+  card_ish:{2:{pairs:[['C6','H4']],observe:/組札|光/}},
+  bamboo:{1:{pairs:[['S6','D5']],skill:()=>true,observe:/捨吾皮肉|斷汝筋骨/},2:{pairs:[['S12','D5']],skill:()=>true,observe:/捨吾皮肉|斷汝筋骨/}},
+  moses:{
+    1:{pairs:[['C13','H4'],['S12','H4'],['C6','H4']],action:(r,i)=>canMosesBreath(r,i,'crimson')?'crimson':null,observe:/煙霧-深紅|吐息-深紅/},
+    2:{pairs:[['C6','H4']],observe:/青煙/}
+  }
+};
+function trainingUltimateExercise(r){
+  const use=trainingPractice.ultimateUse;
+  if(!use||r.status!=='playing')return null;
+  return TRAINING_ULTIMATE_EXERCISES[trainingPractice.id]?.[use.skill.id]||null;
+}
+function trainingUltimateAction(r){
+  if(!trainingRoom(r)||r.phase!=='play')return null;
+  const exercise=trainingUltimateExercise(r),use=trainingPractice.ultimateUse;
+  return exercise&&!trainingUltimateResult(r)&&r.round-use.round<exercise.pairs.length?exercise.action?.(r,trainingPractice.player):null;
+}
 function trainingUltimateResult(r=room){
   const use=trainingPractice.ultimateUse;
-  return !!(use&&r.d25[trainingPractice.player].used&&!isoPending(r));
+  if(!use||!r.d25[trainingPractice.player].used||isoPending(r))return false;
+  const exercise=trainingUltimateExercise(r);
+  return !exercise||r.round-use.round>=exercise.pairs.length||r.last?.round>=use.round&&!!exercise.complete?.(r);
 }
 function finishTrainingUltimate(){
   if(!trainingRoom()||!trainingUltimateResult()||combatActionLocked())return;
@@ -462,6 +582,7 @@ function finishTrainingUltimate(){
 function trainingContinuation(){
   if(!trainingRoom()||trainingPractice.intro||trainingPractice.ended||trainingPractice.completed||combatActionLocked())return null;
   if(trainingPractice.ultimateUse)return trainingUltimateResult()?finishTrainingUltimate:null;
+  if(trainingQualifying()&&room.status==='over')return room.hp[trainingPractice.player]>0?nextTrainingPractice:null;
   if(trainingPracticeFinished()&&room.hp[trainingPractice.player]>0&&
     (trainingNeedsNewDummy()||trainingPractice.step+1<trainingDrills(trainingPractice.id).length))return nextTrainingPractice;
   return null;
@@ -482,6 +603,11 @@ function trainingBotMove(r,i){
   if(!valid.length)return null;
   let preferred=r.trainingDeal?.pair[1]||trainingPractice.opponentCard;
   const command=trainingCommand(r);
+  if(trainingPractice.id==='dihui'&&r.st[trainingPractice.player].markTarget===i){
+    const unmarked=valid.filter(c=>!r.st[trainingPractice.player].markedCards.includes(c));
+    const card=unmarked.find(c=>c===preferred)||unmarked.find(c=>c[0]==='H')||unmarked[0];
+    if(card)return {card,visible:r.up[i].includes(card)};
+  }
   if(command&&(command[0]==='D'?!'SC'.includes(preferred[0]):preferred[0]!=='H'))preferred=command[0]==='D'?'S5':'H4';
   if(trainingPractice.goal==='bladeScar'&&preferred[0]==='D'&&!(r.st[i].renMarks||[]).some(mark=>!mark.c4&&mark.placed<r.round&&mark.remaining===1))preferred='H4';
   const {goal}=trainingPractice;
@@ -494,7 +620,14 @@ function trainingBotMove(r,i){
   return {card,visible:r.up[i].includes(card),...(skill?{skill:true}:{})};
 }
 function trainingSetupMove(r,i){
-  if(!trainingRoom(r)||trainingPractice.intro||trainingPractice.ultimate||i!==trainingPractice.player||r.phase!=='play')return null;
+  if(!trainingRoom(r)||trainingPractice.intro||i!==trainingPractice.player||r.phase!=='play')return null;
+  if(trainingPractice.ultimate){
+    const exercise=trainingUltimateExercise(r),card=r.trainingDeal?.pair[0];
+    if(!card||!r.hands[i].includes(card)||(!trainingQualifying(r)&&(!exercise||trainingUltimateResult(r))))return null;
+    const marks=trainingPractice.id==='ren'&&exercise?renC4Marks(r,i):[];
+    return {card,visible:r.up[i].includes(card),skill:!!exercise?.skill?.(r,i),
+      ...(marks.length?{renC4Detonations:marks.map(mark=>mark.id)}:{})};
+  }
   const {id,step}=trainingPractice;
   const settlingCooldown=id==='yoshi'&&step===1&&
     (r.st[i].yoshiCd||diamondBanned(r,battleOpponent(r,i)));
@@ -608,10 +741,21 @@ function trainingFeedbackSequence(r){
   const {id,startedRound,ultimate,ultimateUse,feedbackPositions}=trainingPractice;
   const prefix=`${trainingPractice.step}:${r.trainingReplay||0}`;
   if(ultimateUse){
-    const beats=trainingExplanationLines(ultimateUse.skill.desc).map(text=>({kind:'ultimate',text}));
-    return {key:`${prefix}:ultimate:${ultimateUse.round}`,beats};
+    const activation=ultimateUse.effects||[];
+    const details=activation.length?activation:trainingExplanationLines(ultimateUse.skill.desc);
+    const summarize=lines=>lines.filter(line=>!/【25絕技】/.test(line)).flatMap(trainingExplanationLines).map(text=>({kind:'ultimate',text}));
+    const intro={key:`${prefix}:ultimate:${ultimateUse.round}`,beats:summarize(details)};
+    if(trainingFeedbackPosition(intro)<intro.beats.length)return intro;
+    const exercise=TRAINING_ULTIMATE_EXERCISES[id]?.[ultimateUse.skill.id];
+    const plays=r.last?.round>=ultimateUse.round?[...(r.last.log||[]),...(r.sLog||[])]:[];
+    const isoEnd=id==='iso'&&ultimateUse.skill.id===1&&!isoPending(r)?r.instantFx?.log||[]:[];
+    return {key:`${prefix}:ultimate-result:${r.last?.round??r.round}`,
+      beats:summarize(isoEnd.length?isoEnd:exercise?[...new Set(plays.filter(line=>exercise.observe.test(line)))]:[])};
   }
-  if(ultimate)return null;
+  if(ultimate){
+    if(trainingPractice.qualifiedRound!==r.round)return null;
+    return {key:`${prefix}:qualified:${r.round}`,beats:[{kind:'status',label:'二十五之刻',text:'這張牌成功結算，二十五之刻剛好集滿25點。'}]};
+  }
   const log=r.last?.round>=startedRound?r.last.log||[]:[];
   if(id==='yoshi'){
     const key=`${prefix}:turn:${r.last?.round}`;
@@ -674,6 +818,7 @@ function advanceTrainingFeedback(){
   const next=trainingFeedback()?null:trainingContinuation();
   if(next){next();return;}
   if(!feedback)return;
+  if(trainingPractice.qualifiedRound===room.round&&!trainingFeedback())trainingPractice.qualifiedRound=null;
   render();
   tick();
 }
@@ -712,10 +857,13 @@ function trainingPracticeUI(){
   }
   const score=room.d25[player],showUltimate=ultimate&&score.ready&&!score.used;
   const effect=!combatActionLocked()&&trainingFeedback();
-  const heading=ultimateUse?.skill.name||(id==='yoshi'&&!ultimate?(step===0?'天殺':effect?title:'再次演練天殺'):title);
+  const shortBlossom=id==='teaflower'&&trainingPractice.goal==='teaBloomCap'&&room.cfg.hand<5;
+  const heading=shortBlossom?'滿手開花引爆':ultimateUse?.skill.name||(id==='yoshi'&&!ultimate?(step===0?'天殺':effect?title:'再次演練天殺'):title);
   const newDummy=done&&trainingNeedsNewDummy();
   let message;
   if(effect)message=trainingOutcomeUI(effect)+trainingContinueHint;
+  else if(trainingQualifying()&&!done)message='<p role="status">觀察最後的對牌如何讓二十五之刻剛好集滿25點。</p>';
+  else if(ultimateUse&&!done&&!trainingUltimateResult()&&!isoPending())message='<p role="status">觀察絕技在接下來的對牌中生效。</p>';
   else if(trainingContinuation())message=`<p role="status">${newDummy?'準備更換練習對手。':'這段演示已完成。'}</p>${trainingContinueHint}`;
   else if(done&&room.hp[player]<=0)message='<p role="status">這場對局已結束。</p>';
   return `<section class="training-practice" aria-labelledby="trainingPracticeTitle">
@@ -732,8 +880,10 @@ const TRAINING_SKILL_TARGETS={
   albina:['.skill-controls button[onclick="playAlbinaImmersion()"]'],
   san:['.skill-controls input[onchange^="skOn"]:not(:checked)'],
   mat:['.skill-controls input[onchange^="skOn"]:not(:checked)'],
+  lkd:['.skill-controls button[onclick="playS()"]'],
+  moses:['button[onclick="useMosesBreath(\'all\')"]'],
   kira:['.skill-controls button[onclick="playS()"]'],
-  teaflower:['.skill-controls input[onchange^="skOn"]:not(:checked)'],
+  teaflower:['.skill-controls button[onclick="playS()"]'],
   drunk:['.skill-controls button[onclick="playDrunkDrink()"]'],
   shi_faust:['.skill-controls input[onchange^="skOn"]:not(:checked)'],
   fsfu:['.skill-controls input[onchange^="skOn"]:not(:checked)'],
@@ -768,23 +918,33 @@ function preferredTrainingControl(){
   if(combatActionLocked()||battleObservationActive())return null;
   if(trainingRoom()){
     if(trainingPractice.intro||trainingFeedback()||trainingPracticeFinished())return null;
-    if(isoPending())return find(['.battle-stage-panel button:not(.popup-eye):not([disabled])']);
+    if(isoPending())return find(['.iso-duel button[onclick^="playIsoCard"]:not([disabled])','.battle-stage-panel button:not(.popup-eye):not([disabled])']);
     if(mirrorPending())return find(['.mirror-option:not([disabled])']);
     if(room.phase!=='play')return null;
     if(trainingPractice.ultimate&&room.d25[trainingPractice.player].ready&&!room.d25[trainingPractice.player].used)return find(['button.pd-btn:not([disabled])','.pd-btn button:not([disabled])','[onclick="reopenTrainingUltimate()"]']);
     if(trainingPractice.ultimate||trainingSetupMove(room,trainingPractice.player))return null;
     const {id,step,startedRound,goal}=trainingPractice;
     const round=room.round-startedRound;
-    if(sel&&id==='fslu')return find(['.skill-controls input[onchange*="fsluPick"]:not([disabled])']);
+    if(sel&&id==='fslu'&&!fsluPick)return find(['.skill-controls input[onchange*="fsluPick"]:not([disabled])']);
+    if(sel&&id==='spider'&&!spiderPick)return find(['.skill-controls input[onchange*="spiderPick"]:not([max="0"])']);
+    if(sel&&id==='lei'&&!leiPick)return find(['.skill-controls select[onchange^="leiPick"]']);
+    if(id==='dihui'&&step>0&&!sel&&!room.st[trainingPractice.player].dihuiNext&&
+       (step===1||round===0||!room.st[trainingPractice.player].dihuiBuff?.strong)){
+      const route=step===1?'forward':'reverse';
+      return find([`button[onclick="chooseDihui('${route}')"]`]);
+    }
     if(id==='iso'&&!sel){
       const skill=find([`button[onclick="useIsoSkill('${trainingIsoSkill()}')"]:not([disabled])`]);
       if(skill)return skill;
     }
-    const needsSkill=id==='drunk'?goal==='drunkAwake':
+    const needsSkill=id==='teaflower'?step<2||teaBlooms(room,battleOpponent(room,trainingPractice.player)).length>=(step===2?3:Math.min(5,room.cfg.hand)):
+      id==='shi_faust'?step===0?!room.st[trainingPractice.player].bow:step===1:
+      id==='drunk'?goal==='drunkAwake':
       id==='rien'||id==='ring'||id==='albina'||id==='ren'||id==='sora'?step>0&&(!goal||!room.st[trainingPractice.player][goal]):
       !['san','mat','card_ish','sinclair'].includes(id)||round>0;
     if(needsSkill&&(!sel||id==='bamboo')){
-      const action=find(TRAINING_SKILL_TARGETS[id]||[]);
+      const selectors=id==='teaflower'&&step===0?['.skill-controls input[onchange^="skOn"]:not(:checked)']:TRAINING_SKILL_TARGETS[id]||[];
+      const action=find(selectors);
       if(action)return action;
     }
     if(sel||!(TRAINING_CARD_MECHANICS.has(id)||id==='yoshi'&&skOn))return null;
@@ -808,7 +968,8 @@ function preferredTrainingControl(){
 function trainingActionText(target){
   if(target.dataset.trainingCard)return `選擇 ${cs(target.dataset.trainingCard)}。`;
   if(target.matches('.hand .c'))return '選擇這張暗牌。';
-  if(target.matches('input[onchange*="fsluPick"]'))return '選擇本次消耗的彈藥量。';
+  if(target.matches('input[onchange*="fsluPick"],select[onchange^="leiPick"]'))return '選擇本次消耗的彈藥量。';
+  if(target.matches('input[onchange*="spiderPick"]'))return '消耗至少5層，再出牌。';
   if(target.matches('button.pd-btn'))return '選擇聚光燈標示的絕技。';
   if(target.matches('.mirror-option'))return '選擇場地。';
   const name=target.textContent.trim().split(/[（(｜\n]/)[0].trim();
