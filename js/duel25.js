@@ -4852,6 +4852,7 @@ function combatPlaybackDuration(result,state){
 }
 function attachCombatActionLock(next,previous,now=Date.now()){
   if(!next||!['playing','over'].includes(next.status)||next.cfg.effectPreview||wardenPaused(next))return next;
+  if(next.cfg.training&&next.trainingReplay!==previous?.trainingReplay&&next.trainingReplay)return next;
   const sameMatch=next.roundBase===previous?.roundBase;
   const previousUntil=sameMatch?previous?.combatActionUntil||0:0;
   const last=(!sameMatch||next.last?.round!==previous?.last?.round)?next.last:null;
@@ -5184,7 +5185,7 @@ const d25PopupSeat = () => test && room && room.d25Banner && room.d25Banner.roun
 const d25DrawPending=(r=room)=>!!(r&&!envSilent(r)&&r.status==='playing'&&r.d25Banner&&r.d25Banner.round===r.round&&r.d25Banner.draw&&!r.d25Banner.draw.settled);
 const D25_PLAYER_COLORS=['#76bfce','#df927d','#b69cda'];
 function claimD25(r,list,candidates){
-  const eligible=[...new Set(candidates)].filter(i=>r.hp[i]>0&&!testDummyAt(r,i)&&list[i]&&list[i].val===25&&!list[i].bust&&!list[i].used);
+  const eligible=[...new Set(candidates)].filter(i=>(!r.cfg.training||!trainingRoom(r)||i===trainingPractice.player)&&r.hp[i]>0&&!testDummyAt(r,i)&&list[i]&&list[i].val===25&&!list[i].bust&&!list[i].used);
   if(r.d25Claimed||!eligible.length)return null;
   const seat=eligible.length===1?eligible[0]:-1;
   eligible.forEach(i=>{list[i].ready=i===seat});
@@ -5316,13 +5317,13 @@ function dismissD25Banner(){
 
 function fsfuSnipeUI(r,i){
   const targets=fsfuSnipeTargets(r,i),skill=CHARS.fsfu.d25Skills[0],bonus=fsfuAmmoStrength(r.st[i]);
-  return `<div class="pd-btn"><span class="ultimate-type">進攻型</span><b>狙殺</b><span class="ultimate-effect">${battleEffectText(skill.desc,formatBattleSkillNumbers)}（目前 ${FSFU_SNIPE_BASE_DAMAGE}＋${bonus}＝${FSFU_SNIPE_BASE_DAMAGE+bonus} 點）</span><label for="fsfuSnipeTarget">目標</label><select id="fsfuSnipeTarget" ${targets.length?'':'disabled'}>${targets.map(m=>`<option value="${m.i}:${m.k}">${esc(r.seats[m.i].name)} · ${esc(CHARS[m.c]?.n||'角色')}${m.k<0?'（出戰）':'（後備）'}</option>`).join('')}</select><button type="button" ${targets.length?'':'disabled'} onclick="triggerD25(1)">發動狙殺</button></div>`;
+  return `<div class="pd-btn"><span class="ultimate-type">進攻型</span><b>狙殺</b><span class="ultimate-effect">${trainingRoom()?'':battleEffectText(skill.desc,formatBattleSkillNumbers)+' '}（目前 ${FSFU_SNIPE_BASE_DAMAGE}＋${bonus}＝${FSFU_SNIPE_BASE_DAMAGE+bonus} 點）</span><label for="fsfuSnipeTarget">目標</label><select id="fsfuSnipeTarget" ${targets.length?'':'disabled'}>${targets.map(m=>`<option value="${m.i}:${m.k}">${esc(r.seats[m.i].name)} · ${esc(CHARS[m.c]?.n||'角色')}${m.k<0?'（出戰）':'（後備）'}</option>`).join('')}</select><button type="button" ${targets.length?'':'disabled'} onclick="triggerD25(1)">發動狙殺</button></div>`;
 }
 function triggerD25(sid){
   if(battleObservationActive())return;
   const s = d25PopupSeat();
   if (!room || isoPending() || valorantShopPending() || mirrorPending() || envSilent(room) || s < 0 || d25DrawPending() || environmentTradePending()) return;
-  if(!d25SkillAvailable(room,s,sid))return;
+  if(!d25SkillAvailable(room,s,sid)||room.cfg.training&&!trainingUltimateAllowed(room,s,sid))return;
   let target;
   if(room.chars[s]==='fsfu'&&sid===1){
     const value=document.getElementById('fsfuSnipeTarget')?.value;if(!value)return;
@@ -5334,14 +5335,14 @@ function triggerD25(sid){
 }
 
 function perfectDuelBannerUI(){
-  if(!room||room.cfg.tutorial||isoPending()||valorantShopPending()||mirrorPending()||envSilent(room)||environmentTradePending()||!room.d25Banner||room.status!=='playing'||room.d25Banner.round!==room.round)return'';
+  if(!room||room.cfg.tutorial||room.cfg.training&&!trainingD25Visible(room)||isoPending()||valorantShopPending()||mirrorPending()||envSilent(room)||environmentTradePending()||!room.d25Banner||room.status!=='playing'||room.d25Banner.round!==room.round)return'';
   if(d25DrawPending())return perfectDuelDrawUI();
   const mySeat=d25PopupSeat(),caster=room.d25Banner.seat,isMe=caster===mySeat,d=isMe?d25Of(mySeat):null,canUseNow=isMe&&d&&d.ready&&!d.used;
   const bannerKey=room.d25Banner.draw?.id||room.d25Banner.id||`${room.round}:${caster}`;
   if(lastSeenD25Round!==room.round||lastSeenD25Key!==bannerKey){lastSeenD25Round=room.round;lastSeenD25Key=bannerKey;d25BannerDismissed=false;try{sfx('skill')}catch(e){}if(!canUseNow)setTimeout(()=>{if(lastSeenD25Key===bannerKey&&!battleObservationActive())dismissD25Banner()},5000)}
   if(d25BannerDismissed)return'';
   const c=room.chars&&room.chars[caster],C=CHARS[c],art=imgK(c,undefined,room.hp[caster]),charSkills=C&&C.d25Skills||[{id:1,name:'崩滅之刃',type:'進攻型',desc:'對敵方造成15點直接傷害'},{id:2,name:'天命之泉',type:'輔助型',desc:'自身回復15點生命'}];
-  return presentBattlePopup(`<div id="pdModal" class="perfect-duel-modal combat-ultimate" role="dialog" aria-modal="true" aria-labelledby="pdTitle" onkeydown="d25DialogKey(event)" onclick="${canUseNow?'':'dismissD25Banner()'}"><div class="pd-content" onclick="event.stopPropagation()"><div class="ultimate-portrait"><img alt="${esc(C?C.n:'決鬥者')}" data-k="${art}" data-p="left" data-s="0" src="${charArtSrc(art,'left')}" onerror="imgFb(this)"><div class="ultimate-owner">${C?esc(C.n)+' · ':''}${esc(room.d25Banner.name)}</div></div><div class="ultimate-body"><button type="button" class="ultimate-close" aria-label="不發動絕技，關閉彈窗" onclick="dismissD25Banner()">×</button><div class="pd-sub">二十五之刻 · 25 / 25</div><h2 id="pdTitle" class="pd-title">完美決鬥</h2><div class="pd-desc"><b>${esc(room.d25Banner.name)}</b> 的二十五之刻剛好集滿25點。<br>${canUseNow?'選擇一項專屬絕技，立即發動。':'全場唯一的絕技資格已達成。'}</div>${canUseNow?`<div class="ultimate-options">${charSkills.map((sk,idx)=>c==='fsfu'&&canUseNow&&sk.id===1?fsfuSnipeUI(room,caster):`<button type="button" class="pd-btn" ${d25SkillAvailable(room,caster,sk.id||idx+1)?'':'disabled'} onclick="triggerD25(${sk.id||idx+1})"><span class="ultimate-type ${sk.type==='輔助型'?'support':''}">${esc(sk.type||(idx?'輔助型':'進攻型'))}</span><b>${esc(sk.name)}</b><span class="ultimate-effect">${battleEffectText(sk.desc,formatBattleSkillNumbers)}</span><span class="ultimate-activate">發動絕技 →</span></button>`).join('')}</div><div class="ultimate-footer"><button type="button" class="ultimate-skip" onclick="dismissD25Banner()">不發動絕技，直接出牌</button><span class="ultimate-note">絕技僅限於此彈窗出現時發動，關閉後出牌階段將無法再使用。</span></div>`:'<button type="button" class="pd-btn pd-enter" onclick="dismissD25Banner()">進入決鬥 →</button>'}</div></div></div>`,'ultimate');
+  return presentBattlePopup(`<div id="pdModal" class="perfect-duel-modal combat-ultimate" role="dialog" aria-modal="true" aria-labelledby="pdTitle" onkeydown="d25DialogKey(event)" onclick="${canUseNow?'':'dismissD25Banner()'}"><div class="pd-content" onclick="event.stopPropagation()"><div class="ultimate-portrait"><img alt="${esc(C?C.n:'決鬥者')}" data-k="${art}" data-p="left" data-s="0" src="${charArtSrc(art,'left')}" onerror="imgFb(this)"><div class="ultimate-owner">${C?esc(C.n)+' · ':''}${esc(room.d25Banner.name)}</div></div><div class="ultimate-body"><button type="button" class="ultimate-close" aria-label="不發動絕技，關閉彈窗" onclick="dismissD25Banner()">×</button><div class="pd-sub">二十五之刻 · 25 / 25</div><h2 id="pdTitle" class="pd-title">完美決鬥</h2><div class="pd-desc"><b>${esc(room.d25Banner.name)}</b> 的二十五之刻剛好集滿25點。<br>${canUseNow?'選擇一項專屬絕技，立即發動。':'全場唯一的絕技資格已達成。'}</div>${canUseNow?`<div class="ultimate-options">${charSkills.map((sk,idx)=>c==='fsfu'&&canUseNow&&sk.id===1&&trainingUltimateAllowed(room,caster,sk.id)?fsfuSnipeUI(room,caster):`<button type="button" class="pd-btn" ${d25SkillAvailable(room,caster,sk.id||idx+1)&&trainingUltimateAllowed(room,caster,sk.id||idx+1)?'':'disabled'} onclick="triggerD25(${sk.id||idx+1})"><span class="ultimate-type ${sk.type==='輔助型'?'support':''}">${esc(sk.type||(idx?'輔助型':'進攻型'))}</span><b>${esc(sk.name)}</b>${trainingRoom()?'':`<span class="ultimate-effect">${battleEffectText(sk.desc,formatBattleSkillNumbers)}</span>`}<span class="ultimate-activate">發動絕技 →</span></button>`).join('')}</div>${trainingRoom()?'<div class="ultimate-footer"><button type="button" class="ultimate-skip" onclick="returnToTrainingCamp()">退出訓練營</button></div>':'<div class="ultimate-footer"><button type="button" class="ultimate-skip" onclick="dismissD25Banner()">不發動絕技，直接出牌</button><span class="ultimate-note">絕技僅限於此彈窗出現時發動，關閉後出牌階段將無法再使用。</span></div>'}`:'<button type="button" class="pd-btn pd-enter" onclick="dismissD25Banner()">進入決鬥 →</button>'}</div></div></div>`,'ultimate');
 }
 function focusD25Dialog(){
   const modal=battleObservationActive()?null:battleConfirm?document.getElementById('battleConfirmModal'):mirrorPending()?document.getElementById('mirrorModal'):document.getElementById('pdModal');if(document.body)document.body.classList.toggle('d25-dialog-open',!!modal);
@@ -5365,7 +5366,7 @@ function activeBattlePopup(){
   if(valorantShopPending())return valorantShopVisible()?{kind:'shop',key:`${base}:shop:${room.valorantShop.id||room.valorantShop.round}`,title:'商店'}:null;
   if(mirrorPending())return{kind:'mirror',key:`${base}:mirror:${room.mirrorChoice.id}`,title:room.mirrorChoice.search?'鏡世界搜索':'鏡世界觀測'};
   if(battleConfirm)return{kind:'confirm',key:`${base}:confirm:${battleConfirm.id}`,title:battleConfirm.title};
-  const B=room.d25Banner;if(!B||B.round!==room.round||envSilent(room)||environmentTradePending())return null;
+  const B=room.d25Banner;if(!B||room.cfg.training&&!trainingD25Visible(room)||B.round!==room.round||envSilent(room)||environmentTradePending())return null;
   if(d25DrawPending())return{kind:'draw',key:`${base}:draw:${B.draw.id||'legacy'}`,title:'完美決鬥爭奪'};
   const id=B.draw?.id||B.id||`${room.round}:${B.seat}`;if(d25BannerDismissed&&lastSeenD25Round===room.round&&lastSeenD25Key===id)return null;
   return{kind:'ultimate',key:`${base}:ultimate:${id}`,title:'25絕技選擇'};
@@ -5458,7 +5459,7 @@ function combatStatusUI(i,member){
     const stackCount=count?`<strong class="status-stack-count" aria-hidden="true">${count}</strong>`:'';
     const summary=iconKey?`<summary aria-label="${esc(name)}">${statusIcon(iconKey)}${stackCount}</summary>`:`<summary><span class="status-item-label">${clearLabel}</span></summary>`;
     const detailName=iconKey?`<strong class="status-detail-name">${esc(name)}</strong>`:'';
-    return `<details class="status-item ${style||''}${iconClass}" data-effect-kind="${kind}" ${trainingHighlightedStatus(name)?'data-training-highlight':''}>${summary}<div class="status-description">${detailName}${battleEffectText(detail,value=>value)}</div></details>`;
+    return `<details class="status-item ${style||''}${iconClass}" data-effect-kind="${kind}"${room.cfg.training?` data-training-status="${esc(name)}"`:''}>${summary}<div class="status-description">${detailName}${battleEffectText(detail,value=>value)}</div></details>`;
   });
   return `<div class="status-items" aria-label="狀態與被動">${statuses.join('')||'<span class="status-empty">狀態正常</span>'}</div>`;
 }
@@ -5959,7 +5960,7 @@ function testEnvironment(){if(!canTestEnvironment(room))return;
 }
 const mirrorPending=(r=room)=>!!(r&&r.status==='playing'&&r.mirrorChoice&&r.mirrorChoice.round===r.round);
 const mirrorEventPool=r=>Object.keys(ENV_EVENTS).filter(id=>environmentEligible(r,id));
-function prepareMirror(r){if(r.cfg.warden)return r;if(envSilent(r)||r.mirrorRound===r.round||(r.round-(r.roundBase||1)+1)%3!==0)return r;
+function prepareMirror(r){if(r.cfg.warden||r.cfg.training&&trainingScoringInProgress(r))return r;if(envSilent(r)||r.mirrorRound===r.round||(r.round-(r.roundBase||1)+1)%3!==0)return r;
   const member=environmentMembers(r).find(m=>m.c==='yisang'&&!(m.st.sealT>0));if(!member)return r;
   const pool=mirrorEventPool(r),search=!!member.st.mirrorSearch,guided=trainingRoom(r);
   const options=guided?['quake','peace','mirrorResonance','assassin'].filter(id=>pool.includes(id)):search?pool:[];
@@ -6283,7 +6284,7 @@ function resolveBattle(rm0,mv,gs,sk,swaps,extra){if(wardenEndingPending(rm0))ret
   const vergBreak=(c,s0,previous,seat,where)=>{if(c!=='verg'||!(previous>0)||s0.shield>0||s0.vergEgo)return;s0.vergEgo=1;s0.vergEgoTurns=0;s0.shield=damageAmount(rm.cfg.hp*.2);s0.asuraStrong=(s0.asuraStrong||0)+3;log.push(`${nm(seat)} 的維吉里烏斯護盾首次破裂${where?'（'+where+'）':''}，進入【綻放EGO：血之洗禮】；獲得護盾 ${s0.shield} 及強壯×3`)};
   const tickVerg=(s0,seat)=>{if(!s0.vergEgo)return;s0.vergEgoTurns=(s0.vergEgoTurns||0)+1;if(s0.vergEgoTurns>=3){s0.vergEgoTurns=0;s0.shield=s0.vergShieldStack?(s0.shield||0)+5:5;s0.shieldPersistent=Math.min(s0.shieldPersistent||0,s0.shield);log.push(`${nm(seat)} 的【${s0.vergShieldStack?'血幕-極':'血之洗禮'}】每3回合${s0.vergShieldStack?'累加5點護盾':'護盾刷新為5點，不疊加'}（共${s0.shield}）`)}};
   const tickTimeUp=(s0,seat)=>{if(!(s0.timeUpTurns>0))return;s0.timeUpTurns--;if(!s0.timeUpTurns){s0.notExpecting=0;s0.expectation=3;log.push(`${nm(seat)} 的【時間到】結束，不再期待解除，恢復3層期待`)}};
-  const sanFx=(i,v)=>{if(v<=0)return v;if(rm.chars[i]==='verg'){const bonus=rnd([1,2,3]);log.push(`${nm(i)} 的維吉里烏斯威力加成 +${bonus}`);return v+bonus}if(!facOk(i))return v;const sn=sanAtStart(i);if(sn>=45){log.push(`${nm(i)} 理智達45，傷害+2`);return v+2}if(sn<=-45)return v;if(!sn)return v;
+  const sanFx=(i,v)=>{if(v<=0)return v;if(rm.chars[i]==='verg'){const bonus=rnd([1,2,3]);log.push(`${nm(i)} 的維吉里烏斯威力加成 +${bonus}`);return v+bonus}if(rm.cfg.training||!facOk(i))return v;const sn=sanAtStart(i);if(sn>=45){log.push(`${nm(i)} 理智達45，傷害+2`);return v+2}if(sn<=-45)return v;if(!sn)return v;
     if(Math.random()<(50+Math.abs(sn))/100){log.push(`${nm(i)} 的理智（${sn}）使傷害 ${sn>0?'+1':'-1'}`);return sn>0?v+1:Math.max(0,v-1)}return v};
   const ringMembers=arr=>environmentMembers({...rm0,hp:arr,st,team:tcl,chars:rm.chars}).map(m=>
     m.k<0?m:{...m,hp:rres[m.i]?.[m.k]??m.hp});
@@ -6429,7 +6430,7 @@ function resolveBattle(rm0,mv,gs,sk,swaps,extra){if(wardenEndingPending(rm0))ret
     log.push(`${nm(by)} 被【中指】施加復仇對象（玩家${side+1}方共用，${target.fingerRevenge[side]}/${cap}層）`);
     if(c!=='lkd'||!alive||arr[by]<=0)return;
     const b=calcBuffs(c,s0);let v=envAttack(rm,Math.max(0,Math.floor(2*prevMult(c,s0,'S')+1e-9)+b.strong-b.weak)),san=s0.san||0;
-    if(v>0){if(san>=45)v+=2;else if(san>-45&&san&&Math.random()<(50+Math.abs(san))/100)v=Math.max(0,v+(san>0?1:-1))}
+    if(v>0&&!rm.cfg.training){if(san>=45)v+=2;else if(san>-45&&san&&Math.random()<(50+Math.abs(san))/100)v=Math.max(0,v+(san>0?1:-1))}
     const profile=reserve?{c,s:s0,member}:null,n=takeOne(arr,by,v,seat,undefined,'payback',undefined,profile);
     log.push(`${nm(seat)} 的${reserve?'後備里卡多':''}【償還】對 ${nm(by)} 造成基礎2點傷害（實際${n}）`);
   };
@@ -7200,7 +7201,7 @@ const fxStart=damage.length,combatStart=combat.length,n=nut[t];const finish=()=>
     if(s0.sadTears===3&&!s0.sadPride){s0.sadTears=0;s0.sadNext=1;log.push(`${nm(i)} 消耗全部淚鋒，恢復虛弱1、移除淚鋒強壯；下一張牌點數+6，命中使敵方理智-20或追加3點固定傷害`)}
   });
   rm.pair.forEach(i=>{const card=mv[i];if(rm.chars[i]!=='moses'||!card)return;const color='SC'.includes(card[0])?'red':card[0]==='D'?'purple':card[0]==='H'?'white':null;if(color)addMosesSmoke(st[i],color,+submittedMv[i].slice(1),log,nm(i),'基本點數'+submittedMv[i].slice(1))});
-  if(!rm.cfg.warden&&!extra?.noD25)rm.pair.forEach(i=>{if(hp[i]<=0||!mv[i]||rm.cfg.training&&!trainingCanScore(rm,i))return;const d=d25List[i];if(d.bust||d.ready||d.used)return;const gain=mv[i][0]==='H'?(d25HeartGain[i]||0):d25Success[i]?+mv[i].slice(1):0;if(gain>0){d.val=tidyHp(d.val+gain);if(d.val===25){if(!d25Claimed){d25Candidates.push(i);log.push(`🌟【二十五之刻】${nm(i)} 累積 +${gain} 點，剛好集滿25點！`)}else log.push(`⏳【二十五之刻】${nm(i)} 累積 +${gain} 點（達到25點，但全場已有一位達成完美決鬥）`)}else if(d.val>25){d.bust=true;log.push(`💥【二十五之刻】${nm(i)} 累積 +${gain} 點，達到 ${d.val} 點（超過25點），爆牌崩壞！`)}else log.push(`⏳【二十五之刻】${nm(i)} 累積 +${gain} 點（目前 ${d.val} / 25 點）`)}});
+  if(!rm.cfg.warden&&!extra?.noD25)rm.pair.forEach(i=>{if(hp[i]<=0||!mv[i])return;const d=d25List[i];if(d.bust||d.ready||d.used)return;const gain=mv[i][0]==='H'?(d25HeartGain[i]||0):d25Success[i]?+mv[i].slice(1):0;if(gain>0){d.val=tidyHp(d.val+gain);if(d.val===25){if(!d25Claimed){d25Candidates.push(i);log.push(`🌟【二十五之刻】${nm(i)} 累積 +${gain} 點，剛好集滿25點！`)}else log.push(`⏳【二十五之刻】${nm(i)} 累積 +${gain} 點（達到25點，但全場已有一位達成完美決鬥）`)}else if(d.val>25){d.bust=true;log.push(`💥【二十五之刻】${nm(i)} 累積 +${gain} 點，達到 ${d.val} 點（超過25點），爆牌崩壞！`)}else log.push(`⏳【二十五之刻】${nm(i)} 累積 +${gain} 點（目前 ${d.val} / 25 點）`)}});
   rm.pair.forEach(i=>{if(!mv[i])return;if(rm.chars[i]==='sad'||extra?.forcedCards?.[i]&&st[i].noD&&mv[i][0]==='D'){st[i].noD=0;st[i].dDefFail=0;return}const suit=mv[i][0];if(suit==='D'){if(cntd[i]){st[i].dDefFail=0;}else{st[i].dDefFail=(st[i].dDefFail||0)+1;if(st[i].dDefFail>=2){st[i].noD=1;st[i].dDefFail=0;log.push(`🛡️【連續防守懲罰】${nm(i)} 連續兩回合出方塊且未反擊成功，第三回合無法出方塊牌！`);}else{log.push(`🛡️【防守警告】${nm(i)} 出方塊未反擊成功（連續 1 回合；若連續 2 回合未反擊成功，下回合將無法出方塊）`);}}}else{st[i].dDefFail=0;if(st[i].noD)st[i].noD=0;}});
   rm.pair.forEach(i=>{if(rm.chars[i]!=='rufo'||rufoUsed[i]||st[i].rufoReady)return;const task=st[i].rufoTasks||(st[i].rufoTasks={S:false,C:false,H:false,D:false}),quest=st[i].rufoQuest;
     if(quest){if(!rufoTaskEvents[i][quest])return;st[i].rufoReady=true;st[i].rufoQuest=null;st[i].rufoTasks={S:false,C:false,H:false,D:false};log.push(`${nm(i)} 完成追加任務【${rufoTaskSuit[quest]}】，重新解鎖【爆裂呈現】`);return}
@@ -7386,7 +7387,7 @@ const fxStart=damage.length,combatStart=combat.length,n=nut[t];const finish=()=>
     if(c==='albina'&&hits.includes(i))soundCues.push({seat:i,file:albinaAttackFile(rm0.st[i]),replaceAttack:true});
   });
   let nx={...rm,...(valorantEconomy?{valorantEconomy}:{}),cp,sLog:null,rdw:rdwN,team:nteam,act:nact,swapsLeft:nsw,chars:nchars,hp,st,hands:rm.teaflower?rm.hands:hands,up:rm.teaflower?rm.up:up,oc,deck,pend,round:rm.round+1,d25:d25List,d25Claimed,d25Banner:d25JustTriggered||(rm.d25Banner&&rm.d25Banner.round===rm.round+1?rm.d25Banner:null),
-    last:{round:rm.round,...(redrawDo===undefined?{}:{redraw:redrawDo}),pair:[...rm.pair],chars:[...rm0.chars],weapons:valorantWeaponSnapshot(rm0).map((g,i)=>Object.hasOwn(attackWeapons,i)?attackWeapons[i]:g),firefuSounds:firefuSoundSnapshot(rm0),soundCues,plays:rm.pair.filter(i=>mv[i]||bombPass[i]).map(i=>({i,card:bombPass[i]?'B0':mv[i],...(mv[i]!==submittedMv[i]?{originalCard:submittedMv[i]}:{}),eff:bombPass[i]?!!bombPassed[i]:!!effd[i],...(sunUsed[i]?{sunId:sunUsed[i]}:{}),...(P[i]?.s==='H'?{healTarget:P[i].healTarget}:{}),rank:P[i]?.r??0,...(P[i]?.gebura?{gebura:true}:{})})),...(Object.keys(valDodgeSun).length?{consumedSun:Object.values(valDodgeSun).flat()}:{}),hits:[...new Set(hits)],damage,combat,healing,log:log.length?log:['本回合沒有造成影響']}};
+    last:{round:rm.round,...(redrawDo===undefined?{}:{redraw:redrawDo}),...(rm.cfg.training?{trainingSlots:rm0.seats.map((_,i)=>rm0.hands[i].length)}:{}),pair:[...rm.pair],chars:[...rm0.chars],weapons:valorantWeaponSnapshot(rm0).map((g,i)=>Object.hasOwn(attackWeapons,i)?attackWeapons[i]:g),firefuSounds:firefuSoundSnapshot(rm0),soundCues,plays:rm.pair.filter(i=>mv[i]||bombPass[i]).map(i=>({i,card:bombPass[i]?'B0':mv[i],...(mv[i]!==submittedMv[i]?{originalCard:submittedMv[i]}:{}),eff:bombPass[i]?!!bombPassed[i]:!!effd[i],...(sunUsed[i]?{sunId:sunUsed[i]}:{}),...(P[i]?.s==='H'?{healTarget:P[i].healTarget}:{}),rank:P[i]?.r??0,...(P[i]?.gebura?{gebura:true}:{})})),...(Object.keys(valDodgeSun).length?{consumedSun:Object.values(valDodgeSun).flat()}:{}),hits:[...new Set(hits)],damage,combat,healing,log:log.length?log:['本回合沒有造成影響']}};
   if(!extra?.wardenLeg)initTeaflower(nx);
   if(extra?.wardenLeg)return {...nx,status:'playing',winner:null,round:rm.round};
   if(!extra?.wardenFinish){startWardenEnding(nx);if(wardenEndingPending(nx))return nx}
@@ -7494,7 +7495,7 @@ function expireTimeClocks(){
 function timeClockText(i){if(!room||room.hp[i]<=0||room.status!=='playing')return'';if(!room.pair.includes(i))return'⌛ 出戰時限5秒';if(combatActionLocked()||!timeCanPlay(room,i))return'⌛ 5秒死線・暫停';if(timeMoveDone(room,i))return'⌛ 已出牌・倒數停止';const C=room.timeClocks?.[i];return`⌛ 出牌剩餘 ${C?(Math.max(0,C.endsAt-d25Now())/1000).toFixed(1):'5.0'} 秒・逾時死亡`}
 function timeClockUI(i){return room.timeTargets?.includes(i)&&room.hp[i]>0&&room.status==='playing'?`<div class="time-death-clock" data-time-clock="${i}" role="timer">${timeClockText(i)}</div>`:''}
 function syncTimeClockUI(){document.querySelectorAll('[data-time-clock]').forEach(el=>el.textContent=timeClockText(+el.dataset.timeClock))}
-const save=r=>{prepareTrainingRound(r);return db.doc('rooms/'+code).set(syncDrunkSight(refreshTimeClocks(syncBattleHealth(syncWardenState(initTeaflower(r)))))).catch(()=>{busy=''})};
+const save=r=>db.doc('rooms/'+code).set(syncDrunkSight(refreshTimeClocks(syncBattleHealth(syncWardenState(initTeaflower(r.cfg.training?trainingRoomState(r):r)))))).catch(()=>{busy=''});
 // 回合中技能退回已提交的牌；暫時手牌只清除提交紀錄，仍留在原玩家手中。
 function returnBattleMoves(r,seat,log,originalPair=r.pair){const changed=originalPair.some((i,k)=>i!==r.pair[k]),writes=[];let returned=false;
   new Set([...originalPair,...r.pair]).forEach(i=>{const key=r.round+'_'+i;
@@ -7629,11 +7630,11 @@ function tick(){ // 房主負責結算、輪盤與逾時
     busy=key;save(resolve(room,mv,gs,sk,swapsOf(),{...auto,bombPass,teaCardIds}))}
   else{const next=finishReveal(room,late);if(next){busy=key;save(next)}}}
 function finishReveal(r,allowAuto){
-  const up={...r.up},guided=trainingRoom(r);
+  const up={...r.up},guided=r.cfg.training&&trainingRoom(r);
   for(const i of r.pend){
     const m=moves['v'+r.round+'_'+i],hid=subtractCards(r.hands[i],up[i]),need=hid.length-Math.max(0,r.oc[i]-up[i].length);
     let hide=null;
-    if(guided)hide=hid.slice(hid.length-need);
+    if(guided&&i!==trainingPractice.player)hide=hid.slice(hid.length-need);
     else if(drunkActive(r,i)&&drunkStacks(r.st[i])>=2)hide=hid.slice().sort(()=>Math.random()-.5).slice(0,need);
     if(!hide&&m&&Array.isArray(m.hide)&&m.hide.length===need&&containsCards(hid,m.hide))hide=m.hide;
     if(!hide){
@@ -7908,6 +7909,10 @@ function useD25(i,skillId,target){
   if(battleObservationActive())return;
   if(isoPending()||valorantShopPending()||mirrorPending()||envSilent(room)||d25DrawPending()||environmentTradePending()||!timeActionOpen(room,i))return;
   const r=JSON.parse(JSON.stringify(room)),d=r.d25?.[i];if(!d||!d.ready||d.used||!d25SkillAvailable(r,i,skillId)||r.chars[i]==='fsfu'&&skillId===1&&!fsfuSnipeTarget(r,i,target))return;
+  if(room.cfg.training){
+    if(!trainingUltimateAllowed(room,i,skillId))return;
+    noteTrainingUltimate(room,i,skillId);
+  }
   const lock=`u25_${r.round}_${i}`;busy=lock;
   try{
     d.ready=false;d.used=true;const pair=[...r.pair],clearsPlay=r.chars[i]==='fslu'&&skillId===1,result=applyD25Effect(r,i,skillId,false,target);
@@ -8001,7 +8006,7 @@ function tutorialActionUI(){
     ${previous?`<p class="tutorial-result" role="status">${previous.result}（${room.d25[0].val} / 25）</p>`:''}
     <h2 id="tutorialTitle" tabindex="-1">${lesson?`${step} / ${TUTORIAL_LESSONS.length} · ${lesson.title}`:'教學完成'}</h2>
     ${trainingCoachUI(lesson?`<p>${lesson.hint}</p>`:'<p>剛好 25 點可取得完美決鬥資格，並在下一回合選擇絕技。超過 25 點則會崩壞。</p>')}
-    ${lesson?'':'<div class="row"><button type="button" class="pri" onclick="leave()">回主選單</button><button type="button" onclick="startTutorial()">再練一次</button></div>'}
+    ${lesson?'':'<div class="row"><button type="button" class="pri" onclick="returnToTrainingCamp()">回訓練營</button><button type="button" onclick="startTutorial()">再練一次</button></div>'}
   </section>${lesson?playHandUI(0,room.hands[0],room.up[0],room.seats.map(seat=>seat.name)):''}`;
 }
 
@@ -8201,7 +8206,7 @@ function renderBattleApp(app,html){
   }
   previous.forEach(node=>node.remove());
 }
-function render(){syncCombatActionLock();syncTrainingAdvance();syncTrainingSpotlight();document.getElementById('forceNextRound').hidden=!canForceNextRound();document.getElementById('resetTestBattleButton').hidden=!canResetTestBattle(room)||combatActionLocked();syncReserveStatus();syncWardenRewrite();scheduleWardenJoint();syncWardenAudio();try{syncBgm()}catch(e){}
+function render(){document.body?.classList.toggle('training-active',!!(trainingRoom()||room?.cfg.tutorial));syncCombatActionLock();syncTrainingAdvance();syncTrainingSpotlight();document.getElementById('forceNextRound').hidden=!canForceNextRound();document.getElementById('resetTestBattleButton').hidden=!canResetTestBattle(room)||combatActionLocked();syncReserveStatus();syncWardenRewrite();scheduleWardenJoint();syncWardenAudio();try{syncBgm()}catch(e){}
   preloadBattleArt(room);
   syncWardenFinalFx();
   if(room?.cfg.warden){if(wardenIntroPending())preloadWardenStage(1);else if(room.st)preloadWardenStage(Math.min(3,wardenStage(room)+1))}
@@ -8229,7 +8234,7 @@ function render(){syncCombatActionLock();syncTrainingAdvance();syncTrainingSpotl
     if(!trainingCamp)updateLobbyOptions();
     return;
   }
-  const top=trainingRoom()?'<div class="combat-room-strip row"><button type="button" onclick="returnToTrainingCamp()">返回訓練營</button></div>':room?.cfg.effectPreview?'<div class="combat-room-strip row"><a href="tools/effects/">返回特效編輯器</a></div>':room?.cfg.tutorial?'<div class="combat-room-strip row"><button type="button" onclick="leave()">離開教學</button></div>':room?.cfg.warden?'':`<div class="combat-room-strip room-exit-available row"><span class="mut match-room-code">房間代碼 <b class="code">${esc(code)}</b></span></div>`;
+  const top=trainingRoom()||room?.cfg.tutorial?'<div class="combat-room-strip row"><button type="button" onclick="returnToTrainingCamp()">返回訓練營</button></div>':room?.cfg.effectPreview?'<div class="combat-room-strip row"><a href="tools/effects/">返回特效編輯器</a></div>':room?.cfg.warden?'':`<div class="combat-room-strip room-exit-available row"><span class="mut match-room-code">房間代碼 <b class="code">${esc(code)}</b></span></div>`;
   if(!room){
     const j=sortedJoins(),cfg=j[0]&&j[0].cfg,host=j[0]&&j[0].id===uid;
     if(!cfg){A.innerHTML=top+`<div class="box">找不到這個房間（或正在連線…）</div>`;return}
@@ -8243,6 +8248,12 @@ function render(){syncCombatActionLock();syncTrainingAdvance();syncTrainingSpotl
   if(room.status==='pick'){A.innerHTML=top+normalPickUI(rd());return}
   if(room.status==='ban'){A.innerHTML=top+banUI(rd());return}
   if(room.status==='draft'||room.status==='bossDraft'){A.innerHTML=top+draftUI(rd())+wardenDraftUI(rd());return}
+  if(trainingIntroActive()){
+    const s=trainingPractice.player,names=room.seats.map(p=>p.name);
+    const controls=valorantShopVisible()?valorantShopUI(s):playHandUI(s,room.hands[s],room.up[s],names);
+    renderBattleApp(A,top+arena(trainingPracticeUI()+`<div class="training-opening-controls" inert>${controls}</div>`));
+    return;
+  }
   if(isoPending()&&!battleObservationActive()){A.innerHTML=top+(trainingRoom()?trainingPracticeUI():'')+(room.phase==='isoTarget'?`<div class="battle-stage-panel">${popupEyeUI()}${isoDuelUI(rd())}</div>`:isoDuelUI(rd()));flushCombatFx();flushHealingFx();flushDamageFx();return}
   if(valorantShopVisible()&&!battleObservationActive()){
     const shop=`<div class="battle-stage-panel">${popupEyeUI()}${valorantShopUI(rd())}</div>`;

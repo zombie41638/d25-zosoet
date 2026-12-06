@@ -2340,7 +2340,7 @@ body.warden-battle{--game-view-width:none}
   padding:var(--toolbar-padding) var(--toolbar-right) var(--toolbar-padding) max(var(--toolbar-gutter),env(safe-area-inset-left));
   color:#eee7d9;font:500 12px/1.4 system-ui,sans-serif;
 }
-#gameSettings>summary,#gameRoomExit{
+#gameSettings>summary,#gameRoomExit,#trainingExit{
   display:grid;place-items:center;box-sizing:border-box;flex:none;
   width:42px;height:var(--toolbar-button-height);min-height:var(--toolbar-button-height);
   margin:0;padding:0;font:600 12px/1 system-ui,sans-serif;white-space:nowrap;
@@ -2348,6 +2348,9 @@ body.warden-battle{--game-view-width:none}
   box-shadow:none;
 }
 #gameRoomExit{display:none}
+#trainingExit{display:none;width:auto;padding-inline:9px}
+body.training-active #trainingExit{display:grid}
+body.training-active #gameTopbar{position:sticky;top:env(safe-area-inset-top);z-index:100100}
 body:has(#app .room-exit-available:not([inert] *)) #gameRoomExit{display:grid}
 #gameRoomExit:hover:not(:disabled){transform:none;border-color:#b8a16c}
 #gameSettings>summary::-webkit-details-marker{display:none}
@@ -2467,7 +2470,6 @@ img[data-p="left"]:is([src$="_right-shared.webp"],[src$="_right-shared-card.webp
 .training-catalog-heading h2{margin:0 auto 0 0;font-size:18px}
 .training-catalog-heading label{font-size:12px}
 .training-catalog-heading input[type="search"]{width:min(180px,100%);min-height:34px;background:#111a15;border-color:#586955}
-.training-faction h3{margin:14px 0 6px;font-size:14px;color:#c9ad77}
 .training-camp .draft-option[hidden]{display:none}
 .training-practice{
   padding:10px 12px;margin:4px 0 8px;border:1px solid #51594a;border-radius:8px;background:#1a261e;color:#e8e9dc;
@@ -2493,16 +2495,19 @@ img[data-p="left"]:is([src$="_right-shared.webp"],[src$="_right-shared-card.webp
 .training-coach-message{min-width:0}
 .training-coach-name{display:block;color:#ffdc78;font-size:12px}
 .training-coach-message p{margin:0;font-size:13px;line-height:1.5}
+.training-opening-topic{color:#ffdc78}
+.training-feature-focus>summary{outline:1px solid #ffd952;outline-offset:2px}
+.training-opening-controls{opacity:.8}
+.training-situations{font-size:13px}
+.training-situations>summary{color:#ded1ae}
+.training-outcome{border-left:2px solid #ffd952;padding-left:8px;margin:4px 0;color:#ffdf86}
+.combat-shell:has([data-training-outcome="slots"]) :is(.fighter-cards,.hand-heading),
+.combat-shell:has([data-training-outcome="status"]):not(:has(.training-observed-status)) .fighter.mine .status-items,
+.combat-shell .training-observed-status,
+.combat-shell:has([data-training-outcome="ultimate"]) .fighter.mine .fighter-info{
+  outline:2px solid #ffd952;outline-offset:2px;border-radius:4px
+}
 #trainingSpotlight{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:40000}
 .training-spotlight-dim{fill:#070b08;fill-opacity:.43}
 .training-spotlight-line,.training-spotlight-ring{fill:none;stroke:#ffd952;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}
 .training-spotlight-ring{filter:drop-shadow(0 0 3px #ffce4e)}
-
-.status-item[data-training-highlight] > summary {
-  outline: 2px solid #eac575;
-  outline-offset: 2px;
-}
-.training-practice .training-rules,
-.training-practice .training-recap {
-  margin: .5rem 0;
-}
