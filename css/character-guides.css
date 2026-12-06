@@ -193,3 +193,19 @@
   line-height:1.65;
   line-break:strict;
 }
+
+.limbus-sanity-card{margin-block-end:14px}
+.limbus-sanity-guide{
+  display:grid;
+  grid-template-columns:repeat(auto-fit,minmax(min(100%,15rem),1fr));
+  gap:12px 20px;
+  max-width:75rem;
+  line-height:1.55;
+}
+.limbus-sanity-guide h4{
+  margin:0 0 6px;
+  font-size:14px;
+  color:var(--ink,var(--fg));
+}
+.limbus-sanity-guide ul{margin:0;padding-inline-start:1.25em;font-size:13px}
+.limbus-sanity-guide li+li{margin-top:4px}

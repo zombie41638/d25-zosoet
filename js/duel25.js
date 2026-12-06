@@ -856,6 +856,31 @@ function battleSunCards(r,i){
   const cards=isHost||test?hostSunCards[i]:r.seats[i].id===uid?privateSunCards:null;
   return (cards||[]).filter(c=>c.expires>=r.round);
 }
+const corrosionActive=(r,i)=>!envSilent(r)&&CHARS[r?.chars?.[i]]?.f==='bus'&&r.chars[i]!=='verg'&&(r.st[i].san||0)<=-45;
+function corrosionCanPlay(r,i){
+  return r?.status==='playing'&&r.phase==='play'&&r.pair.includes(i)&&r.hp[i]>0&&corrosionActive(r,i)&&
+    !r.st[i].stun&&!kiraCardLocked(r,i)&&!testDummyAt(r,i)&&timeActionOpen(r,i);
+}
+function pickCorrosionMove(r,i){
+  const forced=onlyBlockedCards(r,i);
+  const hand=(r.hands[i]||[]).filter(card=>forced||!cardSelectionBlocked(r,i,card));
+  const marker={corrosion:true,...(forced?{forcedCorrosion:true}:{})};
+  if(r.cfg.warden&&i===1){
+    if(!hand.length)return null;
+    const cards=wardenTargets(r).map(target=>({target,card:hand.splice(Math.floor(Math.random()*hand.length),1)[0]||null}));
+    return cards[0]?.card?{move:{card:cards[0].card,cards,...marker}}:null;
+  }
+  const temporary=battleSunCards(r,i).filter(({card})=>forced||!cardSelectionBlocked(r,i,card,true));
+  const pick=rnd([...hand.map(card=>({card})),...temporary]);
+  if(!pick)return null;
+  return pick.id?{move:{hidden:true,...marker},privateCard:pick}:{move:{card:pick.card,...marker}};
+}
+function playCorrosionCard(){
+  const i=rd();
+  if(!corrosionCanPlay(room,i)||battleObservationActive()||isoPending()||valorantShopPending()||mirrorPending()||
+    environmentTradePending()||d25DrawPending()||moves[room.round+'_'+i])return;
+  db.doc(`rooms/${code}/moves/${room.round}_${i}`).set({corrosionPick:true});
+}
 function onlyBlockedCards(r,i){
   const hand=r.hands[i],temporary=battleSunCards(r,i);
   return hand.length+temporary.length>0&&hand.every(card=>cardSelectionBlocked(r,i,card))&&
@@ -2004,15 +2029,16 @@ function collectWardenMoves(r,late){
       mv[i]=i===1?autoWardenCards(r,wardenTargets(r),extra):autoBattleCard(r,i,extra);
       continue;
     }
+    if(m.corrosion&&m.forcedCorrosion)extra.forcedCards[i]=true;
     if(m.purify){if(!wardenPurifyValid(r,i,m))return null;extra.wardenPurifies[i]={...m.purify};mv[i]=null;continue}
     if(m.revive){if(!wardenReviveValid(r,i,m))return null;extra.wardenRevives[i]={...m.revive};mv[i]=null;continue}
     if(m.redraw){if(wardenForcedExit(r))return null;extra.redraws[i]=true;continue}
     if(m.rep&&i!==1){sk[i]=true;continue}
-    if(i===1){const targets=wardenTargets(r);if(!wardenCardSubmissionValid(r,targets,m.cards))return null;if(!wardenSpendValid(r,m.saveSpend??0))return null;extra.wardenSaveSpend=m.saveSpend??0;mv[i]=m.cards.map(x=>({...x}));continue}
+    if(i===1){const targets=wardenTargets(r);if(!extra.forcedCards[i]&&!wardenCardSubmissionValid(r,targets,m.cards))return null;if(!wardenSpendValid(r,m.saveSpend??0))return null;extra.wardenSaveSpend=m.saveSpend??0;mv[i]=m.cards.map(x=>({...x}));continue}
     const privateMove=m.hidden&&hostPrivateMoves[r.round+'_'+i],sun=privateMove&&(hostSunCards[i]||[]).find(x=>x.id===privateMove.id&&x.card===privateMove.card&&x.expires>=r.round),action=privateMove||m;
     if(m.hidden&&!sun)return null;
     if(!wardenHeartValid(r,i,action.card,action.target)||!wardenCandleTargetValid(r,i,action.card,action.candleTarget))return null;
-    if(cardPlayBlocked(r,i,action.card,!!sun)||!sun&&!containsCards(r.hands[i],[action.card])||diamondBanned(r,i)&&action.card?.[0]==='D')return null;
+    if(!extra.forcedCards[i]&&(cardPlayBlocked(r,i,action.card,!!sun)||diamondBanned(r,i)&&action.card?.[0]==='D')||!sun&&!containsCards(r.hands[i],[action.card]))return null;
     mv[i]=action.card;sk[i]=submittedCardSkill(r,i,action);
     (extra.teaCardIds=extra.teaCardIds||{})[i]=action.teaCardId;extra.visibility[i]=action.visible;if(sun)extra.sunUsed[i]=sun.id;
     if(action.card[0]==='H'&&action.target!==undefined)extra.wardenHeartTargets[i]=action.target;if(action.candleTarget)extra.wardenCandleTargets[i]=action.candleTarget;
@@ -2974,6 +3000,56 @@ function startCustomCombatArt(event,scene,source,target,showDefault){
   art.onerror=fallback;
   scene.timer=setTimeout(fallback,3500);
   art.src=profile.art;
+}
+function initGameSettings(){
+  const settings=document.getElementById('gameSettings');
+  if(!settings)return;
+  document.addEventListener('pointerdown',event=>{
+    if(settings.open&&!settings.contains(event.target))settings.open=false;
+  });
+  settings.addEventListener('keydown',event=>{
+    if(event.key!=='Escape'||!settings.open)return;
+    event.preventDefault();
+    settings.open=false;
+    settings.querySelector('summary').focus();
+  });
+}
+const fullscreenElement=()=>document.fullscreenElement||document.webkitFullscreenElement;
+function syncMobileFullscreen(){
+  const button=document.getElementById('mobileFullscreenToggle');
+  if(!button)return;
+  const active=!!fullscreenElement();
+  button.setAttribute('aria-pressed',String(active));
+  button.textContent=active?'退出全螢幕':'全螢幕';
+}
+function showMobileFullscreenHelp(){
+  const appleMobile='standalone' in navigator;
+  const message=appleMobile
+    ?'可在 Safari 點「分享」→「加入主畫面」。若有「以網頁 App 開啟」選項，請開啟，再從主畫面啟動遊戲。'
+    :'此瀏覽器目前無法切換全螢幕。如果你是從其他 App 開啟遊戲，請改用手機瀏覽器直接開啟。';
+  const dialog=document.getElementById('mobileFullscreenHelp');
+  if(typeof dialog?.showModal!=='function'){window.alert(message);return;}
+  document.getElementById('mobileFullscreenMessage').textContent=message;
+  if(!dialog.open)dialog.showModal();
+}
+async function toggleMobileFullscreen(){
+  const active=!!fullscreenElement();
+  const target=active?document:document.documentElement;
+  const toggle=active?(target.exitFullscreen||target.webkitExitFullscreen)
+    :(target.requestFullscreen||target.webkitRequestFullscreen);
+  if(!toggle){showMobileFullscreenHelp();return;}
+  try{
+    if(!active&&target.requestFullscreen)await target.requestFullscreen({navigationUI:'hide'});
+    else await toggle.call(target);
+    syncMobileFullscreen();
+    const settings=document.getElementById('gameSettings');
+    if(settings?.open){
+      settings.open=false;
+      settings.querySelector('summary').focus();
+    }
+  }catch{
+    showMobileFullscreenHelp();
+  }
 }
 const COMBAT_MOTION_KEY='d25-light-combat';
 const systemReducedMotion=window.matchMedia?.('(prefers-reduced-motion: reduce)');
@@ -4992,14 +5068,14 @@ function clock25UI(seat){
     tip = `【二十五之刻】目前 ${val} 點。\n全場已由其他玩家達成完美決鬥，本局無法再達成。`;
   }
   if(envSilent(room)){statusText='暫停';tip+='\n沉默：本回合不累積點數，不能發動絕技。'}
-  const C=CHARS[room.chars&&room.chars[seat]],name=C?C.n:room.seats[seat].name;
+  const name=room.seats[seat].name;
   const watching=room.status==='playing'&&room.pair&&!room.pair.includes(seat);
   const role=room.hp[seat]<=0?'倒下':watching?'旁觀':'';
-  return`<div class="clock25-row player-${seat+1} ${stateClass}" data-clock-seat="${seat}" title="${esc(tip)}">${environmentClockFxUI(seat)}<div class="clock25-identity"><b>P${seat+1}</b><span class="clock25-name">${esc(name)}</span>${role?`<small>${role}</small>`:''}</div><div class="clock25-meter" role="progressbar" aria-label="${esc(`P${seat+1} ${name} 的二十五之刻`)}" aria-valuemin="0" aria-valuemax="25" aria-valuenow="${Math.min(25,Math.max(0,val))}" aria-valuetext="${esc(`${val} / 25${statusText?'，'+statusText:''}`)}"><i class="clock25-progress" style="width:${pct}%"></i><span class="clock25-ticks" aria-hidden="true">${[20,40,60,80].map(n=>`<i style="left:${n}%"></i>`).join('')}</span></div><div class="clock25-readout"><strong>${val}<small> / 25</small></strong>${statusText?`<span>${statusText}</span>`:''}</div></div>`;
+  return`<div class="clock25-row player-${seat+1} ${stateClass}" data-clock-seat="${seat}" title="${esc(tip)}">${environmentClockFxUI(seat)}<div class="clock25-identity"><span class="clock25-name">${esc(name)}</span>${role?`<small>${role}</small>`:''}</div><div class="clock25-meter" role="progressbar" aria-label="${esc(`${name} 的二十五之刻`)}" aria-valuemin="0" aria-valuemax="25" aria-valuenow="${Math.min(25,Math.max(0,val))}" aria-valuetext="${esc(`${val} / 25${statusText?'，'+statusText:''}`)}"><i class="clock25-progress" style="width:${pct}%"></i><span class="clock25-ticks" aria-hidden="true">${[20,40,60,80].map(n=>`<i style="left:${n}%"></i>`).join('')}</span></div><div class="clock25-readout"><strong>${val}<small> / 25</small></strong>${statusText?`<span>${statusText}</span>`:''}</div></div>`;
 }
 function clock25PanelUI(){
   if(!room||!room.seats)return'';
-  return`<section class="clock25-panel" aria-label="全場二十五之刻"><div class="clock25-title"><span>二十五之刻${envSilent(room)?' · 暫停':''}</span><small>25</small></div><div class="clock25-rows">${room.seats.map((_,i)=>clock25UI(i)).join('')}</div></section>`;
+  return`<section class="clock25-panel" aria-label="全場二十五之刻"><div class="clock25-title"><span class="clock25-title-label">二十五之刻${envSilent(room)?' · 暫停':''}</span><small>25</small></div><div class="clock25-rows">${room.seats.map((_,i)=>clock25UI(i)).join('')}</div></section>`;
 }
 
 function sanityBadgeUI(i,member){
@@ -5041,11 +5117,12 @@ function wardenFighter(i,pos,fallen=false){
 }
 function wardenArena(act,fakeVictory=false){
   const L=room.last,viewer=rd(),phase=fakeVictory||room.status==='over'?'對戰結束':wardenEndingPending()?'最終交鋒':room.phase==='reveal'?'公開暗牌':room.phase==='answer'?'問答中':'出牌階段';
-  const slot=(i,target)=>{const m=room.status==='playing'&&room.phase==='play'&&moves[room.round+'_'+i],old=L?.plays.find(p=>p.i===i&&(i!==1||p.target===target)),submitted=wardenSubmitted(room,i,viewer),selected=wardenSelected(room,i,viewer),hidden=old?.card&&!drunkCanSee(room,viewer,i,true),face=submitted||selected||(!m&&!hidden?old:null),joint=submitted?wardenPreviewJoint(i,submitted.card):selected?0:old?.joint||0;
+  const slot=(i,target)=>{const m=room.status==='playing'&&room.phase==='play'&&moves[room.round+'_'+i],old=L?.plays.find(p=>p.i===i&&(i!==1||p.target===target)),submitted=wardenSubmitted(room,i,viewer),selected=wardenSelected(room,i,viewer),hidden=old?.card&&!drunkCanSee(room,viewer,i,true),face=m&&viewer===i&&corrosionActive(room,i)?null:submitted||selected||(!m&&!hidden?old:null),joint=submitted?wardenPreviewJoint(i,submitted.card):selected?0:old?.joint||0;
     if(i===1&&(old?.judgment||wardenJudgmentArmed()&&m))return `<div class="clash-slot" data-clash-seat="${i}" data-clash-target="${target}"><div class="pc warden-cross-card"><img src="${esc(WARDEN_JUDGMENT.cross)}" alt="金光十字架"></div><small>特殊攻擊</small></div>`;
-    return `<div class="clash-slot" data-clash-seat="${i}" data-clash-target="${target}">${face?.card?`<div class="pc ${selected?'selecting':old?.eff&&!m?'glow':'old'} ${RED[face.card[0]]?'r':''}">${cardFace(face.card)}${joint?'<b class="warden-joint-bonus">＋3</b>':''}</div>`:m?'<div class="pc back" aria-label="已出牌，尚未揭曉">🂠</div>':hidden?'<div class="pc back" aria-label="牌面隱藏">🂠</div>':'<div class="pc empty">—</div>'}<small class="${selected?'selection-label':''}">${m?'已提交':selected?'選牌中':old?.card?(old.gebura?'特殊攻擊':'上回合'):'等待出牌'}${face?.candleTarget?' → 刑罰之燭台':face?.target!==undefined?' → '+esc(room.seats[face.target].name):''}</small></div>`};
+    const label=m?'已提交':selected?'選牌中':old?.card?(old.gebura?'特殊攻擊':'上回合'):'';
+    return `<div class="clash-slot" data-clash-seat="${i}" data-clash-target="${target}">${face?.card?`<div class="pc ${selected?'selecting':old?.eff&&!m?'glow':'old'} ${RED[face.card[0]]?'r':''}">${cardFace(face.card)}${joint?'<b class="warden-joint-bonus">＋3</b>':''}</div>`:m?'<div class="pc back" aria-label="已出牌，尚未揭曉">🂠</div>':hidden?'<div class="pc back" aria-label="牌面隱藏">🂠</div>':'<div class="pc empty"><span>等待出牌</span></div>'}${label?`<small class="${selected?'selection-label':''}">${label}${face?.candleTarget?' → 刑罰之燭台':face?.target!==undefined?' → '+esc(room.seats[face.target].name):''}</small>`:''}</div>`};
   const notes=[...(room.sLog||[]),...(L?.log||[])];
-  return `<main class="combat-shell warden-shell" style="background-image:linear-gradient(#0b131a66,#0b131aa8),url('${WARDEN_STAGES[wardenVisualStage(room)].bg}')"><section class="warden-stage"><div class="warden-round"><span>回合 ${String(shownRound()).padStart(2,'0')} · ${phase}</span><button onclick="leave()" aria-label="離開房間">離開</button></div><div class="warden-allies">${wardenFighter(0,'left')}${wardenFighter(2,'left')}</div><div class="warden-clashes">${[0,2].map(i=>`<div class="warden-clash ${room.hp[i]<=0?'inactive':''}"><span class="warden-clash-name">${esc(room.seats[i].name)}</span><div class="battle-mid">${slot(i,1)}<span class="versus">VS</span>${slot(1,i)}</div></div>`).join('')}</div>${wardenFighter(1,'right',fakeVictory)}</section><div class="combat-actions"><div class="act">${act||''}</div></div>${notes.length?`<details class="warden-record"><summary>戰鬥紀錄</summary><div>${notes.map(x=>`<p>${battleEffectText(x)}</p>`).join('')}</div></details>`:''}</main>${!fakeVictory&&battleConfirm?battleConfirmUI():''}`;
+  return `<main class="combat-shell warden-shell" style="background-image:linear-gradient(#0b131a66,#0b131aa8),url('${WARDEN_STAGES[wardenVisualStage(room)].bg}')"><section class="warden-stage"><div class="warden-round room-exit-available"><span>回合 ${String(shownRound()).padStart(2,'0')} · ${phase}</span></div><div class="warden-allies">${wardenFighter(0,'left')}${wardenFighter(2,'left')}</div><div class="warden-clashes">${[0,2].map(i=>`<div class="warden-clash ${room.hp[i]<=0?'inactive':''}"><span class="warden-clash-name">${esc(room.seats[i].name)}</span><div class="battle-mid">${slot(i,1)}<span class="versus">VS</span>${slot(1,i)}</div></div>`).join('')}</div>${wardenFighter(1,'right',fakeVictory)}</section><div class="combat-actions"><div class="act">${act||''}</div></div>${notes.length?`<details class="warden-record"><summary>戰鬥紀錄</summary><div>${notes.map(x=>`<p>${battleEffectText(x)}</p>`).join('')}</div></details>`:''}</main>${!fakeVictory&&battleConfirm?battleConfirmUI():''}`;
 }
 function wardenHandUI(s,mine,up){
   const targets=wardenTargets(room),chosen=targets.map((target,k)=>wardenSelections[k]),ready=chosen.filter(x=>x?.card).length===wardenCardCount(room,targets);
@@ -5059,17 +5136,17 @@ const phase=room.status!=='playing'?(room.cfg.tutorial?'教學完成':'對戰結
   const mode=battleModeName(room.cfg),round=room.cfg.tutorial?Math.min(shownRound(),TUTORIAL_LESSONS.length):shownRound();
   const slot=(i,sideIndex)=>{
     const m=room.phase==='play'&&room.status==='playing'&&moves[room.round+'_'+i],oldSeat=lastPair&&lastPair[sideIndex]!==undefined?lastPair[sideIndex]:i,lc=L&&L.plays.find(p=>p.i===oldSeat);
-    const label=m?'已出牌':lc&&lc.card?'上一回合':'等待出牌';
+    const label=m?'已出牌':lc&&lc.card?'上一回合':'';
     const hiddenLast=lc&&lc.card&&!drunkCanSee(room,viewer,oldSeat,true);
     const face=m?'<div class="pc back" aria-label="已出牌，尚未揭曉">25</div>':hiddenLast?'<div class="pc back" aria-label="牌面隱藏">🂠</div>':lc&&lc.card?`<div class="pc ${lc.eff?'glow':'old'} ${RED[lc.card[0]]?'r':''}" title="${esc(room.seats[oldSeat].name)} 上回合：${cs(lc.card)}${lc.eff?'，效果已發動':'，效果未發動'}">${cardFace(lc.card)}</div>`:'<div class="pc empty"><span>等待出牌</span></div>';
-    return`<div class="clash-slot">${face}<small>${label}</small></div>`;
+    return`<div class="clash-slot">${face}${label?`<small>${label}</small>`:''}</div>`;
   };
   const side=(i,pos)=>{
     const k=room.chars[i],C=CHARS[k],hp=Math.max(0,room.hp[i]),maximum=maxHp(i),shield=room.st[i].shield||0;
     const publicCards=visibleHandUI(i),hiddenSlots=Math.max(0,(room.hands[i]?.length||0)-(room.up[i]?.length||0));
     const cardBacks=hiddenSlots?`<span class="hidden-card-slots" role="img" aria-label="暗牌 ${hiddenSlots} 張">${'<i class="hidden-card-back" aria-hidden="true"></i>'.repeat(hiddenSlots)}</span>`:'';
     const role=room.cfg.boss?bossRole(room.cfg,i):i===viewer?'你':'對手';
-    return`<section class="fighter ${hp<=0?'dead':''} ${i===viewer?'mine':'enemy'}"><div class="fighter-label"><span class="fighter-seat">玩家 ${String(i+1).padStart(2,'0')}</span><span class="fighter-player-name">${esc(room.seats[i].name)}</span><span class="fighter-role">${role}</span></div><div data-damage-target="${i}:${room.team?room.act[i]:-1}" class="art-wrap ${room.team?'v3':''} ${pos}" ondragover="event.preventDefault()" ondrop="dropSw(event,${i})">${resv(i,pos)}<div class="portrait-frame"><img class="fighter-art ${pos}" alt="${esc(C?C.n:'木人樁')}" ${canCancel(i)?`onclick="cancelSw(${i})" title="點擊取消換人"`:''} data-k="${imgK(k,room.st[i],hp)}" data-p="${pos}" data-s="0" data-portrait-src="${charArtSrc(imgK(k,room.st[i],hp),pos)}" onerror="imgFb(this)"></div>${d25AuraUI(i)}${environmentTargetFxUI(i,room.team?room.act[i]:-1)}</div><div class="fighter-info"><div class="fighter-identity"><div><div class="fighter-name-with-sanity"><div class="fighter-name">${C?esc(C.n):'決鬥者'}</div>${sanityBadgeUI(i)}</div><span class="fighter-owner">${esc(room.seats[i].name)}${i===viewer?'（你）':''}</span></div><span class="fighter-faction">${C?FAC[C.f]:''}</span></div><div class="vital-row" role="group" aria-label="生命"><div class="fighter-hp" data-hptext="${i}">${hp} / ${maximum}</div></div>${healthBarUI(i,true)}${timeClockUI(i)}${shield?`<div class="shield-readout" role="group" aria-label="護盾"><strong>${shield}</strong><div class="shield-meter"><i style="width:${Math.min(100,shield/maximum*100)}%"></i></div></div>`:''}${cpBar(i)}${combatStatusUI(i)}${teamInfo(i)}<div class="fighter-cards"><span>明牌</span>${publicCards||'<span>—</span>'}${cardBacks}</div></div></section>`;
+    return`<section class="fighter ${hp<=0?'dead':''} ${i===viewer?'mine':'enemy'}"><div class="fighter-label"><span class="fighter-seat">玩家 ${String(i+1).padStart(2,'0')}</span><span class="fighter-player-name">${esc(room.seats[i].name)}</span><span class="fighter-role">${role}</span></div><div data-damage-target="${i}:${room.team?room.act[i]:-1}" class="art-wrap ${room.team?'v3':''} ${pos}" ondragover="event.preventDefault()" ondrop="dropSw(event,${i})">${resv(i,pos)}<div class="portrait-frame"><img class="fighter-art ${pos}" alt="${esc(C?C.n:'木人樁')}" ${canCancel(i)?`onclick="cancelSw(${i})" title="點擊取消換人"`:''} data-k="${imgK(k,room.st[i],hp)}" data-p="${pos}" data-s="0" data-portrait-src="${charArtSrc(imgK(k,room.st[i],hp),pos)}" onerror="imgFb(this)"></div>${d25AuraUI(i)}${environmentTargetFxUI(i,room.team?room.act[i]:-1)}</div><div class="fighter-info"><div class="fighter-identity"><div><div class="fighter-name-with-sanity"><div class="fighter-name">${C?esc(C.n):'決鬥者'}</div>${sanityBadgeUI(i)}</div><span class="fighter-owner">${esc(room.seats[i].name)}${i===viewer?'（你）':''}</span></div><span class="fighter-faction">${C?FAC[C.f]:''}</span></div><div class="vital-row" role="group" aria-label="生命"><div class="fighter-hp" data-hptext="${i}">${hp} / ${maximum}</div></div>${healthBarUI(i,true)}${timeClockUI(i)}${shield?`<div class="shield-readout" role="group" aria-label="護盾"><strong>${shield}</strong><div class="shield-meter"><i style="width:${Math.min(100,shield/maximum*100)}%"></i></div></div>`:''}${cpBar(i)}${combatStatusUI(i)}${teamInfo(i)}<div class="fighter-cards" aria-label="手牌概況">${publicCards}${cardBacks}</div></div></section>`;
   };
   const notes=[...(room.sLog||[]),...(room.spin&&room.status==='playing'?[`${room.seats[room.spin.t].name} 的輪盤選中 ${room.seats[room.spin.pick].name}`]:[]),...(L?L.log:[])];
   const firstNote=notes[0]?.replace(/〔([^〔〕]+)〕/g,'$1')||'';
@@ -5636,7 +5713,7 @@ function startBattle(rm){hostSunCards={};hostPrivateMoves={};hostSunRequests={};
   if(cfg.boss)team.forEach((t,i)=>{if(i!==1)t[act0[i]].st.challenger=1});
   return beginRound(initWarden(initXichn(initMiddleFinger(initLucio({status:'playing',battleBgm:rnd(BATTLE_BGM),cfg,seats,env:newEnvironment(seats.length),oc:Object.fromEntries(seats.map((_,i)=>[i,cfg.open+(cfg.warden&&i===1?3:0)])),chars:team.map((t,i)=>t[act0[i]].c),st:team.map((t,i)=>JSON.parse(JSON.stringify(t[act0[i]].st))),cp:seats.map(()=>0),hp:seats.map((_,i)=>team[i][act0[i]].c===TEST_DUMMY&&soloTestRoom(rm)?100:Math.ceil(cfg.hp*(team[i][act0[i]].c==='warden'?WARDEN_STAGES[1].factor:team[i][act0[i]].c==='san'?1.2:1)*(bossHealthFactor(cfg,i)))),d25:seats.map(()=>({val:0,bust:false,ready:false,used:false})),d25Claimed:false,d25Banner:null,hands,up,deck,round:rm.round,roundBase:rm.roundBase,turn:0,last:null,winner:null,team,act:act0,swapsLeft:seats.map(()=>2),rdw:seats.map(()=>0),draft:rm.draft})))))}
 Object.values(CHARS).forEach(c=>{if(!c.f)c.f='bus'});const FAC={bus:'Limbus',pvz:'PVZ',trails:'軌跡',valorant:'Valorant',test:'測試'};
-const FACD={valorant:'第一回合經濟500（離索在三人模式旁觀時不獲得經濟）；商店僅顯示給出戰角色屬於Valorant的玩家。單方面攻擊或反擊成功，下回合1000；互相攻擊或雙方補血800；被斷補或單方面攻擊400，連續時每回合+200，最高1000，其他結果重置連續計數。未符合上述條件時為基本經濟500。每回合先進商店，確認後才發動任何回合開始效果。沒有槍時獲得制式手槍（虛弱2），同時只能裝備一把，新槍覆蓋舊槍。受到黑桃、梅花、方塊傷害時失去槍械；槍護盾保留一次受擊的槍。多次觸發各自計算強壯、虛弱、守護與易損；對方反擊只發動一次。',bus:'理智值 -45～45（初始0）。出牌點數比對方大+5、小-5；反擊成功+10、被反擊-10；擊殺敵人+15；瓦倫希娜／盧西奧拼點勝利+15（取代比點數）；天殺不增減。一般正理智時有(50+理智)%機率攻擊傷害+1；一般負理智時有(50+|理智|)%機率傷害-1。理智45時傷害固定+2；理智-45時進入侵蝕並由系統隨機出牌：黑牌70%反噬自身、方塊70%失效、紅心70%改為治療敵人。侵蝕回合結算後，下回合理智重置為0；即使未觸發70%的負面效果也會重置。3v3中換人時會繼承全部理智；角色倒下換上下一位時，若理智&lt;0則重置為0，否則繼承。',
+const FACD={valorant:'第一回合經濟500（離索在三人模式旁觀時不獲得經濟）；商店僅顯示給出戰角色屬於Valorant的玩家。單方面攻擊或反擊成功，下回合1000；互相攻擊或雙方補血800；被斷補或單方面攻擊400，連續時每回合+200，最高1000，其他結果重置連續計數。未符合上述條件時為基本經濟500。每回合先進商店，確認後才發動任何回合開始效果。沒有槍時獲得制式手槍（虛弱2），同時只能裝備一把，新槍覆蓋舊槍。受到黑桃、梅花、方塊傷害時失去槍械；槍護盾保留一次受擊的槍。多次觸發各自計算強壯、虛弱、守護與易損；對方反擊只發動一次。',
  pvz:'僅限3v3，PVZ角色皆為後備植物且不可上場，每隊最多選2名。高堅果會吸收全隊傷害；火炬樹樁提供10點首發護盾及4次火炬；向日葵提供首發永久守護與每回合陽光。護盾只吸收現有盾量，超出護盾量的部分會繼續扣除生命。',
  trails:'CP值（血量下方綠條）：初始0，上限200。3v3中全隊共用同一條CP：軌跡角色換成軌跡角色時CP累積，換成其他陣營角色再換回軌跡角色時，也保留換下時的CP（無論倒下或換人）。造成傷害+15、受到傷害+10，另有特定CP增幅技能。戰技：消耗CP使用，於下個回合開始時（所有玩家出牌前）生效。S技：消耗CP的大招，使用時立即生效；若對手已出牌，會退還對手的卡片讓其重新出牌。'};
 function calcBuffs(c,s0){const o={strong:0,weak:0,vuln:0,guard:0};if(!s0)return o;const evidence=wardenEvidence(s0);if(evidence.kind==='S')o.weak+=evidence.n>=6?3:evidence.n>=3?1:0;o.guard+=(s0.wardenSisyphus||0)+(s0.wardenFinalSisyphus||0);o.strong+=(s0.wardenFinalSisyphus||0)+(s0.wardenSystem||0)/2;o.vuln+=(s0.wardenSystem||0)/2;
@@ -6800,7 +6877,15 @@ const fxStart=damage.length,combatStart=combat.length,n=nut[t];const finish=()=>
   });
   if(rep===undefined&&!T.length){const [x,y]=rm.pair,px=P[x],py=P[y];
     if(px&&py&&!px.none&&!py.none)[[px,py],[py,px]].forEach(([a,b])=>{if(a.winClash)return;if(a.r>b.r)addSan(a.i,5);else if(a.r<b.r)addSan(a.i,-5)});
-    ps.forEach(p=>{if(cntd[p.i])addSan(p.i,10);if(refl[p.i])addSan(p.i,-10)})}
+    ps.forEach(p=>{
+      if(cntd[p.i])addSan(p.i,10);
+      if(refl[p.i])addSan(p.i,-10);
+      if(cblk[p.i]){
+        addSan(p.i,10);
+        addSan(p.o,-10);
+      }
+    });
+  }
   rm.seats.forEach((_,i)=>{if(hp[i]<=0&&!(i===1&&wardenCanContinue(rm0))&&(!extra?.wardenLeg||rm.hp[i]>0)&&got[i]!==undefined&&got[i]!==i)addSan(got[i],15)});
   if(!extra?.wardenLeg){
   rm.seats.forEach((_,i)=>{const b=st[i].burn||0;if(b>0&&hp[i]>0){const dl=takeOne(hp,i,b,undefined,undefined,'burn');log.push(`${nm(i)} 受到炎傷 ${b} 點傷害`+(dl<b?`（實際 ${dl}）`:''));matBurnRelay(st[i],b,dl);st[i].burn=b-1}});if(tcl)tcl.forEach((t,es)=>t.forEach((m,k)=>{if(k===rm.act[es]||m.dead)return;const b=m.st.burn||0;if(b>0){const dl=hitRes(es,k,b,undefined,'炎傷');log.push(`${nm(es)} 的後備 ${CHARS[m.c].n} 受到炎傷 ${b} 點傷害`+(dl<b?`（實際 ${dl}）`:''));matBurnRelay(m.st,b,dl);m.st.burn=b-1}}));guard();
@@ -6997,9 +7082,17 @@ function allowTimeMove(path,data,owner){
     if(!match||+match[1]!==room?.round||owner!==undefined&&room.seats[i]?.id!==owner||!(data.renSkill?renActive(room,i,data.renSkill,data.choice):soraActive(room,i,data.soraSkill)))return false;
   }
   const bombMatch=String(path).match(/\/moves\/(\d+)_(\d+)$/);
+  if(data?.corrosionPick){
+    const i=Number(bombMatch?.[2]);
+    return !!(bombMatch&&+bombMatch[1]===room?.round&&(owner===undefined||room.seats[i]?.id===owner)&&
+      Object.keys(data).length===1&&corrosionCanPlay(room,i)&&!moves[room.round+'_'+i]&&
+      !isoPending()&&!valorantShopPending()&&!mirrorPending()&&!environmentTradePending()&&!d25DrawPending());
+  }
+  if(data?.corrosion&&owner!==undefined)return false;
   if(bombMatch&&+bombMatch[1]===room?.round){
     const i=+bombMatch[2],card=data?.card||(data?.hidden&&hostPrivateMoves[room.round+'_'+i]?.card);
-    if(cardSelectionBlocked(room,i,card,!!data?.hidden)||Array.isArray(data?.cards)&&data.cards.some(x=>cardSelectionBlocked(room,i,x?.card)))return false;
+    const forced=owner===undefined&&data?.corrosion&&data.forcedCorrosion&&onlyBlockedCards(room,i);
+    if(!forced&&(cardSelectionBlocked(room,i,card,!!data?.hidden)||Array.isArray(data?.cards)&&data.cards.some(x=>cardSelectionBlocked(room,i,x?.card))))return false;
   }
   if(owner!==undefined&&bombMatch&&moves[bombMatch[1]+'_'+bombMatch[2]]?.bomb)return false;
   if(data&&bombMatch&&(data.bomb||moves[bombMatch[1]+'_'+bombMatch[2]]?.bomb)){
@@ -7102,7 +7195,20 @@ function tick(){ // 房主負責結算、輪盤與逾時
     const nx={...room,phase:'play',question:null,st,team,deadline:room.cfg.time?Date.now()+room.cfg.time*1000:0,sLog:[...(room.sLog||[]),msg]};const qkey='q'+room.round+'_'+q.by,akey='a'+room.round+'_'+q.target;Promise.all([db.doc(`rooms/${code}/moves/${qkey}`).set(null),db.doc(`rooms/${code}/moves/${akey}`).set(null)]).then(()=>save(nx)).then(()=>{busy='';setTimeout(tick,0)}).catch(()=>{busy='' });return}
   const swapsOf=()=>{const o={};room.seats.forEach((_,i)=>{const w=moves['w'+room.round+'_'+i];if(w&&w.to>=0)o[i]=w.to});return o};
   if(room.phase==='play'&&!envSilent(room)){
-    for(const i of room.pair){if((room.st[i].san||0)<=-45&&room.chars[i]&&CHARS[room.chars[i]]&&CHARS[room.chars[i]].f==='bus'&&!onlyBlockedCards(room,i)){const moveKey=room.round+'_'+i,current=moves[moveKey];if(!current||!current.corrosion){const hand=(room.hands[i]||[]).filter(c=>!cardSelectionBlocked(room,i,c));if(hand.length){const pool=[...hand],cards=room.cfg.warden&&i===1?wardenTargets(room).map(target=>({target,card:pool.splice(Math.floor(Math.random()*pool.length),1)[0]||null})):null,auto=cards?{card:cards[0].card,cards,corrosion:true}:{card:rnd(hand),corrosion:true};moves[moveKey]=auto;db.doc(`rooms/${code}/moves/${moveKey}`).set(auto);return}}}}
+    const corrosionDeadline=room.deadline&&Date.now()>room.deadline;
+    for(const i of room.pair){
+      if(!corrosionCanPlay(room,i))continue;
+      const moveKey=room.round+'_'+i,current=moves[moveKey];
+      if(current?.corrosion||(!current&&!corrosionDeadline&&!onlyBlockedCards(room,i)))continue;
+      const chosen=pickCorrosionMove(room,i);
+      if(!chosen)continue;
+      if(chosen.privateCard)hostPrivateMoves[moveKey]={...chosen.privateCard,visible:false};
+      else delete hostPrivateMoves[moveKey];
+      moves[moveKey]=chosen.move;
+      db.doc(`rooms/${code}/moves/${moveKey}`).set(chosen.move);
+      return;
+    }
+
     const askSeat=room.pair.find(i=>moves['q'+room.round+'_'+i]);if(askSeat!==undefined){const q=moves['q'+room.round+'_'+askSeat],target=battleOpponent(room,askSeat),s0=room.st[askSeat],targetKey=target===undefined?'':room.round+'_'+target,targetMove=targetKey&&moves[targetKey];if(room.chars[askSeat]==='jia_qiu'&&q&&target!==undefined&&room.round>=(s0.askReadyRound||0)&&!(s0.sealT>0)&&!(s0.stun>0)&&room.hp[askSeat]>0&&!moves[room.round+'_'+askSeat]&&(!targetMove||targetMove.card||targetMove.hidden)&&(q.kind==='max'||'SCHD'.includes(q.kind))){const st=JSON.parse(JSON.stringify(room.st)),team=room.team?JSON.parse(JSON.stringify(room.team)):null;st[askSeat].askLastRound=room.round;st[askSeat].askReadyRound=room.round+askGap(st[askSeat]);if(team)team[askSeat][room.act[askSeat]].st=JSON.parse(JSON.stringify(st[askSeat]));const askText=q.kind==='max'?'最大點數是多少':`${SU[q.kind]}有幾張`;const nx={...room,phase:'answer',question:{by:askSeat,target,kind:q.kind,suit:q.kind==='max'?null:q.kind},st,team,deadline:room.cfg.time?Date.now()+room.cfg.time*1000:0,sLog:[...(room.sLog||[]),`${room.seats[askSeat].name} 發動賈丘【問】：你的${askText}？${targetMove?'；對方已出的牌退回手牌':''}`]};recordInstantCombatEffect(nx,room.instantFx?.id,askSeat,target,'ask');busy='ask'+room.round;const writes=[db.doc(`rooms/${code}/moves/q${room.round}_${askSeat}`).set(null)];if(targetMove){delete hostPrivateMoves[targetKey];writes.push(db.doc(`rooms/${code}/moves/${targetKey}`).set(null))}Promise.all(writes).then(()=>save(nx)).then(()=>{busy='';setTimeout(tick,0)}).catch(()=>{busy=''});return}else{db.doc(`rooms/${code}/moves/q${room.round}_${askSeat}`).set(null)}}
     const dhSeat=room.pair.find(i=>moves['h'+room.round+'_'+i]);if(dhSeat!==undefined){const dhBusy='dihui'+room.round;if(busy===dhBusy)return;const action=moves['h'+room.round+'_'+dhSeat];if(room.chars[dhSeat]==='dihui'&&action&&['forward','reverse'].includes(action.kind)){const st=JSON.parse(JSON.stringify(room.st)),team=room.team?JSON.parse(JSON.stringify(room.team)):null;st[dhSeat].dihuiNext=action.kind;if(team)team[dhSeat][room.act[dhSeat]].st=JSON.parse(JSON.stringify(st[dhSeat]));const direction=action.kind==='forward'?'順行－憐憫':'逆行－憎惡';busy=dhBusy;db.doc(`rooms/${code}/moves/h${room.round}_${dhSeat}`).set(null).then(()=>{
       const next={...room,st,team,sLog:[...(room.sLog||[]),`${room.seats[dhSeat].name} 選擇下回合啟用地彗星【${direction}】`]};
@@ -7139,7 +7245,7 @@ function tick(){ // 房主負責結算、輪盤與逾時
     const rq=room.cfg.warden?undefined:room.pair.find(i=>{const m=moves[room.round+'_'+i];return !testDummyAt(room,i)&&!kiraCardLocked(room,i)&&m&&m.redraw});
     if(rq!==undefined){busy=key;save(resolve(room,{},null,{},swapsOf(),{redraw:rq}));return}
     if(room.cfg.warden){const actions=collectWardenMoves(room,late);if(!actions)return;busy=key;save(resolveWardenBattle(room,actions.mv,actions.sk,swapsOf(),actions.extra));return}
-    const sk={},sunUsed={},bombPass={},teaCardIds={},visibility={},auto={sunUsed,visibility,forcedCards:{}};for(const i of room.pair){if(testDummyAt(room,i)||kiraCardLocked(room,i)||!envSilent(room)&&room.st[i].stun>0)continue;const moveKey=room.round+'_'+i,m=moves[moveKey];if(m&&teaClubBlocked(room,i,m.card||hostPrivateMoves[moveKey]?.card)){delete hostPrivateMoves[moveKey];db.doc(`rooms/${code}/moves/${moveKey}`).set(null);return}if(m){visibility[i]=m.visible;teaCardIds[i]=m.teaCardId;if(m.bomb){if(!bombMoveValid(room,i,m)){db.doc(`rooms/${code}/moves/${room.round}_${i}`).set(null);return}bombPass[i]=m.bomb;mv[i]=null;sk[i]=false}else if(m.hidden){const sm=hostPrivateMoves[room.round+'_'+i],sc=sm&&(hostSunCards[i]||[]).find(x=>x.id===sm.id);if(!sm||!sc||sc.card!==sm.card){delete hostPrivateMoves[room.round+'_'+i];db.doc(`rooms/${code}/moves/${room.round}_${i}`).set(null);if(!test&&room.seats[i].id!==uid)sendPrivateTo(room.seats[i].id,{sunError:true,dropSun:sm&&sm.id});else{sunPending=false;if(sm)privateSunCards=privateSunCards.filter(x=>x.id!==sm.id)}return}mv[i]=sc.card;sunUsed[i]=sc.id;sk[i]=submittedCardSkill(room,i,sm)}else{mv[i]=m.card;sk[i]=submittedCardSkill(room,i,m)}}else if(onlyBlockedCards(room,i)||late&&!timeCanPlay(room,i)){mv[i]=autoBattleCard(room,i,auto)}else if(room.hands[i].length||!teaClubBanned(room,i)||battleSunCards(room,i).length)return}
+    const sk={},sunUsed={},bombPass={},teaCardIds={},visibility={},auto={sunUsed,visibility,forcedCards:{}};for(const i of room.pair){if(testDummyAt(room,i)||kiraCardLocked(room,i)||!envSilent(room)&&room.st[i].stun>0)continue;const moveKey=room.round+'_'+i,m=moves[moveKey];if(m?.corrosion&&m.forcedCorrosion)auto.forcedCards[i]=true;if(m&&!auto.forcedCards[i]&&teaClubBlocked(room,i,m.card||hostPrivateMoves[moveKey]?.card)){delete hostPrivateMoves[moveKey];db.doc(`rooms/${code}/moves/${moveKey}`).set(null);return}if(m){visibility[i]=m.visible;teaCardIds[i]=m.teaCardId;if(m.bomb){if(!bombMoveValid(room,i,m)){db.doc(`rooms/${code}/moves/${room.round}_${i}`).set(null);return}bombPass[i]=m.bomb;mv[i]=null;sk[i]=false}else if(m.hidden){const sm=hostPrivateMoves[room.round+'_'+i],sc=sm&&(hostSunCards[i]||[]).find(x=>x.id===sm.id);if(!sm||!sc||sc.card!==sm.card){delete hostPrivateMoves[room.round+'_'+i];db.doc(`rooms/${code}/moves/${room.round}_${i}`).set(null);if(!test&&room.seats[i].id!==uid)sendPrivateTo(room.seats[i].id,{sunError:true,dropSun:sm&&sm.id});else{sunPending=false;if(sm)privateSunCards=privateSunCards.filter(x=>x.id!==sm.id)}return}mv[i]=sc.card;sunUsed[i]=sc.id;sk[i]=submittedCardSkill(room,i,sm)}else{mv[i]=m.card;sk[i]=submittedCardSkill(room,i,m)}}else if(onlyBlockedCards(room,i)||late&&!timeCanPlay(room,i)){mv[i]=autoBattleCard(room,i,auto)}else if(room.hands[i].length||!teaClubBanned(room,i)||battleSunCards(room,i).length)return}
     let gs=null;if(room.cfg.n===3&&!room.cfg.boss){const sp=room.seats.findIndex((_,i)=>room.hp[i]>0&&!testDummyAt(room,i)&&!room.pair.includes(i)),m=moves['g'+room.round+'_'+sp];
       if(sp>=0){if(m)gs={seat:sp,...m};else if(!late)return;else if(envActive(room,'cheer'))gs={seat:sp,support:rnd(room.pair)}}}
     busy=key;save(resolve(room,mv,gs,sk,swapsOf(),{...auto,bombPass,teaCardIds}))}
@@ -7522,7 +7628,8 @@ function tutorialActionUI(){
 
 /* ---------- 畫面 ---------- */
 const markedFor=(owner,c)=>!envSilent(room)&&owner!==undefined&&!!(room&&room.st&&room.chars&&room.chars.some((ch,i)=>ch==='dihui'&&room.st[i].markTarget===owner&&(room.st[i].markedCards||[]).includes(c)));
-const chip=(c,owner,up=true,slot=null,sunId=null)=>!drunkCanSee(room,rd(),owner,up)?'<span class="chip" title="牌面隱藏">🂠</span>':`<span class="chip ${RED[c[0]]?'r':''} ${markedFor(owner,c)?'dihui-marked':''}" title="${markedFor(owner,c)?'已被地彗星標記':' '}">${teaCardMark(room,owner,c,up,slot,sunId)?teaFlowerIcon()+NM(+c.slice(1)):cs(c)}</span>`;
+const chip=(c,owner,up=true,slot=null,sunId=null)=>rd()===owner&&corrosionActive(room,owner)?
+  `<span class="chip corrosion-chip" aria-label="侵蝕手牌">${corrosionGlyphs(slot??0)}</span>`:!drunkCanSee(room,rd(),owner,up)?'<span class="chip" title="牌面隱藏">🂠</span>':`<span class="chip ${RED[c[0]]?'r':''} ${markedFor(owner,c)?'dihui-marked':''}" title="${markedFor(owner,c)?'已被地彗星標記':' '}">${teaCardMark(room,owner,c,up,slot,sunId)?teaFlowerIcon()+NM(+c.slice(1)):cs(c)}</span>`;
 function drunkCardTxt(c,owner,up=true){return drunkCanSee(room,rd(),owner,up)?cs(c):'🂠 隱藏牌'}
 function pickDrunkCard(up,index){const i=rd(),pool=up?room.up[i]:subtractCards(room.hands[i],room.up[i]);if(pool[index])pickWardenMarkedCard(pool[index],up,index,teaCardRecord(room,i,pool[index],up,index)?.id)}
 function toggleDrunkHide(index){const i=rd(),hidden=subtractCards(room.hands[i],room.up[i]);if(hidden[index])toggleHide(hidden[index],index)}
@@ -7622,6 +7729,18 @@ function handSelectionUI(s){
   const temp=sunCardSel&&privateSunCards.find(x=>x.id===sunCardSel),card=temp?temp.card:sel;
   return`<div class="selection-preview ${card?'':'empty'}"><span>${card?'已選 '+cs(card):'預計效果'}</span>${environmentFateCard(card)?'<small class="fate-selection-note">✨ 命運加成＋5（固定點數效果仍優先）</small>':''}<p>${card?esc(estimate(card,'pick')):'選擇一張手牌，查看預計效果。'}</p></div>`;
 }
+const corrosionSymbols=['▓?∴','×▒§','∷#Δ','%≋?','◇▓∂','∵!▒','※⊕≠','░∑×'];
+function corrosionGlyphs(slot=0){
+  const frames=corrosionSymbols.map((_,i)=>corrosionSymbols[(i+slot)%corrosionSymbols.length]);
+  return `<span class="corrosion-glyphs" aria-hidden="true"><span class="corrosion-glyph-track" style="--corrosion-delay:-${slot*0.073}s">${frames.map(frame=>`<span>${frame}</span>`).join('')}</span></span>`;
+}
+function corrosionHandUI(r,i){
+  const submitted=moves[r.round+'_'+i];
+  const count=r.hands[i].length+battleSunCards(r,i).length;
+  const hand=Array.from({length:count},(_,slot)=>
+    `<button type="button" class="c corrosion-card" aria-label="侵蝕手牌第 ${slot+1} 張，點擊隨機出牌" ${submitted?'disabled':''} onclick="playCorrosionCard()">${corrosionGlyphs(slot)}</button>`).join('');
+  return `<div class="hand-workspace corrosion-hand"><div class="hand-cards"><div class="hand-heading"><h3>侵蝕中的手牌</h3></div><div class="hand">${hand}</div><p class="corrosion-hand-note" role="status">${submitted?'已隨機出牌，等待結算。':'點任一張牌，系統會隨機出牌。'}</p></div></div>`;
+}
 function playHandUI(s,mine,up,names){if(room.cfg.warden&&s===1)return wardenHandUI(s,mine,up);
   const cards=[...mine];
   const supply=room.env?.supply[s]||0;
@@ -7668,7 +7787,7 @@ function battleGuideList(title,entries,profile,tone){
 function battleCharacterGuideUI(characterId,openGuides){
   const character=CHARS[characterId];
   if(!character)return '';
-  const faction=FAC[character.f],rules=FACD[character.f];
+  const faction=FAC[character.f],rules=character.f==='bus'?limbusSanityGuideUI(esc):FACD[character.f];
   const factionGuide='faction:'+character.f,characterGuide='character:'+characterId;
   const profile=battleCharacterProfiles.get(characterId);
   const fallbackPrefix=`【${faction}陣營】`;
@@ -7727,13 +7846,13 @@ function render(){syncCombatActionLock();document.getElementById('forceNextRound
 
   const A=document.getElementById('app');
   if(!code){A.innerHTML=lobbyUI();updateLobbyOptions();return}
-  const top=room?.cfg.effectPreview?'<div class="combat-room-strip row"><a href="tools/effects/">返回特效編輯器</a></div>':room?.cfg.tutorial?'<div class="combat-room-strip row"><button type="button" onclick="leave()">離開教學</button></div>':room?.cfg.warden?'':`<div class="combat-room-strip row" style="justify-content:space-between;margin:0 0 8px"><span class="mut">房間代碼 <b class="code" style="font-size:20px;letter-spacing:4px">${esc(code)}</b></span><div class="row">${canResetTestBattle(room)?'<button type="button" onclick="resetTestBattle()">重置對局</button>':''}<button onclick="leave()">離開</button></div></div>`;
+  const top=room?.cfg.effectPreview?'<div class="combat-room-strip row"><a href="tools/effects/">返回特效編輯器</a></div>':room?.cfg.tutorial?'<div class="combat-room-strip row"><button type="button" onclick="leave()">離開教學</button></div>':room?.cfg.warden?'':`<div class="combat-room-strip room-exit-available row" style="justify-content:space-between"><span class="mut match-room-code">房間代碼 <b class="code">${esc(code)}</b></span>${canResetTestBattle(room)?'<button type="button" onclick="resetTestBattle()">重置對局</button>':''}</div>`;
   if(!room){
     const j=sortedJoins(),cfg=j[0]&&j[0].cfg,host=j[0]&&j[0].id===uid;
     if(!cfg){A.innerHTML=top+`<div class="box">找不到這個房間（或正在連線…）</div>`;return}
     A.innerHTML=top+`<div class="box"><b>${battleModeName(cfg)}</b>　${Math.min(j.length,cfg.n)}/${cfg.n} 人
     <div class="row"><label for="roomMode">對戰模式 <select id="roomMode" ${host?'':'disabled'} onchange="setRoomMode(this.value)">${LOBBY_MODES.map(m=>`<option value="${m.id}" ${roomMode(cfg)===m.id?'selected':''}>${m.n}</option>`).join('')}</select></label><span class="mut">${host?'開始遊戲前可切換模式':'由房主選擇模式'}</span></div>
-    <div class="mut">血量 ${cfg.hp}｜手牌 ${cfg.hand}｜${cfg.open?'明牌 '+cfg.open+' 張':'暗牌模式'}｜${cfg.time?'限時 '+cfg.time+' 秒':'不限時'}${cfg.chars?'｜角色選角':''}｜環境事件${cfg.events?'開啟（每3～5回合）':'關閉'}</div>
+    <div class="mut">血量 ${cfg.hp}｜手牌 ${cfg.hand}｜${cfg.open?'明牌模式':'暗牌模式'}｜${cfg.time?'限時 '+cfg.time+' 秒':'不限時'}${cfg.chars?'｜角色選角':''}｜環境事件${cfg.events?'開啟（每3～5回合）':'關閉'}</div>
     ${cfg.chars&&!cfg.boss?`<div class="row"><label><input type="checkbox" ${(cfg.v3?cfg.ban!==false:cfg.ban)?'checked':''} ${host?'':'disabled'} onchange="setLobbyBan(this.checked)"> 角色禁用（每人1名，順序隨機）</label></div>`:''}
     ${j.map((p,i)=>`<div>${i>=cfg.n?'（旁觀）':''}${esc(p.name)}${p.id===uid?'（你）':''}${i===0?' 👑':''}</div>`).join('')}
     <div class="row">${host?`<button class="pri" ${j.length>=cfg.n?'':'disabled'} onclick="startGame()">開始遊戲</button>`:'<span class="mut">等待房主開始…</span>'}</div>
@@ -7770,18 +7889,18 @@ function render(){syncCombatActionLock();document.getElementById('forceNextRound
     }else if(room.phase==='play'){
       if(testDummyAt(room,s))act='<span class="mut">木樁無法出牌，本回合自動空過。</span>';
       else if(!room.pair.includes(s))act=cfg.boss?'<div><b>與另一名挑戰者互為隊友</b><div class="mut">本回合由另一位挑戰者出戰；你不會被當作敵人或旁觀猜測者。</div></div>':specView(s);
+      else if(corrosionActive(room,s)&&!kiraCardLocked(room,s)&&!(room.st[s].stun>0))act=corrosionHandUI(room,s);
       else if((wardenJudgmentArmed()||!kiraCardLocked(room,s)&&(envSilent(room)||!(room.st[s].stun>0)))&&!moves[room.round+'_'+s]&&onlyBlockedCards(room,s))act='🚫 手牌全被禁止，本回合由系統隨機出牌';
       else if(wardenJudgmentArmed())act=moves[room.round+'_'+s]?'已出牌，等待其他玩家…':playHandUI(s,mine,up,names);
       else if(kiraCardLocked(room,s))act='🚫 '+(teaBloomSkipped(room,s)?battleEffectText('〔盛放〕本回合空過'):'受到綺羅技能影響，本回合無法出牌')+(sAvail(s)?`<button title="${esc(CHARS[room.chars[s]].ss.desc)}" onclick="playS()">${esc(CHARS[room.chars[s]].ss.n)}</button>`:'');
       else if(!envSilent(room)&&(room.st[s].stun||0)>0)act='😵 你被暈眩，本回合無法出牌或行動'
-      else if(!envSilent(room)&&(room.st[s].san||0)<=-45&&CHARS[room.chars[s]]?.f==='bus')act='🌀 理智 -45：侵蝕中，系統將隨機選牌並依花色觸發侵蝕效果；本回合結算後，下回合理智重置為0'
       else if(moves[room.round+'_'+s])act=`你已出牌 <b>${moves[room.round+'_'+s].hidden?'暫時手牌':moves[room.round+'_'+s].rep?'Furioso-Replica':moves[room.round+'_'+s].redraw?'「我牌太爛啦！」':moves[room.round+'_'+s].bomb?'💣 傳遞炸彈':moves[room.round+'_'+s].purify?'0・淨化':moves[room.round+'_'+s].revive?'0・復活':room.cfg.warden&&s===1?'兩張對戰牌':drunkCardTxt(moves[room.round+'_'+s].card,s,moves[room.round+'_'+s].visible===true)}</b>，等待對手…${dihuiUI(s)}${plantsUI(s)}`;
       else act=playHandUI(s,mine,up,names)}
     else if(room.pend.includes(s)&&drunkActive(room,s)&&drunkStacks(room.st[s])>=2)act='系統隨機蓋牌中…';
     else if(room.pend.includes(s)){
       if(moves['v'+room.round+'_'+s])act='已選擇，等待其他玩家…';
       else{const hid=subtractCards(mine,up),need=hid.length-Math.max(0,room.oc[s]-up.length);
-        act=`<div class="mut">選擇要保持暗牌的牌（${hideSel.length}/${need}），其餘將公開</div><div class="hand">${hid.map((c,index)=>drunkCanSee(room,s,s,false,true)?`<button class="c concealed ${RED[c[0]]?'r':''} ${hideSlots.includes(index)?'sel':''}" onclick="toggleHide('${c}',${index})">${cardFace(c)}</button>`:`<button class="c concealed ${hideSlots.includes(index)?'sel':''}" aria-label="隱藏牌" onclick="toggleDrunkHide(${index})"><span class="card-pip">🂠</span></button>`).join('')}</div>`}}
+        act=`<div class="mut">選擇要保持暗牌的牌（${hideSel.length}/${need}），其餘將公開</div><div class="hand">${hid.map((c,index)=>corrosionActive(room,s)?`<button class="c corrosion-card ${hideSlots.includes(index)?'sel':''}" aria-label="侵蝕暗牌第 ${index+1} 張" onclick="toggleDrunkHide(${index})">${corrosionGlyphs(index)}</button>`:drunkCanSee(room,s,s,false,true)?`<button class="c concealed ${RED[c[0]]?'r':''} ${hideSlots.includes(index)?'sel':''}" onclick="toggleHide('${c}',${index})">${cardFace(c)}</button>`:`<button class="c concealed ${hideSlots.includes(index)?'sel':''}" aria-label="隱藏牌" onclick="toggleDrunkHide(${index})"><span class="card-pip">🂠</span></button>`).join('')}</div>`}}
     else act='等待對方選擇亮牌…'}
   if(test&&!battleObservationActive()){
     const testToolsOpen=A.querySelector('details.battle-test-tools[open]')?' open':'';
@@ -8250,6 +8369,14 @@ async function replayCombatEffect(){
 if(effectCatalogPage){
   parent.postMessage({type:'d25-effect-catalog',catalog:CombatEffects.catalog},location.origin);
 }else{
+  initGameSettings();
+  const fullscreenButton=document.getElementById('mobileFullscreenToggle');
+  if(fullscreenButton){
+    fullscreenButton.hidden=navigator.standalone===true;
+    document.addEventListener('fullscreenchange',syncMobileFullscreen);
+    document.addEventListener('webkitfullscreenchange',syncMobileFullscreen);
+    syncMobileFullscreen();
+  }
   updAud();uid=newConnectionId();render();
   if(!openCombatEffectPreview(new URLSearchParams(location.search))){
     setGuestSeat(readGuestSeat());

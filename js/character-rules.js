@@ -687,3 +687,28 @@ function characterRuleGlossary(profile,escape){
   return `<dl class="character-rule-glossary">${profile.terms.map(([name,description])=>
     `<div class="character-rule-entry"><dt>${characterRuleTag(name,'term',value=>formatCharacterRuleNumbers(value,escape))}</dt><dd>${formatCharacterRule(description,profile,escape)}</dd></div>`).join('')}</dl>`;
 }
+
+function limbusSanityGuideUI(escape){
+  const sections=[
+    ['理智怎麼增減',[
+      '初始為 0，通常介於 −45 至 45。',
+      '出牌點數比對手高時 +5，比對手低時 −5。',
+      '反擊成功 +10，被反擊 −10。',
+      '斷補成功 +10，被斷補 −10。',
+      '擊殺敵人 +15。瓦倫希娜或盧西奧拼點獲勝時，以 +15 取代一般的點數比較。',
+      '天殺回合不按出牌點數增減理智。'
+    ]],
+    ['理智如何影響傷害',[
+      '正理智有（50＋理智值）% 機率使傷害 +1。理智達 45 時，傷害固定 +2。',
+      '負理智有（50＋理智絕對值）% 機率使傷害 −1。理智為 0 時無加減。'
+    ]],
+    ['侵蝕與換人',[
+      '理智達 −45 時進入侵蝕，自己的手牌會變成亂碼。點任一張都由系統隨機出牌，逾時也會自動出牌。',
+      '侵蝕時，黑牌有 70% 機率反噬自己，方塊有 70% 機率失效，紅心有 70% 機率改為治療敵人。',
+      '侵蝕回合結束後理智歸 0，即使沒有觸發負面效果也一樣。',
+      '3v3 主動換人時繼承理智。角色倒下換人時，負理智歸 0，其他照常繼承。'
+    ]]
+  ];
+  return `<div class="limbus-sanity-guide">${sections.map(([title,entries])=>
+    `<section><h4>${escape(title)}</h4><ul>${entries.map(entry=>`<li>${formatCharacterRuleNumbers(entry,escape)}</li>`).join('')}</ul></section>`).join('')}</div>`;
+}

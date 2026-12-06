@@ -3,17 +3,39 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
 <title>決鬥25點</title>
 <script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"></script>
-<link rel="stylesheet" href="css/duel25.css?v=compact-match-ui">
-<link rel="stylesheet" href="css/character-guides.css?v=12">
+<link rel="stylesheet" href="css/duel25.css?v=plain-room-code">
+<link rel="stylesheet" href="css/character-guides.css?v=13">
 <style>
 .lobby-shell .lobby-title-with-logo{display:block;width:min(100%,440px)}
 .lobby-title-logo{display:block;width:100%;height:auto}
 </style>
 </head>
 <body>
-<div id="aud" class="row"><div class="audio-control"><button type="button" id="b1" aria-label="BGM" aria-pressed="false" onclick="toggleBgm()">BGM OFF</button><label for="bgmVolume" class="audio-label">音樂音量</label><input id="bgmVolume" type="range" min="0" max="100" step="1" value="65" oninput="setBgmVol(this.valueAsNumber)"><output id="bgmVolumeValue" for="bgmVolume">65%</output></div><div class="audio-control"><button type="button" id="b2" aria-label="音效" aria-pressed="true" onclick="toggleSfx()">音效 ON</button><label for="sfxVolume" class="audio-label">音效音量</label><input id="sfxVolume" type="range" min="0" max="100" step="1" value="65" oninput="setSfxVol(this.valueAsNumber)"><output id="sfxVolumeValue" for="sfxVolume">65%</output></div><button type="button" id="lightCombatToggle" aria-pressed="false" onclick="toggleLightCombat()">精簡特效</button></div>
+<div id="gameView">
+<div id="gameToolbar">
+<details id="gameSettings">
+<summary>設定</summary>
+<div id="gameSettingsPanel">
+<div class="audio-control"><button type="button" id="b1" aria-label="BGM" aria-pressed="false" onclick="toggleBgm()">BGM OFF</button><label for="bgmVolume" class="audio-label">音樂音量</label><input id="bgmVolume" type="range" min="0" max="100" step="1" value="65" oninput="setBgmVol(this.valueAsNumber)"><output id="bgmVolumeValue" for="bgmVolume">65%</output></div>
+<div class="audio-control"><button type="button" id="b2" aria-label="音效" aria-pressed="true" onclick="toggleSfx()">音效 ON</button><label for="sfxVolume" class="audio-label">音效音量</label><input id="sfxVolume" type="range" min="0" max="100" step="1" value="65" oninput="setSfxVol(this.valueAsNumber)"><output id="sfxVolumeValue" for="sfxVolume">65%</output></div>
+<div class="game-settings-toggles">
+<button type="button" id="lightCombatToggle" aria-pressed="false" onclick="toggleLightCombat()">精簡特效</button>
+<button type="button" id="mobileFullscreenToggle" aria-label="全螢幕" aria-pressed="false" onclick="toggleMobileFullscreen()">全螢幕</button>
+</div>
+</div>
+</details>
+<button type="button" id="gameRoomExit" onclick="leave()">離開</button>
+</div>
+<div id="app"><div class="box">載入中…</div></div>
+</div>
+<dialog id="mobileFullscreenHelp" aria-labelledby="mobileFullscreenTitle" aria-describedby="mobileFullscreenMessage">
+<h2 id="mobileFullscreenTitle">全螢幕</h2>
+<p id="mobileFullscreenMessage"></p>
+<form method="dialog" class="row"><button type="submit">關閉</button></form>
+</dialog>
 <dialog id="roomConnection" aria-labelledby="roomConnectionTitle" oncancel="event.preventDefault()">
 <h2 id="roomConnectionTitle">返回座位</h2>
 <p id="roomConnectionStatus" role="status"></p>
@@ -21,9 +43,8 @@
 </dialog>
 <button type="button" id="forceNextRound" onclick="forceNextRound()" hidden>跳過回合</button>
 <div id="combatPlaybackStatus" role="status" hidden>戰鬥動畫播放中 · 暫停操作與倒數</div>
-<div id="app"><div class="box">載入中…</div></div>
 <script src="js/combat-effects.js?v=3"></script>
-<script src="js/character-rules.js?v=8"></script>
-<script src="js/duel25.js?v=furioso-replica-enemy-return-2"></script>
+<script src="js/character-rules.js?v=10"></script>
+<script src="js/duel25.js?v=plain-room-code"></script>
 </body>
 </html>
