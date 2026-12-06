@@ -2435,6 +2435,11 @@ const RING_CLOSING_SOUND='assets/audio/sfx/characters/ring_closing.mp3';
 const RING_CLOSING_SCENE={
   duration:4560,arrival:600,returnMs:260,
   width:720,height:405,homeX:178,landingX:350,foot:281,bodyHeight:132,
+  splitAt:2200,pose:{width:152,height:132,x:86,foot:125},
+  // Target position and lift, relative to its standing position and height.
+  lift:[[0,0,0,0],[1420,0,0,0],[1630,.48,.32,-9],[1950,.90,.42,-15],
+    [2240,1,.34,-11],[2850,1,.34,-11],[3140,1,.55,-16],[3520,1,.52,-12],
+    [4060,1,.49,-10],[4510,0,0,0]],
   hits:[2180,3160,3360,3600,3970],
 };
 const FIREFU_FLIGHT={flameStart:1850,flameEnd:3000,dash:3230,impact:3580,returnStart:3920,end:4500};
@@ -2939,15 +2944,17 @@ function preloadRingClosing(quiet){
     ringClosingAudio.preload='auto';
   }
   if(!quiet&&ringClosingMedia===undefined){
-    const warmGif=()=>preloadCombatImage(RING_CLOSING_ART+'.gif');
-    ringClosingMedia=loadTransparentCombatVideo(RING_CLOSING_ART+'.webm',warmGif);
+    preloadCombatImage(RING_CLOSING_ART+'-pose.webp');
+    const warmGif=()=>preloadCombatImage(RING_CLOSING_ART+'.gif?v=fit');
+    ringClosingMedia=loadTransparentCombatVideo(RING_CLOSING_ART+'.webm?v=fit',warmGif);
     if(!ringClosingMedia)warmGif();
   }
 }
 function syncRingClosingArt(){
-  document.querySelectorAll('#app img[data-k="ring"].fighter-art').forEach(art=>{
+  document.querySelectorAll('#app img.fighter-art').forEach(art=>{
     const key=art.closest('[data-damage-target]')?.dataset.damageTarget;
-    art.classList.toggle('ring-closing-hidden',!!ringClosingVisual?.playing&&ringClosingVisual.key===key);
+    art.classList.toggle('ring-closing-hidden',!!ringClosingVisual?.playing&&
+      (ringClosingVisual.key===key||ringClosingVisual.targetKey===key));
   });
 }
 function startRingClosingArt(event,source,target){
@@ -2958,23 +2965,38 @@ function startRingClosingArt(event,source,target){
     stage=field.getBoundingClientRect();
   }
   const actor=matFighterArt(source,true);
+  const opponent=matFighterArt(field,true);
   const playSound=()=>playSfxAudio(RING_CLOSING_SOUND,null,1,ringClosingAudio);
   if(!actor||!stage?.width||!stage.height||stage.bottom<=0||stage.top>=innerHeight){playSound();return}
   ringClosingVisual?.finish(true);
   preloadRingClosing(false);
-  const {duration,arrival,returnMs,width,height,homeX,landingX,foot,bodyHeight}=RING_CLOSING_SCENE;
+  const {duration,arrival,returnMs,width,height,homeX,landingX,foot,bodyHeight,splitAt,pose,lift}=RING_CLOSING_SCENE;
   const direction=actor.x<stage.left+stage.width/2?1:-1;
   const landing=stage.left+stage.width*(direction===1?.35:.65);
-  // Use the authored foot line for a level rush and keep enough of the full frame to cover the arena.
+  // Keep the previous character scale and size the entire effects frame independently.
   const scale=Math.max(actor.height*.9/bodyHeight,stage.height/foot,
     (landing-stage.left)/(direction===1?landingX:width-landingX),
     (stage.right-landing)/(direction===1?width-landingX:landingX));
   const localX=x=>(direction===1?x:width-x)*scale;
   const home=actor.x-stage.left-localX(homeX),land=landing-stage.left-localX(landingX);
+  const effectScale=Math.min(stage.width/width,stage.height/height);
+  const grabX=landing+direction*Math.min(stage.width*.28,actor.width*.53);
   const layer=document.createElement('div');
   layer.className='mat-combat-scene ring-closing-scene';
   layer.setAttribute('aria-hidden','true');
   Object.assign(layer.style,{left:stage.left+'px',top:stage.top+'px',width:stage.width+'px',height:stage.height+'px'});
+  const performer=new Image(),enemy=opponent&&new Image();
+  performer.className='ring-closing-performer';
+  performer.src=RING_CLOSING_ART+'-pose.webp';
+  performer.hidden=true;
+  Object.assign(performer.style,{left:landing-stage.left-(direction===1?pose.x:pose.width-pose.x)*scale+'px',
+    top:stage.height-pose.foot*scale+'px',width:pose.width*scale+'px',height:pose.height*scale+'px',scale:`${direction} 1`});
+  if(enemy){
+    enemy.className='ring-closing-opponent';
+    setCombatTargetArt(enemy,opponent);
+    Object.assign(enemy.style,{left:opponent.x-stage.left-opponent.width/2+'px',
+      top:opponent.y-stage.top-opponent.height/2+'px',width:opponent.width+'px',height:opponent.height+'px'});
+  }
   let timer,frame,video,audio,played=false;
   const current=()=>ringClosingVisual===visual;
   const sound=()=>{if(!played){played=true;audio=playSound()}};
@@ -2988,7 +3010,7 @@ function startRingClosingArt(event,source,target){
     ringClosingVisual=null;
     syncRingClosingArt();
   };
-  const visual={key:`${event.source}:${event.sourceMember}`,finish,playing:false};
+  const visual={key:`${event.source}:${event.sourceMember}`,targetKey:enemy?field.dataset.damageTarget:null,finish,playing:false};
   ringClosingVisual=visual;
   function returnHome(){
     if(!current()||visual.body)return;
@@ -2996,6 +3018,7 @@ function startRingClosingArt(event,source,target){
     video?.pause();
     const body=new Image();
     visual.body=body;
+    performer.hidden=true;
     body.className='ring-closing-return';
     setCombatTargetArt(body,actor);
     Object.assign(body.style,{left:actor.x-actor.width*.45+'px',top:stage.bottom-actor.height*.9+'px',
@@ -3004,7 +3027,7 @@ function startRingClosingArt(event,source,target){
     const dy=actor.y+actor.height/2-stage.bottom;
     body.animate([{translate:`${landing-actor.x}px 0px`},{translate:`0px ${dy}px`}],
       {duration:returnMs,easing:'ease-out',fill:'both'});
-    layer.animate([{opacity:1},{opacity:0}],{duration:140,fill:'forwards'});
+    layer.firstElementChild?.animate([{opacity:1},{opacity:0}],{duration:140,fill:'forwards'});
     timer=setTimeout(finish,returnMs);
   }
   const start=(sprite,isVideo)=>{
@@ -3014,16 +3037,27 @@ function startRingClosingArt(event,source,target){
     Object.assign(sprite.style,{width:width*scale+'px',height:height*scale+'px',top:stage.height-foot*scale+'px'});
     const started=performance.now();
     const draw=at=>{
-      const progress=Math.min(1,Math.max(0,at/arrival));
-      const distance=progress*progress*(3-2*progress);
-      sprite.style.transform=`translate3d(${home+(land-home)*distance}px,0,0) scaleX(${direction})`;
-      layer.classList.toggle('ring-closing-landed',progress===1);
+      if(at<splitAt){
+        const progress=Math.min(1,Math.max(0,at/arrival)),distance=progress*progress*(3-2*progress);
+        sprite.style.transform=`translate3d(${home+(land-home)*distance}px,0,0) scaleX(${direction})`;
+      }else if(performer.hidden){
+        const w=width*effectScale,h=height*effectScale;
+        sprite.classList.add('ring-closing-fitted');
+        Object.assign(sprite.style,{width:w+'px',height:h+'px',left:(stage.width-w)/2+'px',
+          top:stage.height-h+'px',transform:`scaleX(${direction})`});
+        performer.hidden=false;
+      }
+      if(enemy){
+        const [pull,rise,tilt]=sampleCombatTrack(lift,at);
+        enemy.style.translate=`${(grabX-opponent.x)*pull}px ${-opponent.height*rise}px`;
+        enemy.style.rotate=tilt*direction+'deg';
+      }
     };
     const tick=now=>{
       if(!current()||visual.body)return;
       const at=isVideo?video.currentTime*1000:now-started;
       draw(at);
-      if(at<arrival)frame=requestAnimationFrame(tick);
+      if(at<duration)frame=requestAnimationFrame(tick);
     };
     if(isVideo){
       video=sprite;
@@ -3032,7 +3066,9 @@ function startRingClosingArt(event,source,target){
       video.play().catch(returnHome);
     }
     draw(0);
-    layer.appendChild(sprite);document.body.appendChild(layer);
+    layer.append(sprite,performer);
+    if(enemy)layer.appendChild(enemy);
+    document.body.appendChild(layer);
     visual.playing=true;syncRingClosingArt();sound();
     frame=requestAnimationFrame(tick);
     // Decode failure or a backgrounded tab must still return control to the room.
@@ -3045,7 +3081,7 @@ function startRingClosingArt(event,source,target){
     const gif=new Image();
     gif.onload=()=>start(gif,false);
     gif.onerror=()=>{if(current()){sound();finish()}};
-    gif.src=RING_CLOSING_ART+'.gif';
+    gif.src=RING_CLOSING_ART+'.gif?v=fit';
   };
   setTimeout(fallback,450);
   timer=setTimeout(()=>{if(current()){sound();finish()}},950);

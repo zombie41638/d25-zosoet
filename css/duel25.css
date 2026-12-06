@@ -1421,9 +1421,9 @@ body.in-battle #app{padding-top:2px}
 .mat-combat-swing{z-index:1;image-rendering:pixelated}
 .mat-combat-swing.enhanced{image-rendering:auto}
 .mat-combat-scene.ring-closing-scene{inset:auto;overflow:visible}
-.mat-combat-scene.ring-closing-landed{overflow:hidden}
-.ring-closing-sprite,.ring-closing-return{position:absolute;max-width:none;pointer-events:none}
+.ring-closing-sprite,.ring-closing-performer,.ring-closing-opponent,.ring-closing-return{position:absolute;max-width:none;pointer-events:none}
 .ring-closing-sprite{left:0}
+.ring-closing-opponent,.ring-closing-performer{object-fit:contain}
 .ring-closing-return{position:fixed;z-index:1192;object-fit:contain}
 .ring-closing-hidden{visibility:hidden}
 .ring-closing-damage{position:absolute;overflow:hidden}
