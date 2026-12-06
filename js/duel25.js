@@ -1183,7 +1183,7 @@ CHARS.zilu={n:'子路',t:'賈丘專屬',f:'bus',v3only:true,hidden:true,img:'zil
    {id:2,name:'超高速',type:'輔助型',desc:'永久使自身早於目前對手出牌時立即獲得2層強壯，每回合一次；保留原本等待10秒獲得1層強壯的效果',
      instantFx:(r,i,o)=>{r.st[i].ziluFast=1;return '獲得永久被動【超高速】：先於目前對手出牌時立即獲得2層強壯，每回合一次！';}}
  ]};
-CHARS.rufo={n:'羅佳',t:'環指野獸派',f:'bus',img:'rufo',sfx:'rufo',d:'【Limbus陣營】四種花色任務：♠攻擊命中、♦反擊成功、♥實際回復生命、♣成功封鎖治療。完成其中任意三項獲得1層【野獸派－狼面】（強壯+1、攻擊命中附加1層流血），立繪改為rufo2並解鎖【爆裂呈現】。發動後在本次戰鬥開始時先進行4連擊廣域亂射，每擊基礎傷害等於累計發動次數，總基礎傷害為「累計發動次數×4」，傷害受威力增減影響；接著隨機取得一項花色任務，完成即可再次發動。流血：持有者使用黑色牌時受到等同流血層數的傷害，之後流血-1。25絕技：【展現】（爆裂呈現已使用次數立即+3，仍須依原本任務解鎖使用）、【著色】（永久將爆裂呈現的4連擊改為群體攻擊，每擊攻擊所有敵人含後備；一般模式或敵方只剩一名可出戰角色時，沿用群體效果翻倍規則）。',
+CHARS.rufo={n:'羅佳',t:'環指野獸派',f:'bus',img:'rufo',sfx:'rufo',d:'【Limbus陣營】四種花色任務：♠攻擊命中、♦反擊成功、♥實際回復生命、♣成功封鎖治療。完成其中任意三項獲得1層【野獸派－狼面】（強壯+1、攻擊命中附加1層流血），切換為狼面立繪並解鎖【爆裂呈現】。發動後在本次戰鬥開始時先進行4連擊廣域亂射，每擊基礎傷害等於累計發動次數，總基礎傷害為「累計發動次數×4」，傷害受威力增減影響；接著隨機取得一項花色任務，完成即可再次發動。流血：持有者使用黑色牌時受到等同流血層數的傷害，之後流血-1。25絕技：【展現】（爆裂呈現已使用次數立即+3，仍須依原本任務解鎖使用）、【著色】（永久將爆裂呈現的4連擊改為群體攻擊，每擊攻擊所有敵人含後備；一般模式或敵方只剩一名可出戰角色時，沿用群體效果翻倍規則）。',
   d25Skills:[
     {id:1,name:'展現',type:'進攻型',desc:'爆裂呈現的已使用次數立即增加3，仍須依原本任務解鎖使用',
       instantFx:(r,i,o)=>{r.st[i].rufoSkillUses=(r.st[i].rufoSkillUses||0)+3;return `【展現】使爆裂呈現的已使用次數+3（累計${r.st[i].rufoSkillUses}次，下次發動為第${r.st[i].rufoSkillUses+1}次）！`; }},
@@ -1422,7 +1422,7 @@ function valorantShopUI(i){
 }
 const bambooCanSkin=(st,card)=>!!(card&&'SC'.includes(card[0])&&(st.bambooAny||+card.slice(1)>=10));
 const baseImgK=k=>k==='heathcliff'&&room&&((room.chars&&room.st&&room.chars.some((c,i)=>c==='heathcliff'&&room.st[i].dullahan))||(room.team&&room.team.some(t=>t.some(m=>m.c==='heathcliff'&&m.st&&m.st.dullahan))))?'heathcliff2':(k==='rufo'&&room&&room.chars&&room.st&&room.chars.some((c,i)=>c==='rufo'&&room.st[i]&&(room.st[i].rufoWolf||0)>0)?'rufo2':(k==='verg'&&room&&((room.chars&&room.st&&room.chars.some((c,i)=>c==='verg'&&room.st[i].vergEgo))||(room.team&&room.team.some(t=>t.some(m=>m.c==='verg'&&m.st&&m.st.vergEgo))))?'verg2':(k==='sinclair'&&room&&room.team&&room.team.some(t=>t.some(m=>m.c==='sinclair'&&m.st&&m.st.noble))?'rouge2':(k&&CHARS[k]&&CHARS[k].img)||k||TEST_DUMMY)));
-const imgK=(k,s,hp)=>k==='sinclair'&&s?(s.noble?'rouge2':'rouge'):k==='san'?((s?.feast??0)>=SANCHO_PORTRAIT_FEAST?'san2':'san'):k==='heathcliff'&&s?(s.dullahan?'heathcliff2':'heathcliff'):k==='tkt'?(hp<10?'tkt3':hp<20?'tkt2':'tkt'):k==='rien'?(s||room?.st?.[room.chars?.indexOf('rien')])?.repUsed?'rien3':'rien':k==='albina'?albinaFascia(s||room?.st?.[room.chars?.indexOf('albina')]||{})?'albina2':'albina':k==='sora'?(s||room?.st?.[room.chars?.indexOf('sora')])?.soraEgo?'sora2':'sora':k==='spider'?spiderArt(s||room?.st?.[room.chars?.indexOf('spider')]):k==='warden'?((s||room?.st?.[1])?.wardenStage>=2?'warden2':'warden'):k==='kira'?kiraArt(s||room?.st?.[room.chars?.indexOf('kira')]):k==='firefu'?firefuArt(s||room?.st?.[room.chars?.indexOf('firefu')]):k==='lucio'?(s||room?.st?.[room.chars?.indexOf('lucio')])?.lucio25?'lucio2':'lucio':baseImgK(k);
+const imgK=(k,s,hp)=>k==='rufo'&&s?(s.rufoWolf>0?'rufo2':'rufo'):k==='sinclair'&&s?(s.noble?'rouge2':'rouge'):k==='san'?((s?.feast??0)>=SANCHO_PORTRAIT_FEAST?'san2':'san'):k==='heathcliff'&&s?(s.dullahan?'heathcliff2':'heathcliff'):k==='tkt'?(hp<10?'tkt3':hp<20?'tkt2':'tkt'):k==='rien'?(s||room?.st?.[room.chars?.indexOf('rien')])?.repUsed?'rien3':'rien':k==='albina'?albinaFascia(s||room?.st?.[room.chars?.indexOf('albina')]||{})?'albina2':'albina':k==='sora'?(s||room?.st?.[room.chars?.indexOf('sora')])?.soraEgo?'sora2':'sora':k==='spider'?spiderArt(s||room?.st?.[room.chars?.indexOf('spider')]):k==='warden'?((s||room?.st?.[1])?.wardenStage>=2?'warden2':'warden'):k==='kira'?kiraArt(s||room?.st?.[room.chars?.indexOf('kira')]):k==='firefu'?firefuArt(s||room?.st?.[room.chars?.indexOf('firefu')]):k==='lucio'?(s||room?.st?.[room.chars?.indexOf('lucio')])?.lucio25?'lucio2':'lucio':baseImgK(k);
 function rollIshExtra(s0,round){s0.ishExtra=rnd(['S','C','H','D'].filter(s=>s!==s0.ishSet));s0.ishExtraRound=round}
 const charArtDir=k=>`assets/images/characters/${({spider1:'spider',spider2:'spider',spider3:'spider',warden2:'warden',kira1:'kira',kira3:'kira',heathcliff2:'heathcliff',rouge2:'rouge',rufo2:'rufo',verg2:'verg',firefu1:'firefu',firefu2:'firefu',firefu3:'firefu',lucio2:'lucio',sora2:'sora',albina2:'albina',san2:'san'})[k]||k}`;
 // Record the screen position of the supplied portrait. The opposite side mirrors it.
@@ -1442,6 +1442,8 @@ const singleSidedPortraits=new Map([
   ['jia_qiu','right'],
   ['umb','left'],
   ['bamboo','left'],
+  ['rufo','left'],
+  ['rufo2','left'],
 ]);
 const mirroredPortraitSelector=[
   'img[data-p="right"]:is([src$="_left-shared.webp"],[src$="_left-shared-card.webp"])',
@@ -3118,7 +3120,7 @@ function preloadCombatImage(src,images=combatImagePreloads){
 }
 const combatVariants={
   firefu:['firefu1','firefu2','firefu3'],kira:['kira3'],tkt:['tkt2','tkt3'],
-  rien:['rien3'],sora:['sora2'],spider:['spider2','spider3'],albina:['albina2'],san:['san','san2'],sinclair:['rouge2']
+  rien:['rien3'],sora:['sora2'],spider:['spider2','spider3'],albina:['albina2'],san:['san','san2'],sinclair:['rouge2'],rufo:['rufo2']
 };
 function preloadBattleArt(r){
   if(!r?.chars||r.status!=='playing')return;
