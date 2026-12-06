@@ -2434,7 +2434,7 @@ const RING_CLOSING_ART='assets/images/characters/ring/closing';
 const RING_CLOSING_SOUND='assets/audio/sfx/characters/ring_closing.mp3';
 const RING_CLOSING_SOUND_GAIN=10**(-10/20);
 const RING_CLOSING_SCENE={
-  duration:4560,arrival:600,returnMs:260,
+  introMs:520,duration:4560,arrival:600,
   width:720,height:405,landingX:350,foot:281,bodyHeight:132,
   splitAt:2200,fieldAt:2920,pose:{width:152,height:132,x:86,foot:125},
   // Torso positions in the source frames, including the forward windup before the first swing.
@@ -2477,7 +2477,7 @@ function scheduleCombatFx(events,chars=room?.chars,quiet=false,state=room){
       continue;
     }
     if(e.ringClosingHit!==undefined&&!quiet){
-      out.push({...e,fx:'ringClosingHit',delay:RING_CLOSING_SCENE.hits[e.ringClosingHit]-160});
+      out.push({...e,fx:'ringClosingHit',delay:RING_CLOSING_SCENE.introMs+RING_CLOSING_SCENE.hits[e.ringClosingHit]-160});
       continue;
     }
     const matArt=MAT_COMBAT_ART[e.kind];
@@ -2979,7 +2979,7 @@ function startRingClosingArt(event,source,target){
   if(!actor||!stage?.width||!stage.height||stage.bottom<=0||stage.top>=innerHeight){playRingClosingSound();return}
   ringClosingVisual?.finish(true);
   preloadRingClosing(false);
-  const {duration,arrival,returnMs,width,height,landingX,foot,bodyHeight,splitAt,fieldAt,pose,approach,lift}=RING_CLOSING_SCENE;
+  const {introMs,duration,arrival,width,height,landingX,foot,bodyHeight,splitAt,fieldAt,pose,approach,lift,hits}=RING_CLOSING_SCENE;
   const body=opponent?.body||{x:.5,y:.46};
   const torsoX=opponent?opponent.x+(body.x-.5)*opponent.width-stage.left:stage.width/2;
   const torsoY=opponent?opponent.y+(body.y-.5)*opponent.height-stage.top:stage.height*.46;
@@ -2999,6 +2999,27 @@ function startRingClosingArt(event,source,target){
   layer.className='mat-combat-scene ring-closing-scene';
   layer.setAttribute('aria-hidden','true');
   Object.assign(layer.style,{left:stage.left+'px',top:stage.top+'px',width:stage.width+'px',height:stage.height+'px'});
+  const intro=document.createElement('div');
+  intro.className='ring-closing-opening';
+  intro.style.setProperty('--opening-time',introMs+'ms');
+  intro.innerHTML=Array.from({length:9},(_,i)=>`<i style="--line-x:${4+i*12}%;--line-angle:${[-28,21,-10,28,-22,9,19,-14,22][i]}deg;--line-delay:${i%3*35}ms"></i>`).join('');
+  const damageLayer=document.createElement('div');
+  damageLayer.className='ring-closing-numbers';
+  const hud=document.createElement('div');
+  hud.className='ring-closing-hp';
+  const label=document.createElement('span'),hpText=document.createElement('b'),bar=document.createElement('i');
+  label.textContent=CHARS[event.targetChar]?.n||room.seats[event.seat]?.name||'敵方';
+  hud.append(label,hpText,bar);
+  hud.hidden=!event.health?.length;
+  let healthIndex=-1;
+  const showHealth=index=>{
+    const status=event.health?.[index];
+    if(!status||index===healthIndex)return;
+    healthIndex=index;
+    hpText.textContent=`${tidyHp(status.hp)} / ${tidyHp(status.max)}`;
+    bar.style.width=`${Math.max(0,Math.min(1,status.hp/Math.max(1,status.max)))*100}%`;
+  };
+  showHealth(0);
   const wideField=document.createElement('div');
   wideField.className='ring-closing-wide-field';
   wideField.hidden=true;
@@ -3022,7 +3043,7 @@ function startRingClosingArt(event,source,target){
     Object.assign(enemy.style,{left:opponent.x-stage.left-opponent.width/2+'px',
       top:opponent.y-stage.top-opponent.height/2+'px',width:opponent.width+'px',height:opponent.height+'px'});
   }
-  let timer,frame,video,audio,played=false,returnX=actor.x,returnFloor=stage.bottom;
+  let timer,frame,video,audio,played=false;
   const current=()=>ringClosingVisual===visual;
   const sound=()=>{if(!played){played=true;audio=playRingClosingSound()}};
   const finish=(interrupt=false)=>{
@@ -3031,51 +3052,49 @@ function startRingClosingArt(event,source,target){
     if(video){video.pause();video.removeEventListener('ended',returnHome);video.removeEventListener('error',returnHome)}
     if(interrupt&&audio){audio.pause();activeSfx.delete(audio)}
     layer.remove();
-    visual.body?.remove();
     ringClosingVisual=null;
     syncRingClosingArt();
+    if(!interrupt){
+      damageFx.pending.push(...visual.damage.filter(e=>e.ringClosingHit>=strikeIndex).map(e=>({...e,ringClosing:false,delay:0})));
+      if(damageFx.pending.length)flushDamageFx();
+    }
   };
-  const visual={key:`${event.source}:${event.sourceMember}`,targetKey:enemy?field.dataset.damageTarget:null,finish,playing:false};
+  const visual={key:`${event.source}:${event.sourceMember}`,targetKey:enemy?field.dataset.damageTarget:null,finish,playing:false,damage:[]};
   ringClosingVisual=visual;
-  function returnHome(){
-    if(!current()||visual.body)return;
-    clearTimeout(timer);cancelAnimationFrame(frame);
-    video?.pause();
-    const body=new Image();
-    visual.body=body;
-    performer.hidden=true;
-    if(suspension)suspension.thread.hidden=suspension.anchor.hidden=true;
-    body.className='ring-closing-return';
-    setCombatTargetArt(body,actor);
-    Object.assign(body.style,{left:actor.x-actor.width*.45+'px',top:returnFloor-actor.height*.9+'px',
-      width:actor.width*.9+'px',height:actor.height*.9+'px'});
-    document.body.appendChild(body);
-    const dy=actor.y+actor.height/2-returnFloor;
-    body.animate([{translate:`${returnX-actor.x}px 0px`},{translate:`0px ${dy}px`}],
-      {duration:returnMs,easing:'ease-out',fill:'both'});
-    const fade=[{opacity:1},{opacity:0}],fadeOptions={duration:140,fill:'forwards'};
-    layer.querySelector('.ring-closing-sprite')?.animate(fade,fadeOptions);
-    if(!wideField.hidden)wideField.animate(fade,fadeOptions);
-    timer=setTimeout(finish,returnMs);
-  }
+  const returnHome=()=>finish();
+  let strikeIndex=0;
+  const showStrikes=at=>{
+    while(strikeIndex<hits.length&&at>=hits[strikeIndex]){
+      showHealth(strikeIndex+1);
+      for(const [i,e] of visual.damage.filter(e=>e.ringClosingHit===strikeIndex).entries()){
+        const pop=document.createElement('div');
+        pop.className='damage-pop'+(e.shield?' shield':'');
+        pop.textContent='−'+e.amount;
+        const liftTarget=e.key===visual.targetKey&&enemy;
+        const rect=liftTarget?enemy.getBoundingClientRect():e.rect;
+        pop.style.left=Math.max(26,Math.min(innerWidth-26,rect.left+rect.width*.5+(i%3-1)*24))+'px';
+        pop.style.top=Math.max(76,Math.min(innerHeight-42,rect.top+rect.height*.60))+'px';
+        damageLayer.appendChild(pop);
+        pop.addEventListener('animationend',()=>pop.remove(),{once:true});
+      }
+      strikeIndex++;
+    }
+  };
   const start=(sprite,isVideo)=>{
     if(!current()||visual.playing)return;
     clearTimeout(timer);
     sprite.className='ring-closing-sprite';
     Object.assign(sprite.style,{width:width*scale+'px',height:height*scale+'px',top:stage.height-foot*scale+'px'});
-    const started=performance.now();
-    let lastAt=-1,lastAdvance=started;
+    let started,lastAt=-1,lastAdvance;
     const drawThread=(line,x,y,toX,toY,opacity)=>{
       const dx=toX-x,dy=toY-y;
       line.style.cssText=`left:${x}px;top:${y}px;width:${Math.hypot(dx,dy)}px;transform:rotate(${Math.atan2(dy,dx)}rad);opacity:${opacity}`;
     };
     const draw=at=>{
-      returnX=landing;
       if(at<splitAt){
         const progress=Math.min(1,Math.max(0,at/arrival)),distance=progress*progress*(3-2*progress);
         const [authoredX]=sampleCombatTrack(approach,at);
-        returnX=actor.x+(landing-actor.x)*distance;
-        const x=returnX-stage.left-localX(authoredX);
+        const x=actor.x+(landing-actor.x)*distance-stage.left-localX(authoredX);
         sprite.style.transform=`translate3d(${x}px,0,0) scaleX(${direction})`;
       }else if(performer.hidden){
         const w=width*effectScale,h=height*effectScale;
@@ -3092,14 +3111,12 @@ function startRingClosingArt(event,source,target){
       // The full-screen installation has its own floor. Carry the foreground onto it together.
       const [floorMix]=sampleCombatTrack(floorTrack,at);
       const floorShift=(screenFloor-stage.bottom)*floorMix;
-      returnFloor=stage.bottom+floorShift;
       performer.style.translate=`0px ${floorShift}px`;
       if(suspension){
         const {torsoX,torsoY,grabX,maxRise,thread,anchor}=suspension;
         const [pull,rise,tilt]=sampleCombatTrack(lift,at);
         const dx=(grabX-torsoX)*pull,dy=floorShift-Math.min(Math.max(0,maxRise+floorShift),opponent.height*rise);
         enemy.style.translate=`${dx}px ${dy}px`;
-        if(visual.damageClip)visual.damageClip.style.translate=enemy.style.translate;
         enemy.style.rotate=tilt*direction+'deg';
         thread.hidden=anchor.hidden=pull<.02;
         if(!thread.hidden){
@@ -3112,9 +3129,10 @@ function startRingClosingArt(event,source,target){
           drawThread(anchor,x+direction*stage.width*.12,anchorY,x,y,pull*.82);
         }
       }
+      showStrikes(at);
     };
     const tick=now=>{
-      if(!current()||visual.body)return;
+      if(!current())return;
       const at=isVideo?video.currentTime*1000:now-started;
       if(at!==lastAt){
         draw(at);lastAt=at;lastAdvance=now;
@@ -3124,21 +3142,27 @@ function startRingClosingArt(event,source,target){
       }
       if(at<duration)frame=requestAnimationFrame(tick);
     };
-    if(isVideo){
-      video=sprite;
-      video.currentTime=0;
-      video.addEventListener('ended',returnHome,{once:true});
-      video.addEventListener('error',returnHome,{once:true});
-      video.play().catch(returnHome);
-    }
-    draw(0);
-    layer.append(wideField,sprite,performer);
-    if(suspension)layer.append(suspension.thread,suspension.anchor,enemy);
+    layer.append(intro,hud,damageLayer);
     document.body.appendChild(layer);
-    visual.playing=true;syncRingClosingArt();sound();
-    frame=requestAnimationFrame(tick);
-    // Decode failure or a backgrounded tab must still return control to the room.
-    timer=setTimeout(returnHome,duration);
+    visual.playing=true;syncRingClosingArt();
+    timer=setTimeout(()=>{
+      if(!current())return;
+      intro.remove();
+      layer.prepend(wideField,sprite,performer);
+      if(suspension)damageLayer.before(suspension.thread,suspension.anchor,enemy);
+      if(isVideo){
+        video=sprite;
+        video.currentTime=0;
+        video.addEventListener('ended',returnHome,{once:true});
+        video.addEventListener('error',returnHome,{once:true});
+        video.play().catch(returnHome);
+      }
+      started=lastAdvance=performance.now();
+      draw(0);sound();
+      frame=requestAnimationFrame(tick);
+      // Decode failure or a backgrounded tab must still return control to the room.
+      timer=setTimeout(returnHome,duration);
+    },introMs);
   };
   let loadingGif=false;
   const fallback=()=>{
@@ -4105,20 +4129,16 @@ function startWardenBeamCues(combat,L){
 function stopWardenBeams(){combatFx.beams.forEach((timers,fx)=>{timers.forEach(clearTimeout);fx.remove()});combatFx.beams.clear();combatFx.beamCues.forEach(stopWardenCues);combatFx.beamCues.clear();combatFx.beamCueSeen.clear();document.body?.setAttribute('data-warden-beam-quake','')}
 function flushDamageFx(){
   const events=damageFx.pending.splice(0);if(!events.length)return;
-  const targets=Array.from(document.querySelectorAll('[data-damage-target]')),counts={},clips=new Map();
+  const targets=Array.from(document.querySelectorAll('[data-damage-target]')),counts={};
   events.forEach(e=>{
     const key=`${e.seat}:${e.member}`,target=targets.find(el=>el.dataset.damageTarget===key)||targets.find(el=>el.dataset.damageTarget===`${e.seat}:summary`);
     if(!target)return;const rect=target.getBoundingClientRect();if(!rect.height||(!rect.width&&!target.classList.contains('art-wrap')))return;
+    if(e.ringClosing&&ringClosingVisual){
+      ringClosingVisual.damage.push({...e,key,rect});
+      return;
+    }
     let layer=document.getElementById('damageFxLayer');
     if(!layer){layer=document.createElement('div');layer.id='damageFxLayer';layer.setAttribute('aria-hidden','true');document.body.appendChild(layer)}
-    if(e.ringClosing&&!clips.has(key)){
-      const clip=document.createElement('div');
-      clip.className='ring-closing-damage';
-      clip.style.cssText=`left:${rect.left}px;top:${rect.top}px;width:${rect.width}px;height:${rect.height}px`;
-      layer.appendChild(clip);clips.set(key,clip);
-      if(ringClosingVisual?.targetKey===key)ringClosingVisual.damageClip=clip;
-    }
-    const clip=e.ringClosing?clips.get(key):null;
     const n=counts[key]||0;counts[key]=n+1;
     const pop=document.createElement('div');pop.className='damage-pop'+(e.healing?' healing':e.shield?' shield':'')+(target.classList.contains('rchip')?' compact':'');
     pop.textContent=(e.healing?'＋':'−')+e.amount;
@@ -4126,12 +4146,12 @@ function flushDamageFx(){
     if(e.environment){const label=document.createElement('small');label.textContent=environmentInfo(e.environment).n;pop.appendChild(label)}
     if(e.shield){const label=document.createElement('small');label.textContent='護盾';pop.appendChild(label)}
     const offset=(n%3-1)*28;
-    pop.style.left=(clip?rect.width*.5+(n%3-1)*Math.min(28,rect.width*.16):Math.max(30,Math.min(window.innerWidth-30,rect.left+rect.width*.5+offset)))+'px';
-    pop.style.top=(clip?rect.height*.65:Math.max(70,rect.top+rect.height*.42))+'px';
+    pop.style.left=Math.max(30,Math.min(window.innerWidth-30,rect.left+rect.width*.5+offset))+'px';
+    pop.style.top=Math.max(70,rect.top+rect.height*.42)+'px';
     const delay=Number.isFinite(e.delay)?e.delay:n*160;pop.style.animationDelay=delay+'ms';
     if(['thorns','allIn'].includes(e.environment)){const pulse=document.createElement('div');pulse.className='environment-cost-pulse env-cost-'+e.environment;pulse.style.cssText=`left:${rect.left+rect.width*.5}px;top:${rect.top+rect.height*.5}px;width:${Math.min(170,rect.width)}px;height:${Math.min(170,rect.height)}px;--cost-delay:${delay}ms`;pulse.innerHTML=e.environment==='thorns'?'<svg viewBox="0 0 100 100"><path d="M15 55Q18 15 50 22T82 55T45 80T15 55 M24 35l-8-13m34 0 6-12m24 35 13-6M65 78l5 13m-41-19-10 9"/></svg>':environmentEmblem('allIn');layer.appendChild(pulse);setTimeout(()=>pulse.remove(),1100+delay)}
-    (clip||layer).appendChild(pop);
-    const remove=()=>{pop.remove();if(clip&&!clip.childElementCount)clip.remove()};
+    layer.appendChild(pop);
+    const remove=()=>pop.remove();
     if(e.cinematic&&wardenEndingFx)queueWardenFinalTimer(wardenEndingFx,remove,1200+delay);else setTimeout(remove,1200+delay);
   });
 }
@@ -4816,7 +4836,8 @@ function scheduleDamageFx(damage,combat,healing,quiet){
     if(e.firefuStrike)return {...e,delay:quiet?160:FIREFU_FLIGHT.impact};
     if(e.environment==='allIn')return {...e,delay:allInDelay};
     const hit=hits.get(n);
-    return hit?{...e,delay:combatDamageDelay(hit),...(hit.fx==='ringClosingHit'?{ringClosing:true}:{})}:e;
+    return hit?{...e,delay:combatDamageDelay(hit),
+      ...(hit.fx==='ringClosingHit'?{ringClosing:true,ringClosingHit:hit.ringClosingHit}:{})}:e;
   });
 }
 function combatPlaybackDuration(result,state){
@@ -4833,7 +4854,7 @@ function combatPlaybackDuration(result,state){
     }
     if(event.fx==='matHit')return combatImpactDelay(event);
     if(event.fx==='rienReplica')return RIEN_REPLICA_ATTACK_MS+RIEN_REPLICA_ART_MS+950;
-    if(event.fx==='ringClosing')return RING_CLOSING_SCENE.duration+RING_CLOSING_SCENE.returnMs+950;
+    if(event.fx==='ringClosing')return RING_CLOSING_SCENE.introMs+RING_CLOSING_SCENE.duration+950;
     if(event.fx==='firefuFlight')return FIREFU_FLIGHT.end;
     if(event.fx==='fsfuSnipe')return 2750+750;
     if(event.fx==='fsluUltimate')return FSLU_ULTIMATE.duration+750;
@@ -6622,8 +6643,9 @@ const fxStart=damage.length,combatStart=combat.length,n=nut[t];const finish=()=>
     const a=extra.ringClosing,s=st[a];
     const targets=environmentMembers({...rm0,hp,st,team:tcl}).filter(m=>enemies(a).includes(m.i));
     const center=targets.find(m=>m.i===battleOpponent(rm0,a)&&m.k<0)||targets.find(m=>m.k<0);
+    const health=center?[{hp:center.hp,max:center.max}]:null;
     if(center)combat.push({kind:'ringClosing',source:a,sourceMember:rm.act?.[a]??-1,
-      seat:center.i,member:rm.act?.[center.i]??-1});
+      seat:center.i,member:rm.act?.[center.i]??-1,targetChar:center.c,health});
     const base=targets.length===1?2:1,b=calcBuffs('ring',s);
     ringClosingBase=base;
     s.ringClosingUsed=true;
@@ -6638,6 +6660,7 @@ const fxStart=damage.length,combatStart=combat.length,n=nut[t];const finish=()=>
       }
       for(let index=first;index<combat.length;index++)combat[index].ringClosingHit=hit;
       guard();
+      if(health)health.push({hp:Math.max(0,hp[center.i]),max:mx(center.i)});
     }
     const state=settleResolved({instant:true}),next={...rm0,...state};
     settleInstantBattle(next,log,true);

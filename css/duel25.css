@@ -1421,8 +1421,26 @@ body.in-battle #app{padding-top:2px}
 .mat-combat-swing{z-index:1;image-rendering:pixelated}
 .mat-combat-swing.enhanced{image-rendering:auto}
 .mat-combat-scene.ring-closing-scene{inset:auto;overflow:visible}
-.ring-closing-sprite,.ring-closing-performer,.ring-closing-opponent,.ring-closing-return{position:absolute;max-width:none;pointer-events:none}
+.ring-closing-sprite,.ring-closing-performer,.ring-closing-opponent{position:absolute;max-width:none;pointer-events:none}
 .ring-closing-sprite{left:0}
+.ring-closing-opening,.ring-closing-numbers{position:fixed;inset:0;overflow:hidden;pointer-events:none}
+.ring-closing-opening{background:radial-gradient(ellipse at 50% 55%,#361014,#10090b 72%)}
+.ring-closing-opening>i{position:absolute;top:-35vh;left:var(--line-x);width:2px;height:170vh;
+  background:linear-gradient(180deg,#6f0b15 4%,#ff6457 52%,#a8111d 92%);
+  box-shadow:0 0 11px #ff2027;transform-origin:center;animation:ringClosingOpening var(--opening-time) ease-out var(--line-delay) both}
+@keyframes ringClosingOpening{
+  0%{opacity:0;transform:rotate(var(--line-angle)) scaleY(.12)}
+  34%,80%{opacity:.9;transform:rotate(var(--line-angle)) scaleY(1)}
+  100%{opacity:0;transform:rotate(var(--line-angle)) scaleY(1)}
+}
+.ring-closing-numbers{z-index:2}
+.ring-closing-numbers .damage-pop{animation-duration:.64s}
+.ring-closing-hp{position:fixed;top:max(16px,env(safe-area-inset-top));left:50%;z-index:3;transform:translateX(-50%);
+  width:min(320px,calc(100vw - 32px));padding:10px 14px 13px;overflow:hidden;box-sizing:border-box;
+  border:1px solid #b45050;border-radius:6px;background:#1f1012ea;color:#fff6ee;pointer-events:none;
+  font-weight:650;font-variant-numeric:tabular-nums}
+.ring-closing-hp>b{float:right;margin-left:12px}
+.ring-closing-hp>i{position:absolute;bottom:0;left:0;height:3px;background:#ff6b5d;transition:width .13s ease-out}
 .ring-closing-wide-field{position:fixed;inset:0;background:
   linear-gradient(180deg,#12161688,#24171555),
   url('../assets/images/characters/ring/closing-field.webp') center/cover #191817;pointer-events:none}
@@ -1431,10 +1449,8 @@ body.in-battle #app{padding-top:2px}
   background:linear-gradient(90deg,#c51b26,#ff9b80 85%,#fa463c);box-shadow:0 0 6px #ff302a}
 .ring-closing-thread-anchor{height:1px;background:linear-gradient(90deg,#de292d20,#ff6551 75%,#ffa285)}
 .ring-closing-opponent,.ring-closing-performer{object-fit:contain}
-.ring-closing-return{position:fixed;z-index:1192;object-fit:contain}
 .ring-closing-hidden{visibility:hidden}
-.ring-closing-damage{position:absolute;overflow:hidden}
-body.ring-closing-playing > :not(.ring-closing-scene,.ring-closing-return){opacity:0!important;visibility:hidden!important;pointer-events:none!important}
+body.ring-closing-playing > :not(.ring-closing-scene){opacity:0!important;visibility:hidden!important;pointer-events:none!important}
 @media(prefers-reduced-motion:reduce){.firefu-flight-art{display:none}.firefu-in-flight{visibility:visible}}
 .warden-nail{position:absolute;transform:translate(-50%,-50%);animation:wardenNailLife var(--nail-life) linear both;animation-delay:var(--nail-start);isolation:isolate}
 .warden-nail-motion{position:absolute;inset:0;animation:wardenNailDrop var(--nail-fall) cubic-bezier(.32,0,.92,.62) both;animation-delay:var(--nail-start)}
