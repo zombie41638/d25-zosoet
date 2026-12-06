@@ -639,6 +639,23 @@ function trainingFeedback(r=room){
   return sequence.beats[trainingPractice.feedbackPositions?.get(sequence.key)||0]||null;
 }
 let trainingFeedbackTimer=null;
+function advanceTrainingFeedback(pending=trainingFeedbackTimer){
+  if(!pending||pending!==trainingFeedbackTimer||combatActionLocked())return;
+  const {practice,key,timer}=pending;
+  if(trainingPractice!==practice||trainingFeedbackSequence(room)?.key!==key)return;
+  clearTimeout(timer);
+  trainingFeedbackTimer=null;
+  const positions=practice.feedbackPositions??=new Map();
+  positions.set(key,(positions.get(key)||0)+1);
+  render();
+  tick();
+}
+globalThis.document?.addEventListener?.('click',event=>{
+  if(event.defaultPrevented||!trainingFeedbackTimer||
+    event.target.closest?.('button,a,input,label,select,textarea,summary,[onclick],[role="button"],[role="dialog"],[contenteditable]')||
+    window.getSelection()?.isCollapsed===false)return;
+  advanceTrainingFeedback();
+});
 function syncTrainingFeedback(){
   const sequence=trainingFeedbackSequence(room);
   const feedback=trainingFeedback();
@@ -649,16 +666,9 @@ function syncTrainingFeedback(){
   }
   if(trainingFeedbackTimer?.key===sequence.key&&trainingFeedbackTimer.practice===trainingPractice)return true;
   if(trainingFeedbackTimer)clearTimeout(trainingFeedbackTimer.timer);
-  const practice=trainingPractice,{key}=sequence;
-  const timer=setTimeout(()=>{
-    trainingFeedbackTimer=null;
-    if(trainingPractice!==practice||trainingFeedbackSequence(room)?.key!==key)return;
-    const positions=practice.feedbackPositions??=new Map();
-    positions.set(key,(positions.get(key)||0)+1);
-    render();
-    tick();
-  },Math.max(2200,Math.min(4500,1350+feedback.text.length*65)));
-  trainingFeedbackTimer={key,practice,timer};
+  const pending={key:sequence.key,practice:trainingPractice};
+  pending.timer=setTimeout(()=>advanceTrainingFeedback(pending),Math.max(2200,Math.min(4500,1350+feedback.text.length*65)));
+  trainingFeedbackTimer=pending;
   return true;
 }
 function trainingOutcomeUI(feedback){
@@ -684,16 +694,17 @@ function trainingPracticeUI(){
     </section>`;
   }
   const score=room.d25[player],showUltimate=ultimate&&score.ready&&!score.used;
-  const effect=trainingFeedback();
+  const effect=!combatActionLocked()&&trainingFeedback();
   const heading=ultimateUse?.skill.name||(id==='yoshi'&&!ultimate?(step===0?'天殺':'再次演練天殺'):title);
   const last=step+1>=trainingDrills(id).length;
   const newDummy=done&&trainingNeedsNewDummy();
   let message;
   if(trainingPractice.completed)message='<p role="status">所有 25 絕技都已演示，訓練完成。</p>';
-  else if(effect)message=trainingOutcomeUI(effect);
+  else if(effect)message=`${trainingOutcomeUI(effect)}<button class="training-feedback-next" type="button" onclick="advanceTrainingFeedback()">點空白處繼續</button>`;
+  else if(combatActionLocked())message='<p role="status">等待結算。</p>';
   else if(done||ultimateUse&&trainingUltimateResult())message=`<p role="status">${room.hp[player]<=0?'這場對局已結束。':newDummy?'稍後換上新的木人樁。':'稍後自動接續。'}</p>`;
   else{
-    const instruction=combatActionLocked()?'等待結算。':ultimate&&score.bust?'重新練習計分。':
+    const instruction=room.phase==='reveal'?'選擇要保留為暗牌的牌。':ultimate&&score.bust?'重新練習計分。':
       showUltimate?'選擇一項 25 絕技。':'選擇一張手牌。';
     message=`<p data-training-action role="status">${instruction}</p>`;
   }

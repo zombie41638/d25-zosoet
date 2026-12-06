@@ -7560,7 +7560,6 @@ function enter(c,snapshot=null){
   render()}
 function tick(){ // 房主負責結算、輪盤與逾時
   if(combatActionLocked()||!room||room.cfg.tutorial||room.cfg.effectPreview||trainingPracticeFinished()||(!test&&(room.hostId?room.hostId!==uid:rd()!==0)))return;
-  if(room.phase==='play'&&trainingFeedback())return;
   if(wardenEndingPending()){const at=nextWardenEndingAt(room);if(Date.now()<at){scheduleWardenEndingTick(room);return}const next=advanceWardenEnding(JSON.parse(JSON.stringify(room)));room=next;save(next);return}
   if(wardenRewritePending()){if(Date.now()<room.wardenRewrite.endsAt){syncWardenRewrite();return}save(finishWardenRewrite(JSON.parse(JSON.stringify(room))));return}
   if(wardenContinuePending()){if(busy==='wardenContinueDone')return;const next=advanceWardenContinue(JSON.parse(JSON.stringify(room)));if(JSON.stringify(next.wardenContinue)===JSON.stringify(room.wardenContinue)&&next.status===room.status){scheduleWardenContinueTick(room);return}busy='wardenContinueDone';save(next).finally(()=>{if(busy==='wardenContinueDone')busy='';tick()});return}
@@ -8296,7 +8295,7 @@ function render(){document.body?.classList.toggle('training-active',!!(trainingR
   let act='';
   if(cfg.effectPreview)act=`<div class="row"><strong>${CombatEffects.catalog[cfg.effectPreview].label}</strong><button type="button" class="pri" onclick="replayCombatEffect()">播放特效</button></div>`;
   else if(cfg.tutorial)act=tutorialActionUI();
-  else if(trainingPracticeFinished()||trainingRoom()&&room.phase==='reveal')act='';
+  else if(trainingPracticeFinished())act='';
   else if(!playing)act=`<b style="font-size:18px">${room.winner>=0?'🏆 '+(cfg.boss?bossSideName(cfg,room.winner)+'（'+esc(names[room.winner])+'）':esc(names[room.winner]))+' 獲勝！':'平手！全員倒下'}</b><div class="row" style="justify-content:center"><button class="pri" onclick="rematch()">再來一場</button><button onclick="leave()">離開房間</button></div>`;
   else if(battleObservationActive())act=observationHandUI(s);
   else if(valorantShopPending())act='<span class="mut">等待 Valorant 玩家確認裝備，回合尚未開始…</span>';
@@ -8330,7 +8329,6 @@ function render(){document.body?.classList.toggle('training-active',!!(trainingR
     const controls=environmentTestUI()+(cfg.warden?wardenTestUI():testD25GrantUI()+testD25ContestUI()+testCharacterSkillsUI(s));
     if(controls)act=`<section class="battle-test-tools" aria-label="單人測試工具"><div class="mut">🧪 測試工具 · ${esc(names[s])}</div>${controls}</section>`+act;
   }
-  if(room.phase==='play'&&trainingFeedback()&&act)act=`<div inert>${act}</div>`;
   let h=top+battleObservationUI()+arena(timer+(trainingRoom()?trainingPracticeUI():'')+act);
   if(test&&!cfg.warden)h+=`<div class="box mut">🧪 全部手牌（有底線＝已公開）${room.seats.map((p,i)=>`<div>${esc(p.name)}：${room.hands[i].map(c=>chip(c,i,room.up[i].includes(c))).join('')}</div>`).join('')}</div>`;
   if(!cfg.warden)h+=cfg.n===3?`<div class="box players-summary"><b>全場玩家狀態</b>${pls}</div>`:`<div class="players-summary players-summary-hidden">${pls}</div>`;

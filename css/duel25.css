@@ -2516,6 +2516,8 @@ img[data-p="left"]:is([src$="_right-shared.webp"],[src$="_right-shared-card.webp
 .training-situations{font-size:13px}
 .training-situations>summary{color:#ded1ae}
 .training-outcome{border-left:2px solid #ffd952;padding-left:8px;margin:4px 0;color:#ffdf86}
+.training-coach .training-feedback-next{padding:3px 0;border:0;background:transparent;box-shadow:none;color:#d7c696;font-size:12px}
+.training-feedback-next:is(:hover,:focus-visible){text-decoration:underline}
 .training-slot-comparison{display:block}
 .combat-shell:has([data-training-outcome="clash"][data-training-side="mine"]) .clash-slot:first-child .pc,
 .combat-shell:has([data-training-outcome="clash"][data-training-side="enemy"]) .clash-slot:last-child .pc,
