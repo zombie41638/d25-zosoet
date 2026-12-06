@@ -2762,11 +2762,13 @@ function startRienReplicaArt(event,source,target){
       const attackHeight=59*scale,returnHeight=actor.height,returnX=actor.x,travel=returnX-lastCentre;
       const motion={duration:clamp(Math.abs(travel)*.6,460,620),easing:'ease-in-out',fill:'both'};
       if(enemy){
-        const dx=victim.x-enemyX,dy=victim.y+victim.height/2-enemyTop-enemyHeight;
+        const slot=document.querySelector(`#app .art-wrap[data-damage-target="${targetKey}"]`);
+        const homeTarget=matFighterArt(slot,true)||victim;
+        const dx=homeTarget.x-enemyX,dy=homeTarget.y+homeTarget.height/2-enemyTop-enemyHeight;
         enemy.style.transformOrigin='center bottom';
         enemy.animate([
           {transform:`translateX(${lastPush*direction}px)`},
-          {transform:`translate(${dx}px,${dy}px) scale(${victim.height/enemyHeight})`}
+          {transform:`translate(${dx}px,${dy}px) scale(${homeTarget.height/enemyHeight})`}
         ],motion);
       }
       sprite.classList.remove('rien-replica-at-edge');
