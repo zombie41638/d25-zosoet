@@ -2492,7 +2492,6 @@ img[data-p="left"]:is([src$="_right-shared.webp"],[src$="_right-shared-card.webp
 }
 .training-practice h2{margin:0 0 4px;font-size:clamp(14px,3vw,18px);line-height:1.4}
 .training-practice p{margin:0 0 4px;font-size:13px;line-height:1.55}
-.training-practice .training-matchup{color:#d5c292}
 .training-practice .row{margin:6px 0 0}
 .training-practice .row button{min-height:34px;padding:4px 10px;font-size:12px}
 .training-practice summary{cursor:pointer}
@@ -2517,7 +2516,12 @@ img[data-p="left"]:is([src$="_right-shared.webp"],[src$="_right-shared-card.webp
 .training-situations{font-size:13px}
 .training-situations>summary{color:#ded1ae}
 .training-outcome{border-left:2px solid #ffd952;padding-left:8px;margin:4px 0;color:#ffdf86}
-.combat-shell:has([data-training-outcome="slots"]) :is(.fighter-cards,.hand-heading),
+.training-slot-comparison{display:block}
+.combat-shell:has([data-training-outcome="clash"][data-training-side="mine"]) .clash-slot:first-child .pc,
+.combat-shell:has([data-training-outcome="clash"][data-training-side="enemy"]) .clash-slot:last-child .pc,
+.combat-shell:has([data-training-outcome="slots"]:not([data-training-side])) :is(.fighter-cards,.hand-heading),
+.combat-shell:has([data-training-outcome="slots"][data-training-side="mine"]) :is(.fighter.mine .fighter-cards,.hand-heading),
+.combat-shell:has([data-training-outcome="slots"][data-training-side="enemy"]) .fighter.enemy .fighter-cards,
 .combat-shell:has([data-training-outcome="status"]):not(:has(.training-observed-status)) .fighter.mine .status-items,
 .combat-shell .training-observed-status,
 .combat-shell:has([data-training-outcome="ultimate"]) .fighter.mine .fighter-info{

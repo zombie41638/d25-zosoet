@@ -5505,12 +5505,13 @@ function wardenHandUI(s,mine,up){
 }
 function arena(act){if(room.cfg.warden)return wardenArena(act);
   const Q=recentEnvironmentFx().filter(e=>e.event==='quake').at(-1);
+  const reviewingClash=trainingFeedback()?.kind==='clash';
   const L=room.last,pr=room.pair||[0,1],viewer=rd(),lastPair=L&&(L.pair||L.plays.map(p=>p.i));
 const phase=room.status!=='playing'?(room.cfg.tutorial?'教學完成':'對戰結束'):valorantShopPending()?'購買裝備':mirrorPending()?'鏡世界選擇':environmentTradePending()?'環境選擇':room.phase==='answer'?'問答中':room.phase==='reveal'?'公開暗牌':'出牌階段';
   const mode=battleModeName(room.cfg),round=room.cfg.tutorial?Math.min(shownRound(),TUTORIAL_LESSONS.length):shownRound();
   const slot=(i,sideIndex)=>{
     const m=room.phase==='play'&&room.status==='playing'&&moves[room.round+'_'+i],oldSeat=lastPair&&lastPair[sideIndex]!==undefined?lastPair[sideIndex]:i,lc=L&&L.plays.find(p=>p.i===oldSeat);
-    const planned=(room.cfg.training||room.cfg.tutorial)&&trainingOpponentPreview(room,i);
+    const planned=!reviewingClash&&(room.cfg.training||room.cfg.tutorial)&&trainingOpponentPreview(room,i);
     if(planned)return `<div class="clash-slot"><div class="pc training-preview-card ${RED[planned[0]]?'r':''}" role="img" aria-label="對手預定出 ${esc(cs(planned))}">${cardFace(planned)}</div></div>`;
     const label=m?'已出牌':lc&&lc.card?'上一回合':'';
     const hiddenLast=lc&&lc.card&&!drunkCanSee(room,viewer,oldSeat,true);
@@ -7559,6 +7560,7 @@ function enter(c,snapshot=null){
   render()}
 function tick(){ // 房主負責結算、輪盤與逾時
   if(combatActionLocked()||!room||room.cfg.tutorial||room.cfg.effectPreview||trainingPracticeFinished()||(!test&&(room.hostId?room.hostId!==uid:rd()!==0)))return;
+  if(room.phase==='play'&&trainingFeedback())return;
   if(wardenEndingPending()){const at=nextWardenEndingAt(room);if(Date.now()<at){scheduleWardenEndingTick(room);return}const next=advanceWardenEnding(JSON.parse(JSON.stringify(room)));room=next;save(next);return}
   if(wardenRewritePending()){if(Date.now()<room.wardenRewrite.endsAt){syncWardenRewrite();return}save(finishWardenRewrite(JSON.parse(JSON.stringify(room))));return}
   if(wardenContinuePending()){if(busy==='wardenContinueDone')return;const next=advanceWardenContinue(JSON.parse(JSON.stringify(room)));if(JSON.stringify(next.wardenContinue)===JSON.stringify(room.wardenContinue)&&next.status===room.status){scheduleWardenContinueTick(room);return}busy='wardenContinueDone';save(next).finally(()=>{if(busy==='wardenContinueDone')busy='';tick()});return}
@@ -8328,6 +8330,7 @@ function render(){document.body?.classList.toggle('training-active',!!(trainingR
     const controls=environmentTestUI()+(cfg.warden?wardenTestUI():testD25GrantUI()+testD25ContestUI()+testCharacterSkillsUI(s));
     if(controls)act=`<section class="battle-test-tools" aria-label="單人測試工具"><div class="mut">🧪 測試工具 · ${esc(names[s])}</div>${controls}</section>`+act;
   }
+  if(room.phase==='play'&&trainingFeedback()&&act)act=`<div inert>${act}</div>`;
   let h=top+battleObservationUI()+arena(timer+(trainingRoom()?trainingPracticeUI():'')+act);
   if(test&&!cfg.warden)h+=`<div class="box mut">🧪 全部手牌（有底線＝已公開）${room.seats.map((p,i)=>`<div>${esc(p.name)}：${room.hands[i].map(c=>chip(c,i,room.up[i].includes(c))).join('')}</div>`).join('')}</div>`;
   if(!cfg.warden)h+=cfg.n===3?`<div class="box players-summary"><b>全場玩家狀態</b>${pls}</div>`:`<div class="players-summary players-summary-hidden">${pls}</div>`;
