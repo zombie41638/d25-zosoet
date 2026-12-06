@@ -3045,9 +3045,14 @@ function startRingClosingArt(event,source,target){
     const thread=document.createElement('i'),anchor=document.createElement('i');
     thread.className='ring-closing-thread';
     anchor.className='ring-closing-thread ring-closing-thread-anchor';
-    threads.append(thread,anchor);
+    const branches=[-.44,-.11,.31].map(slope=>{
+      const line=document.createElement('i');
+      line.className='ring-closing-thread ring-closing-thread-branch';
+      return {line,slope};
+    });
+    threads.append(thread,anchor,...branches.map(({line})=>line));
     threads.hidden=true;
-    suspension={torsoX,torsoY,grabX,maxRise,threads,thread,anchor};
+    suspension={torsoX,torsoY,grabX,maxRise,threads,thread,anchor,branches};
     enemy.className='ring-closing-opponent';
     setCombatTargetArt(enemy,opponent);
     Object.assign(enemy.style,{left:opponent.x-stage.left-opponent.width/2+'px',
@@ -3117,7 +3122,7 @@ function startRingClosingArt(event,source,target){
       const floorShift=(screenFloor-stage.bottom)*floorMix;
       performer.style.translate=`0px ${floorShift}px`;
       if(suspension){
-        const {torsoX,torsoY,grabX,maxRise,threads,thread,anchor}=suspension;
+        const {torsoX,torsoY,grabX,maxRise,threads,thread,anchor,branches}=suspension;
         const [pull,rise,tilt]=sampleCombatTrack(lift,at);
         const dx=(grabX-torsoX)*pull,dy=floorShift-Math.min(Math.max(0,maxRise+floorShift),opponent.height*rise);
         enemy.style.translate=`${dx}px ${dy}px`;
@@ -3133,6 +3138,9 @@ function startRingClosingArt(event,source,target){
           const anchorY=Math.max(10,stage.top-stage.height*.72)-stage.top;
           drawThread(thread,x+stage.left,y+stage.top,Math.atan2(y-handY,x-handX),pull);
           drawThread(anchor,x+stage.left,y+stage.top,Math.atan2(y-anchorY,-direction*stage.width*.12),pull*.82);
+          for(const {line,slope} of branches){
+            drawThread(line,x+stage.left,y+stage.top,Math.atan2(direction*slope*innerHeight,innerWidth),pull*.58);
+          }
         }
       }
       showStrikes(at);
