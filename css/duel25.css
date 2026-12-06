@@ -1420,6 +1420,13 @@ body.in-battle #app{padding-top:2px}
 .mat-combat-swing,.mat-combat-target{position:absolute;left:0;top:0;object-fit:contain;transform-origin:center}
 .mat-combat-swing{z-index:1;image-rendering:pixelated}
 .mat-combat-swing.enhanced{image-rendering:auto}
+.mat-combat-scene.ring-closing-scene{inset:auto;overflow:visible}
+.mat-combat-scene.ring-closing-landed{overflow:hidden}
+.ring-closing-sprite,.ring-closing-return{position:absolute;max-width:none;pointer-events:none}
+.ring-closing-sprite{left:0}
+.ring-closing-return{position:fixed;z-index:1192;object-fit:contain}
+.ring-closing-hidden{visibility:hidden}
+.ring-closing-damage{position:absolute;overflow:hidden}
 @media(prefers-reduced-motion:reduce){.firefu-flight-art{display:none}.firefu-in-flight{visibility:visible}}
 .warden-nail{position:absolute;transform:translate(-50%,-50%);animation:wardenNailLife var(--nail-life) linear both;animation-delay:var(--nail-start);isolation:isolate}
 .warden-nail-motion{position:absolute;inset:0;animation:wardenNailDrop var(--nail-fall) cubic-bezier(.32,0,.92,.62) both;animation-delay:var(--nail-start)}
