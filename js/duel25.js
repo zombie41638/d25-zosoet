@@ -2855,8 +2855,8 @@ function startRienReplicaArt(event,source,target){
         const dx=homeTarget.x-enemyX,dy=homeTarget.y+homeTarget.height/2-enemyTop-enemyHeight;
         enemy.style.transformOrigin='center bottom';
         enemy.animate([
-          {transform:`translateX(${lastPush*direction}px)`},
-          {transform:`translate(${dx}px,${dy}px) scale(${homeTarget.height/enemyHeight})`}
+          {translate:`${lastPush*direction}px 0px`,transform:'none'},
+          {translate:`${dx}px ${dy}px`,transform:`scale(${homeTarget.height/enemyHeight})`}
         ],motion);
       }
       sprite.classList.remove('rien-replica-at-edge');
@@ -2900,7 +2900,7 @@ function startRienReplicaArt(event,source,target){
       if(enemy){
         const targetX=sampleCombatTrack(targetTrack,at)[0];
         lastPush=Math.max(0,(targetX-229)*pushScale)*ease(ratio(680,820,at));
-        enemy.style.transform=`translateX(${lastPush*direction}px)`;
+        enemy.style.translate=`${lastPush*direction}px 0px`;
       }
     };
     const videoFrames=useVideo&&typeof sprite.requestVideoFrameCallback==='function';
@@ -3239,6 +3239,7 @@ function matFighterArt(slot,allowOffscreen=false,findBody=false){
   return {url:art.currentSrc,pos:art.dataset.p,x:rect.left+rect.width/2,y:rect.bottom-height/2,width,height,visibleWidth,body:findBody?fighterBodyAnchor(art):null};
 }
 function setCombatTargetArt(image,portrait){
+  // Mirrored portraits use CSS scale. Move the target with translate so screen coordinates stay unmirrored.
   image.dataset.p=portrait.pos||'left';
   if(image.getAttribute('src')!==portrait.url)image.src=portrait.url;
 }
@@ -3310,7 +3311,7 @@ function startCustomCombatArt(event,scene,source,target,showDefault){
     const points=profile.motion==='keyframes'?CombatEffects.frames(profile,duration):
       [{at:0,x:0,y:0},{at:impact,x:0,y:0},{at:impact+180,x:.55*profile.push,y:0},{at:duration,x:0,y:0}];
     enemy.animate(points.map(({at,x,y})=>({
-      offset:at/duration,transform:`translate(${x*target.width*direction/100}px,${y*target.width/100}px)`
+      offset:at/duration,translate:`${x*target.width*direction/100}px ${y*target.width/100}px`
     })),{duration,fill:'both'});
     if(!generic)playCombatSceneSound(event,effect.sound,scene);
     scene.timer=setTimeout(scene.finish,duration);
@@ -3695,7 +3696,7 @@ function startValDisposalArt(event,scene,source,target){
       // 用同一幀的十字軌跡定位敵人與十字。點數比拚只影響結算。
       const offset=combatMotionOffset(event.profile,effect.duration,at,target.width,direction,direction*pushDistance*knockback);
       const actorX=source.x+direction*motion,enemyX=hitX+offset.x,enemyHitY=hitY+offset.y;
-      enemy.style.transform=`translate(${offset.x}px,${offset.y}px)`;
+      enemy.style.translate=`${offset.x}px ${offset.y}px`;
       ctx.setTransform(density,0,0,density,0,0);
       ctx.clearRect(0,0,width,height);
       ctx.translate(actorX,ground);
@@ -3832,7 +3833,7 @@ function startMatCounterArt(event,scene,source,target){
       const [dx,dy]=sampleCombatTrack(effect.targetTrack,at);
       const custom=profile?.motion==='keyframes'?CombatEffects.sample(profile,effect.duration,at):null;
       const push=targetScale*(profile?.push??100)/100;
-      enemy.style.transform=`translate(${(custom?custom.x*target.width/100:dx*push)*direction}px,${custom?custom.y*target.width/100:dy*push}px)`;
+      enemy.style.translate=`${(custom?custom.x*target.width/100:dx*push)*direction}px ${custom?custom.y*target.width/100:dy*push}px`;
       swing.style.transform=`translate(${x*direction}px,${y}px) scaleX(${direction})`;
       if(lastFrame===frame)return;
       lastFrame=frame;
@@ -3875,10 +3876,10 @@ function matCombatMotion(effect,kind,source,target,swing,enemy,profile){
   }
   const motion=swing.animate([{transform:home,offset:0},...swingFrames],options);
   const targetFrames=profile?.motion==='keyframes'?CombatEffects.frames(profile,effect.duration).map(({at,x,y})=>({
-    offset:at/effect.duration,transform:`translate(${x*target.width*direction/100}px,${y*target.width/100}px)`
-  })):[{transform:'none',offset:0},...effect.blade.map(([at,x])=>({
+    offset:at/effect.duration,translate:`${x*target.width*direction/100}px ${y*target.width/100}px`
+  })):[{translate:'0px 0px',offset:0},...effect.blade.map(([at,x])=>({
     offset:at/effect.duration,
-    transform:`translateX(${travel(x)*(profile?.push??100)/100}px)`,
+    translate:`${travel(x)*(profile?.push??100)/100}px 0px`,
     opacity:at>=(effect.fadeAt??Infinity)?0:1,
   }))];
   const knockback=enemy.animate(targetFrames,options);
@@ -3990,7 +3991,7 @@ function startLaevateinnArt(event,scene,source,target){
       const x=Math.max(minX,Math.min(maxX,centre-retreat))-actorX*scale;
       swing.style.transform=`translate(${x*direction}px,${top}px) scaleX(${direction})`;
       const custom=profile?.motion==='keyframes'?CombatEffects.sample(profile,effect.duration,at):null;
-      enemy.style.transform=custom?`translate(${custom.x*width*direction/100}px,${custom.y*width/100}px)`:`translateX(${push*direction}px)`;
+      enemy.style.translate=custom?`${custom.x*width*direction/100}px ${custom.y*width/100}px`:`${push*direction}px 0px`;
       return scale;
     };
     if(media){
