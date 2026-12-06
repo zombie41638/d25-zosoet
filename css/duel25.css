@@ -2261,14 +2261,12 @@ body[data-warden-ending-quake="on"] #app{animation:wardenBeamQuake 110ms steps(1
 #reserve-status-panel footer{justify-content:flex-end;margin-top:9px}
 #reserve-status-panel header span{font-size:12px;color:#bac8b6}
 
-#forceNextRound{position:fixed;right:max(8px,env(safe-area-inset-right));bottom:max(8px,env(safe-area-inset-bottom));z-index:100010;padding:4px 8px;font-size:12px}
 
 .lobby-shell .lobby-tutorial{width:100%;margin-top:12px;padding:10px 14px;border-color:#626e57;background:#243326;color:#eee7d9;text-align:left}
 .lobby-tutorial small{margin-left:8px;font-size:12px;color:#b7c5b3}
 @media(min-width:651px){.lobby-modes{grid-template-columns:repeat(3,minmax(0,1fr))}}
-.tutorial-shell{display:flex;flex-direction:column}
-.combat-shell.tutorial-shell .combat-actions{order:-1;margin:0 0 14px}
-.combat-shell.tutorial-shell .combat-actions:has(.hand-workspace){position:relative;inset:auto;max-height:none;overflow:visible}
+.battle-mid .pc.training-preview-card{opacity:.58}
+.battle-mid:has(.training-preview-card) .clash-slot{align-self:flex-start}
 .tutorial-lesson{padding:0 0 12px;text-align:left;color:#ebeee6}
 .tutorial-lesson h2{margin:0 0 6px;font-size:20px}
 .tutorial-lesson p{margin:0 0 8px}
@@ -2326,6 +2324,15 @@ body.warden-battle #gameView{max-width:none;--game-gutter-right:4px}
   position:absolute;top:var(--toolbar-top);right:max(calc(var(--game-gutter-right) + 4px),env(safe-area-inset-right));z-index:40;
   display:flex;align-items:center;gap:var(--toolbar-gap);
   color:#eee7d9;font:500 12px/1.4 system-ui,sans-serif;
+}
+@media (max-width:760px), (max-width:1100px) and (orientation:landscape) and (max-height:540px){
+  body.in-menu #gameView:has(.lobby-shell)>#gameToolbar{
+    --lobby-toolbar-end:max(var(--game-gutter-right),env(safe-area-inset-right));
+    position:relative;inset:auto;justify-content:flex-end;
+    padding:3px var(--lobby-toolbar-end) 3px max(var(--game-gutter-right),env(safe-area-inset-left));
+    background:#14243a;border-bottom:1px solid #354d67;
+  }
+  body.in-menu #gameView:has(.lobby-shell) #gameSettingsPanel{right:var(--lobby-toolbar-end)}
 }
 #gameSettings>summary,#gameRoomExit{
   display:grid;place-items:center;box-sizing:border-box;flex:none;
@@ -2442,3 +2449,53 @@ body:has(#app .room-exit-available:not([inert] *)) #gameRoomExit{display:grid}
 /* Reuse the same portrait pixels for both directions, including combat scene overlays. */
 img[data-p="right"]:is([src$="_left-shared.webp"],[src$="_left-shared-card.webp"]),
 img[data-p="left"]:is([src$="_right-shared.webp"],[src$="_right-shared-card.webp"]){scale:-1 1}
+
+.training-camp{
+  min-height:calc(100svh - 28px);padding:12px clamp(12px,3vw,34px) 24px;
+  border:1px solid #51594a;border-radius:12px;background:#151b18;color:#eee7d9;
+}
+.training-header{
+  display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px 16px;
+  min-height:40px;padding-inline-end:52px;padding-bottom:10px;border-bottom:1px solid #455146;
+}
+.training-header h1{margin:0;font-size:clamp(19px,3vw,26px);line-height:1.3}
+.training-header small{color:#b5bfb2;overflow-wrap:anywhere}
+.training-camp :is(.training-basics,.training-header button){border-color:#586955;border-radius:7px;background:#223027;color:#eee7d9;box-shadow:none}
+.training-camp button.pri{background:#325540;border-color:#75987a}
+.training-basics{display:grid;gap:4px;width:100%;margin-top:16px;text-align:left}
+.training-basics span{color:#c0cabc;font-size:13px;line-height:1.5;overflow-wrap:anywhere}
+.training-catalog-heading{display:flex;align-items:center;flex-wrap:wrap;gap:6px 10px;margin:20px 0 10px}
+.training-catalog-heading h2{margin:0 auto 0 0;font-size:18px}
+.training-catalog-heading label{font-size:12px}
+.training-catalog-heading input[type="search"]{width:min(180px,100%);min-height:34px;background:#111a15;border-color:#586955}
+.training-faction h3{margin:14px 0 6px;font-size:14px;color:#c9ad77}
+.training-camp .draft-option[hidden]{display:none}
+.training-practice{
+  padding:10px 12px;margin:4px 0 8px;border:1px solid #51594a;border-radius:8px;background:#1a261e;color:#e8e9dc;
+}
+.training-practice h2{margin:0 0 4px;font-size:clamp(14px,3vw,18px);line-height:1.4}
+.training-practice h2 span{margin-inline-start:6px;color:#c9ad77;font-size:12px;white-space:nowrap}
+.training-practice p{margin:0 0 4px;font-size:13px;line-height:1.55}
+.training-practice .training-matchup{color:#d5c292}
+.training-practice .row{margin:6px 0 0}
+.training-practice .row button{min-height:34px;padding:4px 10px;font-size:12px}
+.training-practice summary{cursor:pointer}
+.training-practice ul{margin:4px 0 0;padding-inline-start:1.35em;font-size:12px}
+@media(max-width:480px){.training-catalog-heading input[type="search"]{width:112px}}
+
+.training-coach{
+  display:flex;align-items:center;gap:10px;margin:6px 0;padding:6px 8px;
+  border:1px solid #8e7549;border-radius:8px;background:#28271f;text-align:left;
+}
+.training-coach-face{
+  position:relative;display:grid;place-items:center;flex:0 0 clamp(38px,7vw,58px);aspect-ratio:1;
+  overflow:hidden;border:1px solid #8e7549;border-radius:7px;background:#372b25;color:#f0c962;font-size:24px;
+}
+.training-coach-face img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.training-coach-message{min-width:0}
+.training-coach-name{display:block;color:#ffdc78;font-size:12px}
+.training-coach-message p{margin:0;font-size:13px;line-height:1.5}
+#trainingSpotlight{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:40000}
+.training-spotlight-dim{fill:#070b08;fill-opacity:.43}
+.training-spotlight-line,.training-spotlight-ring{fill:none;stroke:#ffd952;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}
+.training-spotlight-ring{filter:drop-shadow(0 0 3px #ffce4e)}

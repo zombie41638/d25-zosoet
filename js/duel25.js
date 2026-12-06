@@ -421,8 +421,8 @@ const kiraMatMember=(r,i)=>environmentMembers(r).find(m=>m.i===i&&m.c==='mat');
 const fingerRevengeTotal=r=>environmentMembers(r).reduce((n,m)=>n+Object.entries(m.st.fingerRevenge||{}).reduce((a,[side,v])=>a+Math.min(v,middleFingerCount(r,+side)*2),0),0);
 const kiraSoundFile=n=>`assets/audio/sfx/characters/attack_kira${n}.mp3.MP3`;
 const kiraArt=s=>(s?.kiraHeat||0)>=2?'kira3':'kira1';
-CHARS.teaflower={n:'冬柏',t:'',f:'bus',img:'teaflower',sfx:'teaflower',d:'【綻放E.G.O::山茶花】每隔一次自身參戰回合，可將本次出牌轉為同點數梅花。梅花攻擊命中（即使傷害為0），或成功反擊敵方梅花時，在對方一張尚未標記的梅花牌上施加1層〔開花〕，自身原始牌面為J、Q、K時改為2層；每張牌限一次、每名對手最多5層，無可用梅花時隨機將一張未標記手牌轉成梅花。標記牌消耗（包含出牌、換牌）而未造成傷害時，標記轉移；成功造成傷害則移除，冬柏獲得1層【落英繽紛】（上限6，每2層虛弱1）。對手每2層〔開花〕獲得1虛弱。【春風爛漫】出牌前發動，冷卻1次自身參戰回合：對手有1～2層開花時，保留開花並封鎖其本回合的梅花，若手牌全被禁止則隨機出牌。3層以上消耗所有開花：3層造成手中最低標記牌點數+2固定傷害；4～5層造成最高標記牌點數+5固定傷害；5層時對手另進入〔盛放〕並空過本回合，仍可能倒下。【九人會】開局同隊李箱（鏡世界觀測）取得〔九人會-冬柏〕，所有正常治療額外回復2血。25絕技：【盛開的內心】（任何傷害皆可標記；標記牌失敗消耗另受該牌牌面點數傷害，此追加傷害不再疊開花）、【馥郁芬芳】（3層以上引爆傷害改為所有標記牌牌面點數總和，其他狀態照常）。所有引爆傷害皆固定，不受強壯、虛弱、易損、守護或減傷等數值增減影響；護盾及保命照常。',
-  ss:{n:'春風爛漫',desc:'發動後冷卻1次自身參戰回合。1～2層保留開花，封鎖對手本回合的梅花。3層引爆造成手中最低標記牌點數＋2固定傷害，4～5層改為最高標記牌點數＋5。5層另使對手空過，本回合仍可能倒下。持有馥郁芬芳時，3層以上固定傷害改為手中標記牌點數總和。',cost:0,repeat:true,can:teaSpringAvailable,
+CHARS.teaflower={n:'冬柏',t:'',f:'bus',img:'teaflower',sfx:'teaflower',d:'【綻放E.G.O::山茶花】每隔一次自身參戰回合，可將本次出牌轉為同點數梅花。梅花攻擊命中（即使傷害為0），或成功反擊敵方梅花時，在對方一張尚未標記的梅花牌上施加1層〔開花〕，自身原始牌面為J、Q、K時改為2層；每張牌限一次、每名對手最多5層，無可用梅花時隨機將一張未標記手牌轉成梅花。標記牌消耗（包含出牌、換牌）而未造成傷害時，標記轉移；成功造成傷害則移除，冬柏獲得1層【落英繽紛】（上限6，每2層虛弱1）。對手每2層〔開花〕獲得1虛弱。【春風爛漫】出牌前發動，冷卻1次自身參戰回合：對手有1層以上開花時，保留開花並封鎖其本回合的梅花，若手牌全被禁止則隨機出牌。3層以上改為引爆所有開花，造成手中最低標記牌點數＋2固定傷害。4層以上改用最高標記牌點數＋5。5層以上另使對手進入〔盛放〕並空過本回合，仍可能倒下。【九人會】開局同隊李箱（鏡世界觀測）取得〔九人會-冬柏〕，所有正常治療額外回復2血。25絕技：【盛開的內心】（任何傷害皆可標記；標記牌失敗消耗另受該牌牌面點數傷害，此追加傷害不再疊開花）、【馥郁芬芳】（3層以上引爆傷害改為所有標記牌牌面點數總和，其他狀態照常）。所有引爆傷害皆固定，不受強壯、虛弱、易損、守護或減傷等數值增減影響；護盾及保命照常。',
+  ss:{n:'春風爛漫',desc:'發動後冷卻1次自身參戰回合。1層以上保留開花，封鎖對手本回合的梅花。3層以上改為引爆，造成手中最低標記牌點數＋2固定傷害。4層以上改用最高標記牌點數＋5。5層以上另使對手空過，本回合仍可能倒下。持有馥郁芬芳時，3層以上固定傷害改為手中標記牌點數總和。',cost:0,repeat:true,can:teaSpringAvailable,
     fx:(r,i)=>{const next=resolve(r,{},null,null,null,{teaflowerSpring:i}),result=next.instantResult;delete next.instantResult;Object.assign(r,next);r.instantFx={id:(r.instantFx?.id||0)+1,seat:i,chars:[...r.chars],...result};return result.log.join('；');}},
   d25Skills:[
     {id:1,name:'盛開的內心',type:'輔助型',desc:'任何傷害都能新增1層開花；標記牌未造成傷害時另受其牌面點數傷害，此追加不再新增開花',instantFx:(r,i)=>{r.st[i].teaInner=1;return '【盛開的內心】任何傷害皆能新增開花，標記牌失敗消耗追加該牌牌面點數傷害（不再疊開花）。';}},
@@ -4105,7 +4105,7 @@ function stTxt(i,member){if(!room.st)return'';if(envSilent(room)&&!member)return
   }
   Object.entries(st.fingerRevenge||{}).forEach(([side])=>{const n=revengeStacks(room,+side,st);if(n)o.push(tip('🎯',`復仇對象×${n}`,`受到玩家${+side+1}方中指成員的非固定傷害時，額外增加${n}點傷害。`))});
   return o.length?`<div class="mut">${o.join('　')}</div>`:''}
-const characterMaxHp=(r,i,c,s0)=>r.silentMax?r.silentMax[i]:Math.max(1,(c===TEST_DUMMY&&soloTestRoom(r)?100:c==='leoc'?5:c==='warden'?Math.ceil(r.cfg.hp*(s0?.wardenFactor||WARDEN_STAGES[Math.min(3,Math.max(1,s0?.wardenStage||1))].factor)):(c==='xichn'?Math.ceil(r.cfg.hp*(70+10*xichnStages(s0||{})[3])/100*(bossHealthFactor(r.cfg,i))):Math.round(r.cfg.hp*(c==='san'||c==='nut'?1.2:1)*(bossHealthFactor(r.cfg,i))*(c==='lucio'&&s0?.lucioDespair?0.8:1))))-((s0&&s0.mdec)||0)+(c==='ring'&&s0?.ringAesthetic?ringMaterials(s0):0)+(c==='albina'?(s0?.albinaMaxBonus||0):0));
+const characterMaxHp=(r,i,c,s0)=>r.silentMax?r.silentMax[i]:Math.max(1,(c===TEST_DUMMY&&(soloTestRoom(r)||r.cfg.training&&trainingDummyAt(r,i))?100:c==='leoc'?5:c==='warden'?Math.ceil(r.cfg.hp*(s0?.wardenFactor||WARDEN_STAGES[Math.min(3,Math.max(1,s0?.wardenStage||1))].factor)):(c==='xichn'?Math.ceil(r.cfg.hp*(70+10*xichnStages(s0||{})[3])/100*(bossHealthFactor(r.cfg,i))):Math.round(r.cfg.hp*(c==='san'||c==='nut'?1.2:1)*(bossHealthFactor(r.cfg,i))*(c==='lucio'&&s0?.lucioDespair?0.8:1))))-((s0&&s0.mdec)||0)+(c==='ring'&&s0?.ringAesthetic?ringMaterials(s0):0)+(c==='albina'?(s0?.albinaMaxBonus||0):0));
 const maxHp=i=>characterMaxHp(room,i,room.chars&&room.chars[i],room.st&&room.st[i]);
 const AUDIO_VOLUME_KEY='d25-audio-volumes';
 const DEFAULT_AUDIO_VOLUME=65;
@@ -5175,6 +5175,8 @@ const phase=room.status!=='playing'?(room.cfg.tutorial?'教學完成':'對戰結
   const mode=battleModeName(room.cfg),round=room.cfg.tutorial?Math.min(shownRound(),TUTORIAL_LESSONS.length):shownRound();
   const slot=(i,sideIndex)=>{
     const m=room.phase==='play'&&room.status==='playing'&&moves[room.round+'_'+i],oldSeat=lastPair&&lastPair[sideIndex]!==undefined?lastPair[sideIndex]:i,lc=L&&L.plays.find(p=>p.i===oldSeat);
+    const planned=(room.cfg.training||room.cfg.tutorial)&&trainingOpponentPreview(room,i);
+    if(planned)return `<div class="clash-slot"><div class="pc training-preview-card ${RED[planned[0]]?'r':''}" role="img" aria-label="對手預定出 ${esc(cs(planned))}">${cardFace(planned)}</div></div>`;
     const label=m?'已出牌':lc&&lc.card?'上一回合':'';
     const hiddenLast=lc&&lc.card&&!drunkCanSee(room,viewer,oldSeat,true);
     const face=m?'<div class="pc back" aria-label="已出牌，尚未揭曉">25</div>':hiddenLast?'<div class="pc back" aria-label="牌面隱藏">🂠</div>':lc&&lc.card?`<div class="pc ${lc.eff?'glow':'old'} ${RED[lc.card[0]]?'r':''}" title="${esc(room.seats[oldSeat].name)} 上回合：${cs(lc.card)}${lc.eff?'，效果已發動':'，效果未發動'}">${cardFace(lc.card)}</div>`:'<div class="pc empty"><span>等待出牌</span></div>';
@@ -5191,7 +5193,7 @@ const phase=room.status!=='playing'?(room.cfg.tutorial?'教學完成':'對戰結
     room.phase==='answer'?'等待回答，完成後繼續出牌':room.phase==='reveal'?'選擇保持暗牌的卡片，其餘公開':'';
   const notes=[...(room.sLog||[]),...(room.spin&&room.status==='playing'?[`${room.seats[room.spin.t].name} 的輪盤選中 ${room.seats[room.spin.pick].name}`]:[]),...(L?L.log:[])];
   const firstNote=notes[0]?.replace(/〔([^〔〕]+)〕/g,'$1')||'';
-  const record=notes.length?`<details class="table-record"><summary>戰鬥紀錄<span>${esc(firstNote.slice(0,62))}${firstNote.length>62?'…':''}</span></summary><div class="record-body">${notes.map(x=>`<div>${battleEffectText(x)}</div>`).join('')}</div></details>`:'';
+  const record=notes.length&&!room.cfg.training&&!room.cfg.tutorial?`<details class="table-record"><summary>戰鬥紀錄<span>${esc(firstNote.slice(0,62))}${firstNote.length>62?'…':''}</span></summary><div class="record-body">${notes.map(x=>`<div>${battleEffectText(x)}</div>`).join('')}</div></details>`:'';
   return`<div class="combat-shell ${room.cfg.tutorial?'tutorial-shell':''} ${environmentAtmosphere()?'env-atmosphere-'+environmentAtmosphere():''}"><div class="battlefield ${Q?'env-board-quake':''}" ${Q?`style="--quake-age:-${Math.max(0,Date.now()-Q.at)}ms"`:''}>${environmentBackdropUI()}${environmentFieldFxUI()}${environmentNoticeUI()}<header class="table-heading"><div class="table-brand-block"><div class="table-brand-line"><div class="table-brand">決鬥25點</div>${environmentUI()}</div><span class="table-mode">${mode} · ${room.cfg.open?'明牌模式':'暗牌模式'}</span></div><div class="round-label"><span>回合</span><b>${String(round).padStart(2,'0')}</b><span class="round-phase">${phase}</span></div></header>${side(pr[0],'left')}<div class="battle-core">${clock25PanelUI()}<div class="clash-eyebrow">${phase==='出牌階段'?'本回合交鋒':phase}</div><div class="battle-mid">${slot(pr[0],0)}<span class="versus">VS</span>${slot(pr[1],1)}</div>${clashNote?`<div class="clash-note">${clashNote}</div>`:''}<div class="suit-guide"><span><b>♠</b>進攻</span><span><b>♣</b>干擾</span><span class="red"><b>♥</b>回復</span><span class="red"><b>♦</b>反擊</span></div></div>${side(pr[1],'right')}</div><div class="combat-actions"><div class="act">${act||''}</div></div>${record}</div>${battleConfirm?battleConfirmUI():mirrorPending()?mirrorChoiceUI():perfectDuelBannerUI()}`;
 }
 /* ---------- 規則 ---------- */
@@ -5634,7 +5636,7 @@ function testEnvironment(){if(!canTestEnvironment(room))return;
 }
 const mirrorPending=(r=room)=>!!(r&&r.status==='playing'&&r.mirrorChoice&&r.mirrorChoice.round===r.round);
 const mirrorEventPool=r=>Object.keys(ENV_EVENTS).filter(id=>environmentEligible(r,id));
-function prepareMirror(r){if(r.cfg.warden)return r;if(envSilent(r)||r.mirrorRound===r.round||(r.round-(r.roundBase||1)+1)%3!==0)return r;
+function prepareMirror(r){if(r.cfg.warden||r.cfg.training&&trainingScoringInProgress(r))return r;if(envSilent(r)||r.mirrorRound===r.round||(r.round-(r.roundBase||1)+1)%3!==0)return r;
   const member=environmentMembers(r).find(m=>m.c==='yisang'&&!(m.st.sealT>0));if(!member)return r;
   const pool=mirrorEventPool(r),search=!!member.st.mirrorSearch,options=search?pool:[...pool];
   if(!search){options.length=0;const left=[...pool];while(options.length<4&&left.length){const id=pickEnvironment(left);options.push(id);left.splice(left.indexOf(id),1)}}
@@ -6869,7 +6871,7 @@ const fxStart=damage.length,combatStart=combat.length,n=nut[t];const finish=()=>
     if(s0.sadTears===3&&!s0.sadPride){s0.sadTears=0;s0.sadNext=1;log.push(`${nm(i)} 消耗全部淚鋒，恢復虛弱1、移除淚鋒強壯；下一張牌點數+6，命中使敵方理智-20或追加3點固定傷害`)}
   });
   rm.pair.forEach(i=>{const card=mv[i];if(rm.chars[i]!=='moses'||!card)return;const color='SC'.includes(card[0])?'red':card[0]==='D'?'purple':card[0]==='H'?'white':null;if(color)addMosesSmoke(st[i],color,+submittedMv[i].slice(1),log,nm(i),'基本點數'+submittedMv[i].slice(1))});
-  if(!rm.cfg.warden&&!extra?.noD25)rm.pair.forEach(i=>{if(hp[i]<=0||!mv[i])return;const d=d25List[i];if(d.bust||d.ready||d.used)return;const gain=mv[i][0]==='H'?(d25HeartGain[i]||0):d25Success[i]?+mv[i].slice(1):0;if(gain>0){d.val=tidyHp(d.val+gain);if(d.val===25){if(!d25Claimed){d25Candidates.push(i);log.push(`🌟【二十五之刻】${nm(i)} 累積 +${gain} 點，剛好集滿25點！`)}else log.push(`⏳【二十五之刻】${nm(i)} 累積 +${gain} 點（達到25點，但全場已有一位達成完美決鬥）`)}else if(d.val>25){d.bust=true;log.push(`💥【二十五之刻】${nm(i)} 累積 +${gain} 點，達到 ${d.val} 點（超過25點），爆牌崩壞！`)}else log.push(`⏳【二十五之刻】${nm(i)} 累積 +${gain} 點（目前 ${d.val} / 25 點）`)}});
+  if(!rm.cfg.warden&&!extra?.noD25)rm.pair.forEach(i=>{if(hp[i]<=0||!mv[i]||rm.cfg.training&&!trainingCanScore(rm,i))return;const d=d25List[i];if(d.bust||d.ready||d.used)return;const gain=mv[i][0]==='H'?(d25HeartGain[i]||0):d25Success[i]?+mv[i].slice(1):0;if(gain>0){d.val=tidyHp(d.val+gain);if(d.val===25){if(!d25Claimed){d25Candidates.push(i);log.push(`🌟【二十五之刻】${nm(i)} 累積 +${gain} 點，剛好集滿25點！`)}else log.push(`⏳【二十五之刻】${nm(i)} 累積 +${gain} 點（達到25點，但全場已有一位達成完美決鬥）`)}else if(d.val>25){d.bust=true;log.push(`💥【二十五之刻】${nm(i)} 累積 +${gain} 點，達到 ${d.val} 點（超過25點），爆牌崩壞！`)}else log.push(`⏳【二十五之刻】${nm(i)} 累積 +${gain} 點（目前 ${d.val} / 25 點）`)}});
   rm.pair.forEach(i=>{if(!mv[i])return;if(rm.chars[i]==='sad'||extra?.forcedCards?.[i]&&st[i].noD&&mv[i][0]==='D'){st[i].noD=0;st[i].dDefFail=0;return}const suit=mv[i][0];if(suit==='D'){if(cntd[i]){st[i].dDefFail=0;}else{st[i].dDefFail=(st[i].dDefFail||0)+1;if(st[i].dDefFail>=2){st[i].noD=1;st[i].dDefFail=0;log.push(`🛡️【連續防守懲罰】${nm(i)} 連續兩回合出方塊且未反擊成功，第三回合無法出方塊牌！`);}else{log.push(`🛡️【防守警告】${nm(i)} 出方塊未反擊成功（連續 1 回合；若連續 2 回合未反擊成功，下回合將無法出方塊）`);}}}else{st[i].dDefFail=0;if(st[i].noD)st[i].noD=0;}});
   rm.pair.forEach(i=>{if(rm.chars[i]!=='rufo'||rufoUsed[i]||st[i].rufoReady)return;const task=st[i].rufoTasks||(st[i].rufoTasks={S:false,C:false,H:false,D:false}),quest=st[i].rufoQuest;
     if(quest){if(!rufoTaskEvents[i][quest])return;st[i].rufoReady=true;st[i].rufoQuest=null;st[i].rufoTasks={S:false,C:false,H:false,D:false};log.push(`${nm(i)} 完成追加任務【${rufoTaskSuit[quest]}】，重新解鎖【爆裂呈現】`);return}
@@ -7163,7 +7165,7 @@ function expireTimeClocks(){
 function timeClockText(i){if(!room||room.hp[i]<=0||room.status!=='playing')return'';if(!room.pair.includes(i))return'⌛ 出戰時限5秒';if(combatActionLocked()||!timeCanPlay(room,i))return'⌛ 5秒死線・暫停';if(timeMoveDone(room,i))return'⌛ 已出牌・倒數停止';const C=room.timeClocks?.[i];return`⌛ 出牌剩餘 ${C?(Math.max(0,C.endsAt-d25Now())/1000).toFixed(1):'5.0'} 秒・逾時死亡`}
 function timeClockUI(i){return room.timeTargets?.includes(i)&&room.hp[i]>0&&room.status==='playing'?`<div class="time-death-clock" data-time-clock="${i}" role="timer">${timeClockText(i)}</div>`:''}
 function syncTimeClockUI(){document.querySelectorAll('[data-time-clock]').forEach(el=>el.textContent=timeClockText(+el.dataset.timeClock))}
-const save=r=>db.doc('rooms/'+code).set(syncDrunkSight(refreshTimeClocks(syncBattleHealth(syncWardenState(initTeaflower(r)))))).catch(()=>{busy=''});
+const save=r=>db.doc('rooms/'+code).set(syncDrunkSight(refreshTimeClocks(syncBattleHealth(syncWardenState(initTeaflower(r.cfg.training?syncTrainingScoringCards(r):r)))))).catch(()=>{busy=''});
 // 回合中技能退回已提交的牌；暫時手牌只清除提交紀錄，仍留在原玩家手中。
 function returnBattleMoves(r,seat,log,originalPair=r.pair){const changed=originalPair.some((i,k)=>i!==r.pair[k]),writes=[];let returned=false;
   new Set([...originalPair,...r.pair]).forEach(i=>{const key=r.round+'_'+i;
@@ -7203,7 +7205,7 @@ function enter(c,snapshot=null){
   unsubs.push(db.collection(base+'/moves').onSnapshot(s=>{moves=readMoves(s);if(room&&moves[room.round+'_'+rd()])localWardenPreview=null;if(room)syncDrunkSight(room);tick();render()}));
   render()}
 function tick(){ // 房主負責結算、輪盤與逾時
-  if(combatActionLocked()||!room||room.cfg.tutorial||room.cfg.effectPreview||(!test&&(room.hostId?room.hostId!==uid:rd()!==0)))return;
+  if(combatActionLocked()||!room||room.cfg.tutorial||room.cfg.effectPreview||room.cfg.training&&(trainingIntroActive()||trainingPracticeFinished())||(!test&&(room.hostId?room.hostId!==uid:rd()!==0)))return;
   if(wardenEndingPending()){const at=nextWardenEndingAt(room);if(Date.now()<at){scheduleWardenEndingTick(room);return}const next=advanceWardenEnding(JSON.parse(JSON.stringify(room)));room=next;save(next);return}
   if(wardenRewritePending()){if(Date.now()<room.wardenRewrite.endsAt){syncWardenRewrite();return}save(finishWardenRewrite(JSON.parse(JSON.stringify(room))));return}
   if(wardenContinuePending()){if(busy==='wardenContinueDone')return;const next=advanceWardenContinue(JSON.parse(JSON.stringify(room)));if(JSON.stringify(next.wardenContinue)===JSON.stringify(room.wardenContinue)&&next.status===room.status){scheduleWardenContinueTick(room);return}busy='wardenContinueDone';save(next).finally(()=>{if(busy==='wardenContinueDone')busy='';tick()});return}
@@ -7235,7 +7237,7 @@ function tick(){ // 房主負責結算、輪盤與逾時
   if(d25DrawPending()){const next=advanceD25Draw(room);if(next){busy='d25Draw'+room.round;save(next)}return}
   if(busy.startsWith('u25_'+room.round+'_'))return;
   if(expireTimeClocks())return;
-  if(room.phase==='answer'){const q=room.question;if(!q)return;const savedAnswer=moves['a'+room.round+'_'+q.target],timedOut=!savedAnswer&&room.deadline&&Date.now()>room.deadline,ans=savedAnswer||(timedOut?{answer:'__timeout'}:null);if(!ans||ans.answer===undefined)return;const key='answer'+room.round;if(busy===key)return;busy=key;
+  if(room.phase==='answer'){const q=room.question;if(!q)return;const savedAnswer=moves['a'+room.round+'_'+q.target]||(room.cfg.training?trainingBotAnswer(room,q):null),timedOut=!savedAnswer&&room.deadline&&Date.now()>room.deadline,ans=savedAnswer||(timedOut?{answer:'__timeout'}:null);if(!ans||ans.answer===undefined)return;const key='answer'+room.round;if(busy===key)return;busy=key;
     const truthHand=[...(room.hands[q.target]||[]),...(hostSunCards[q.target]||[]).filter(x=>x.expires>=room.round).map(x=>x.card)],truth=q.kind==='max'?Math.max(0,...truthHand.map(c=>+c.slice(1))):truthHand.filter(c=>c[0]===q.suit).length,said=Number(ans.answer),honest=Number.isFinite(said)&&said===truth,st=JSON.parse(JSON.stringify(room.st)),team=room.team?JSON.parse(JSON.stringify(room.team)):null;
     if(!honest){const x=st[q.by];x.expectation=Math.max(0,(x.expectation||0)-1);if(!x.expectation&&!x.notExpecting)x.notExpecting=1;if(team)team[q.by][room.act[q.by]].st=JSON.parse(JSON.stringify(x))}
     const answerText=timedOut?'未回答':`回答「${String(ans.answer)}」`,msg=honest?`${room.seats[q.target].name} ${answerText}（正確），賈丘的期待沒有減少`:`${room.seats[q.target].name} ${answerText}（錯誤），賈丘的期待降至 ${st[q.by].expectation} 層${st[q.by].notExpecting?'；轉為【不再期待】，獲得20層強壯':''}`;
@@ -7292,7 +7294,7 @@ function tick(){ // 房主負責結算、輪盤與逾時
     const rq=room.cfg.warden?undefined:room.pair.find(i=>{const m=moves[room.round+'_'+i];return !testDummyAt(room,i)&&!kiraCardLocked(room,i)&&m&&m.redraw});
     if(rq!==undefined){busy=key;save(resolve(room,{},null,{},swapsOf(),{redraw:rq}));return}
     if(room.cfg.warden){const actions=collectWardenMoves(room,late);if(!actions)return;busy=key;save(resolveWardenBattle(room,actions.mv,actions.sk,swapsOf(),actions.extra));return}
-    const sk={},sunUsed={},bombPass={},teaCardIds={},visibility={},auto={sunUsed,visibility,forcedCards:{}};for(const i of room.pair){if(testDummyAt(room,i)||kiraCardLocked(room,i)||!envSilent(room)&&room.st[i].stun>0)continue;const moveKey=room.round+'_'+i,m=moves[moveKey];if(m?.corrosion&&m.forcedCorrosion)auto.forcedCards[i]=true;if(m&&!auto.forcedCards[i]&&teaClubBlocked(room,i,m.card||hostPrivateMoves[moveKey]?.card)){delete hostPrivateMoves[moveKey];db.doc(`rooms/${code}/moves/${moveKey}`).set(null);return}if(m){visibility[i]=m.visible;teaCardIds[i]=m.teaCardId;if(m.bomb){if(!bombMoveValid(room,i,m)){db.doc(`rooms/${code}/moves/${room.round}_${i}`).set(null);return}bombPass[i]=m.bomb;mv[i]=null;sk[i]=false}else if(m.hidden){const sm=hostPrivateMoves[room.round+'_'+i],sc=sm&&(hostSunCards[i]||[]).find(x=>x.id===sm.id);if(!sm||!sc||sc.card!==sm.card){delete hostPrivateMoves[room.round+'_'+i];db.doc(`rooms/${code}/moves/${room.round}_${i}`).set(null);if(!test&&room.seats[i].id!==uid)sendPrivateTo(room.seats[i].id,{sunError:true,dropSun:sm&&sm.id});else{sunPending=false;if(sm)privateSunCards=privateSunCards.filter(x=>x.id!==sm.id)}return}mv[i]=sc.card;sunUsed[i]=sc.id;sk[i]=submittedCardSkill(room,i,sm)}else{mv[i]=m.card;sk[i]=submittedCardSkill(room,i,m)}}else if(onlyBlockedCards(room,i)||late&&!timeCanPlay(room,i)){mv[i]=autoBattleCard(room,i,auto)}else if(room.hands[i].length||!teaClubBanned(room,i)||battleSunCards(room,i).length)return}
+    const sk={},sunUsed={},bombPass={},teaCardIds={},visibility={},auto={sunUsed,visibility,forcedCards:{}};for(const i of room.pair){if(testDummyAt(room,i)||kiraCardLocked(room,i)||!envSilent(room)&&room.st[i].stun>0)continue;const moveKey=room.round+'_'+i,m=moves[moveKey]||(room.cfg.training?trainingBotMove(room,i):null);if(m?.corrosion&&m.forcedCorrosion)auto.forcedCards[i]=true;if(m&&!auto.forcedCards[i]&&teaClubBlocked(room,i,m.card||hostPrivateMoves[moveKey]?.card)){delete hostPrivateMoves[moveKey];db.doc(`rooms/${code}/moves/${moveKey}`).set(null);return}if(m){visibility[i]=m.visible;teaCardIds[i]=m.teaCardId;if(m.bomb){if(!bombMoveValid(room,i,m)){db.doc(`rooms/${code}/moves/${room.round}_${i}`).set(null);return}bombPass[i]=m.bomb;mv[i]=null;sk[i]=false}else if(m.hidden){const sm=hostPrivateMoves[room.round+'_'+i],sc=sm&&(hostSunCards[i]||[]).find(x=>x.id===sm.id);if(!sm||!sc||sc.card!==sm.card){delete hostPrivateMoves[room.round+'_'+i];db.doc(`rooms/${code}/moves/${room.round}_${i}`).set(null);if(!test&&room.seats[i].id!==uid)sendPrivateTo(room.seats[i].id,{sunError:true,dropSun:sm&&sm.id});else{sunPending=false;if(sm)privateSunCards=privateSunCards.filter(x=>x.id!==sm.id)}return}mv[i]=sc.card;sunUsed[i]=sc.id;sk[i]=submittedCardSkill(room,i,sm)}else{mv[i]=m.card;sk[i]=submittedCardSkill(room,i,m)}}else if(onlyBlockedCards(room,i)||late&&!timeCanPlay(room,i)){mv[i]=autoBattleCard(room,i,auto)}else if(room.hands[i].length||!teaClubBanned(room,i)||battleSunCards(room,i).length)return}
     let gs=null;if(room.cfg.n===3&&!room.cfg.boss){const sp=room.seats.findIndex((_,i)=>room.hp[i]>0&&!testDummyAt(room,i)&&!room.pair.includes(i)),m=moves['g'+room.round+'_'+sp];
       if(sp>=0){if(m)gs={seat:sp,...m};else if(!late)return;else if(envActive(room,'cheer'))gs={seat:sp,support:rnd(room.pair)}}}
     busy=key;save(resolve(room,mv,gs,sk,swapsOf(),{...auto,bombPass,teaCardIds}))}
@@ -7305,7 +7307,7 @@ function finishReveal(r,allowAuto){
     if(drunkActive(r,i)&&drunkStacks(r.st[i])>=2)hide=hid.slice().sort(()=>Math.random()-.5).slice(0,need);
     if(!hide&&m&&Array.isArray(m.hide)&&m.hide.length===need&&containsCards(hid,m.hide))hide=m.hide;
     if(!hide){
-      if(!allowAuto)return null;
+      if(!allowAuto&&!(r.cfg.training&&trainingRoom(r)&&i!==trainingPractice.player))return null;
       hide=hid.slice().sort(()=>Math.random()-.5).slice(0,need);
     }
     up[i]=[...up[i],...subtractCards(hid,hide)];
@@ -7313,7 +7315,7 @@ function finishReveal(r,allowAuto){
   return advance({...r,up,pend:[]});
 }
 function canForceNextRound(){
-  return isHost&&room?.status==='playing'&&!combatActionLocked()&&!room.cfg.tutorial&&!room.cfg.effectPreview&&!wardenPaused()&&
+  return isHost&&room?.status==='playing'&&!combatActionLocked()&&!room.cfg.tutorial&&!room.cfg.effectPreview&&!trainingRoom()&&!wardenPaused()&&
     (test||(room.hostId||room.cfg.hostId||room.seats[0].id)===uid);
 }
 function forceNextRound(){
@@ -7397,7 +7399,7 @@ const modeConfig=(value,cfg)=>{
   return {...cfg,warden:false,n:boss||value==='333'?3:plain||value==='33'?2:+value,v3,boss,plain,
     chars:!plain&&(v3||cfg.plain||!!cfg.chars),ban:!plain&&cfg.ban};
 };
-const battleModeName=cfg=>cfg.tutorial?'新手教學':cfg.plain?'無角色模式':cfg.warden?'6v1':cfg.boss?'Boss 挑戰賽':cfg.v3?(cfg.n===3?'3v3v3 角色戰':'3v3 角色戰'):cfg.n===3?'三人對戰':'兩人對戰';
+const battleModeName=cfg=>cfg.tutorial||cfg.training?'訓練營':cfg.plain?'無角色模式':cfg.warden?'6v1':cfg.boss?'Boss 挑戰賽':cfg.v3?(cfg.n===3?'3v3v3 角色戰':'3v3 角色戰'):cfg.n===3?'三人對戰':'兩人對戰';
 function lobbyDraftCornerUI(){const host=sortedJoins()[0];return !room&&code&&host?.cfg&&roomMode(host.cfg)==='333'?'<button type="button" class="draft-corner" onclick="reserveHostLastDraft()"></button>':''}
 function reserveHostLastDraft(){const j=sortedJoins(),host=j[0];if(room||!code||!host?.cfg||roomMode(host.cfg)!=='333'||!j.some(p=>p.id===uid))return;const req={type:'hostLastDraft',uid,hostId:host.id};if(isHost)acceptHostLastDraft(null,req);else if(hostConn)hostConn.send({privateRequest:req})}
 function acceptHostLastDraft(cn,req){const j=sortedJoins(),host=j[0];if(!isHost||room||!code||!host?.cfg||roomMode(host.cfg)!=='333'||req?.hostId!==host.id||(cn?cn.uid:uid)!==req.uid||!j.some(p=>p.id===req.uid))return false;
@@ -7637,7 +7639,7 @@ async function startTest(){const hand=num('hand',3,8,6),mode=val('mode'),cfg=mod
   if(cfg.chars&&!cfg.v3&&!cfg.ban&&pick.some(Boolean)){const chosen=[...pick],rest=Object.keys(CHARS).filter(k=>!chosen.includes(k)&&!CHARS[k].v3only&&!CHARS[k].hidden&&(!cfg.factions||cfg.factions[CHARS[k].f]!==false)).sort(()=>Math.random()-.5);chosen.forEach((c,i)=>{if(!c)chosen[i]=rest.shift()||null});Object.assign(r,startStandardBattle(r,chosen))}
   enter('TEST');db.doc('rooms/TEST').set(r)}
 
-/* ---------- 新手教學 ---------- */
+/* ---------- 訓練營：遊戲基本規則 ---------- */
 const TUTORIAL_LESSONS=[
   {player:'S8',opponent:'S13',title:'黑桃進攻',hint:'雙方都出黑桃時，點數較小的一方先攻擊。選 ♠8 出牌。',result:'你的 ♠8 先命中，二十五之刻增加 8 點。'},
   {player:'D6',opponent:'S7',title:'方塊反擊',hint:'對手準備出 ♠7。選 ♦6 擋住攻擊，並反擊 6 點。',result:'你擋下攻擊並反擊，二十五之刻增加 6 點。'},
@@ -7668,8 +7670,8 @@ function tutorialActionUI(){
   return `<section class="tutorial-lesson" aria-labelledby="tutorialTitle">
     ${previous?`<p class="tutorial-result" role="status">${previous.result}（${room.d25[0].val} / 25）</p>`:''}
     <h2 id="tutorialTitle" tabindex="-1">${lesson?`${step} / ${TUTORIAL_LESSONS.length} · ${lesson.title}`:'教學完成'}</h2>
-    ${lesson?`<p>${lesson.hint}</p>`:`<p>剛好 25 點可取得完美決鬥資格，並在下一回合選擇絕技。超過 25 點則會崩壞。</p>
-    <div class="row"><button type="button" class="pri" onclick="leave()">回主選單</button><button type="button" onclick="startTutorial()">再練一次</button></div>`}
+    ${trainingCoachUI(lesson?`<p>${lesson.hint}</p>`:'<p>剛好 25 點可取得完美決鬥資格，並在下一回合選擇絕技。超過 25 點則會崩壞。</p>')}
+    ${lesson?'':'<div class="row"><button type="button" class="pri" onclick="leave()">回主選單</button><button type="button" onclick="startTutorial()">再練一次</button></div>'}
   </section>${lesson?playHandUI(0,room.hands[0],room.up[0],room.seats.map(seat=>seat.name)):''}`;
 }
 
@@ -7768,7 +7770,7 @@ function cardBtn(c,h,up,owner,slot=null){
   if(!drunkCanSee(room,rd(),owner,up))return `<button class="c concealed ${sel===c&&selUp===up?'sel':''}" aria-label="隱藏牌" title="牌面隱藏，選牌後不顯示預覽" ${blocked?'disabled':''} onclick="pickDrunkCard(${!!up},${slot??0})"><span class="card-pip">🂠</span><small class="card-visibility">隱藏牌</small>${wardenConsoleIcon(consoleMark)}</button>`;
   const teaRecord=teaCardRecord(room,owner,c,up,slot),bloom=!!teaRecord&&teaBlooms(room,owner).some(m=>m.id===teaRecord.id),thirst=owner!==undefined&&firefuThirstCard(room,owner,c);
   const U=room.env?.ultimatums?.[owner],ultimatum=owner!==undefined&&U?.card===c&&!U.sunId&&(slot===null||up&&room.up[owner].indexOf(c)===slot),marked=markedFor(owner,c),disabled=blocked||!!(h==='pick'&&owner!==undefined&&!wardenJudgmentArmed()&&diamondBanned(room,owner)&&c[0]==='D');
-  return`<button class="c ${RED[c[0]]?'r':''} ${h==='pick'&&tutorialLesson()?.player===c?'tutorial-card':''} ${sel===c&&(selUp===null||selUp===up)&&(!teaSelId||teaSelId===teaRecord?.id)?'sel':''} ${up?'up':'concealed'} ${cmdCard(c,owner)?'cmd':''} ${ultimatum?'marked':''} ${marked?'dihui-marked':''} ${h==='pick'&&environmentFateCard(c)?'fate-card':''} ${disabled?'disabled':''}" ${disabled?'disabled':''} ${h==='pick'?wardenCardDragAttrs(c,up,owner):''} aria-label="${cs(c)}，${up?'明牌':'暗牌'}${bloom?'，開花':''}" aria-pressed="${sel===c&&(selUp===null||selUp===up)&&(!teaSelId||teaSelId===teaRecord?.id)}" title="${esc((thirst?'🔥渴火：牌面10點，仍受加成，永久暗牌｜':'')+(disabled?(teaClubBlocked(room,owner,c)?'🚫 春風爛漫：本回合無法出梅花牌｜':blocked?'🚫 抹殺姿態：本回合無法出指令牌｜':'🚫 連續防守懲罰：本回合無法出方塊牌｜'):'')+(ultimatum?'📜最後通牒標記｜':'')+(marked?'☄已被地彗星標記｜':'')+estimate(c,h,up))}" onclick="${disabled?'':h==='pick'&&consoleMark?`pickWardenMarkedCard('${c}',${!!up},${slot??'null'},${teaRecord?.id||'null'})`:h+'(\''+c+'\''+(h==='pick'?','+up+','+(teaRecord?.id||'null'):'')+')'}">${cardFace(c,thirst?'渴火 · 暗牌':ultimatum?'最後通牒':'',bloom)}${h==='pick'?environmentCardMark(c)+environmentHandFxUI(c,owner,ultimatum)+wardenConsoleIcon(consoleMark):''}</button>`;
+  return`<button ${h==='pick'&&(room.cfg.training||room.cfg.tutorial)?`data-training-card="${esc(c)}"`:''} class="c ${RED[c[0]]?'r':''} ${h==='pick'&&tutorialLesson()?.player===c?'tutorial-card':''} ${sel===c&&(selUp===null||selUp===up)&&(!teaSelId||teaSelId===teaRecord?.id)?'sel':''} ${up?'up':'concealed'} ${cmdCard(c,owner)?'cmd':''} ${ultimatum?'marked':''} ${marked?'dihui-marked':''} ${h==='pick'&&environmentFateCard(c)?'fate-card':''} ${disabled?'disabled':''}" ${disabled?'disabled':''} ${h==='pick'?wardenCardDragAttrs(c,up,owner):''} aria-label="${cs(c)}，${up?'明牌':'暗牌'}${bloom?'，開花':''}" aria-pressed="${sel===c&&(selUp===null||selUp===up)&&(!teaSelId||teaSelId===teaRecord?.id)}" title="${esc((thirst?'🔥渴火：牌面10點，仍受加成，永久暗牌｜':'')+(disabled?(teaClubBlocked(room,owner,c)?'🚫 春風爛漫：本回合無法出梅花牌｜':blocked?'🚫 抹殺姿態：本回合無法出指令牌｜':'🚫 連續防守懲罰：本回合無法出方塊牌｜'):'')+(ultimatum?'📜最後通牒標記｜':'')+(marked?'☄已被地彗星標記｜':'')+estimate(c,h,up))}" onclick="${disabled?'':h==='pick'&&consoleMark?`pickWardenMarkedCard('${c}',${!!up},${slot??'null'},${teaRecord?.id||'null'})`:h+'(\''+c+'\''+(h==='pick'?','+up+','+(teaRecord?.id||'null'):'')+')'}">${cardFace(c,thirst?'渴火 · 暗牌':ultimatum?'最後通牒':'',bloom)}${h==='pick'?environmentCardMark(c)+environmentHandFxUI(c,owner,ultimatum)+wardenConsoleIcon(consoleMark):''}</button>`;
 }
 function tempSunButtons(s){return(s===rd()?privateSunCards:[]).map(x=>{const consoleMark=wardenConsoleMark(room,s,x.card,false,null,x.id),bloom=teaCardMark(room,s,x.card,false,null,x.id),marked=room.env?.ultimatums?.[s]?.sunId===x.id,publicCard=publicTemporaryCards(room,s).some(c=>c.id===x.id);const blocked=cardSelectionBlocked(room,s,x.card,true);if(!drunkCanSee(room,s,s,publicCard))return`<button class="c sun concealed ${sunCardSel===x.id?'sel':''}" aria-label="隱藏暫時手牌" title="下回合結束時消失" ${blocked?'disabled':''} onclick="pickSunCard('${x.id}')"><span class="card-pip">🂠</span><small class="card-visibility">暫時手牌</small>${wardenConsoleIcon(consoleMark)}</button>`;return`<button class="c sun ${publicCard?'up':'concealed'} ${marked?'marked':''} ${environmentFateCard(x.card)?'fate-card':''} ${RED[x.card[0]]?'r':''} ${sunCardSel===x.id?'sel':''}" ${wardenCardDragAttrs(x.card,publicCard,s,x.id)} aria-label="${cs(x.card)}，向日葵暫時手牌${bloom?'，開花':''}" aria-pressed="${sunCardSel===x.id}" ${blocked?'disabled':''} title="${esc('向日葵暫時手牌，點數'+(+x.card.slice(1))+'；下回合結束時消失。'+estimate(x.card,'pick',publicCard))}" onclick="pickSunCard('${x.id}')">${cardFace(x.card,marked?'最後通牒':publicCard?'公開暫時手牌':'暫時手牌',bloom)}${environmentCardMark(x.card)}${environmentHandFxUI(x.card,s,marked)}${wardenConsoleIcon(consoleMark)}</button>`}).join('')}
 function handSelectionUI(s){
@@ -7799,7 +7801,7 @@ function lobbyUI(){return`<main class="lobby-shell" id="lobbyShell" data-view="$
   <div class="lobby-hero"><h1 class="lobby-title lobby-title-with-logo" id="lobbyTitle"><img class="lobby-title-logo" src="assets/images/ui/duel25-title.webp" width="1050" height="418" alt="決鬥25點" fetchpriority="high"></h1></div>
   <div class="lobby-center"><label class="lobby-name" for="name"><span>你的暱稱</span><input id="name" placeholder="輸入暱稱" value="${esc(myName)}" autocomplete="nickname"></label>
   <div class="lobby-actions" aria-label="房間操作"><button type="button" class="lobby-action" id="lobbyCreateToggle" aria-controls="lobbyCreate" aria-expanded="${lobbyView==='create'}" onclick="setLobbyView(lobbyView==='create'?'home':'create')"><strong>建立房間</strong><small>選好模式，邀請朋友</small><span aria-hidden="true">→</span></button><button type="button" class="lobby-action" id="lobbyJoinToggle" aria-controls="lobbyJoin" aria-expanded="${lobbyView==='join'}" onclick="setLobbyView(lobbyView==='join'?'home':'join')"><strong>加入房間</strong><small>輸入代碼，準備入座</small><span aria-hidden="true">→</span></button></div>
-  <button type="button" class="lobby-tutorial" id="lobbyTutorial" onclick="startTutorial()">新手教學 <small>單人練習 · 四種花色與 25 點</small></button>
+  <button type="button" class="lobby-tutorial" id="lobbyTutorial" onclick="openTrainingCamp()">訓練營 <small>遊戲基本規則與角色教學</small></button>
   <form class="lobby-panel" id="lobbyCreate" ${lobbyView==='create'?'':'hidden'} aria-label="建立房間設定" onsubmit="event.preventDefault();createRoom()">
     <h2>選擇對戰形式</h2><select id="n" hidden aria-label="對戰形式" onchange="updateLobbyOptions()">${LOBBY_MODES.map(m=>`<option value="${m.id}">${m.n}</option>`).join('')}</select>
     <div class="lobby-modes" role="group" aria-label="對戰形式">${LOBBY_MODES.map(m=>`<button type="button" class="lobby-mode" id="lobbyMode${m.id}" aria-pressed="${m.id==='2'}" onclick="setLobbyMode('${m.id}')"><strong>${m.n}</strong><small>${m.d}</small></button>`).join('')}</div>
@@ -7869,7 +7871,7 @@ function renderBattleApp(app,html){
   }
   previous.forEach(node=>node.remove());
 }
-function render(){syncCombatActionLock();document.getElementById('forceNextRound').hidden=!canForceNextRound();syncReserveStatus();syncWardenRewrite();scheduleWardenJoint();syncWardenAudio();try{syncBgm()}catch(e){}
+function render(){syncCombatActionLock();syncTrainingAdvance();syncTrainingSpotlight();document.getElementById('forceNextRound').hidden=!canForceNextRound();document.getElementById('resetTestBattleButton').hidden=!canResetTestBattle(room)||combatActionLocked();syncReserveStatus();syncWardenRewrite();scheduleWardenJoint();syncWardenAudio();try{syncBgm()}catch(e){}
   preloadBattleArt(room);
   syncWardenFinalFx();
   if(room?.cfg.warden){if(wardenIntroPending())preloadWardenStage(1);else if(room.st)preloadWardenStage(Math.min(3,wardenStage(room)+1))}
@@ -7892,8 +7894,12 @@ function render(){syncCombatActionLock();document.getElementById('forceNextRound
   if(document.body){document.body.classList.toggle('in-battle',!!(room&&(room.status==='playing'||room.status==='over')));document.body.classList.toggle('in-menu',!code);document.body.classList.toggle('warden-battle',!!(room?.cfg.warden&&['playing','over'].includes(room.status)))}
 
   const A=document.getElementById('app');
-  if(!code){A.innerHTML=lobbyUI();updateLobbyOptions();return}
-  const top=room?.cfg.effectPreview?'<div class="combat-room-strip row"><a href="tools/effects/">返回特效編輯器</a></div>':room?.cfg.tutorial?'<div class="combat-room-strip row"><button type="button" onclick="leave()">離開教學</button></div>':room?.cfg.warden?'':`<div class="combat-room-strip room-exit-available row" style="justify-content:space-between"><span class="mut match-room-code">房間代碼 <b class="code">${esc(code)}</b></span>${canResetTestBattle(room)?'<button type="button" onclick="resetTestBattle()">重置對局</button>':''}</div>`;
+  if(!code){
+    A.innerHTML=trainingCamp?trainingCampUI():lobbyUI();
+    if(!trainingCamp)updateLobbyOptions();
+    return;
+  }
+  const top=trainingRoom()?'<div class="combat-room-strip row"><button type="button" onclick="returnToTrainingCamp()">返回訓練營</button></div>':room?.cfg.effectPreview?'<div class="combat-room-strip row"><a href="tools/effects/">返回特效編輯器</a></div>':room?.cfg.tutorial?'<div class="combat-room-strip row"><button type="button" onclick="leave()">離開教學</button></div>':room?.cfg.warden?'':`<div class="combat-room-strip room-exit-available row"><span class="mut match-room-code">房間代碼 <b class="code">${esc(code)}</b></span></div>`;
   if(!room){
     const j=sortedJoins(),cfg=j[0]&&j[0].cfg,host=j[0]&&j[0].id===uid;
     if(!cfg){A.innerHTML=top+`<div class="box">找不到這個房間（或正在連線…）</div>`;return}
@@ -7907,8 +7913,9 @@ function render(){syncCombatActionLock();document.getElementById('forceNextRound
   if(room.status==='pick'){A.innerHTML=top+normalPickUI(rd());return}
   if(room.status==='ban'){A.innerHTML=top+banUI(rd());return}
   if(room.status==='draft'||room.status==='bossDraft'){A.innerHTML=top+draftUI(rd())+wardenDraftUI(rd());return}
-  if(isoPending()&&!battleObservationActive()){A.innerHTML=top+(room.phase==='isoTarget'?`<div class="battle-stage-panel">${popupEyeUI()}${isoDuelUI(rd())}</div>`:isoDuelUI(rd()));flushCombatFx();flushHealingFx();flushDamageFx();return}
-  if(valorantShopVisible()&&!battleObservationActive()){A.innerHTML=top+`<div class="battle-stage-panel">${popupEyeUI()}${valorantShopUI(rd())}</div>`;return}
+  if(trainingIntroActive()){A.innerHTML=top+trainingPracticeUI();return}
+  if(isoPending()&&!battleObservationActive()){A.innerHTML=top+(trainingRoom()?trainingPracticeUI():'')+(room.phase==='isoTarget'?`<div class="battle-stage-panel">${popupEyeUI()}${isoDuelUI(rd())}</div>`:isoDuelUI(rd()));flushCombatFx();flushHealingFx();flushDamageFx();return}
+  if(valorantShopVisible()&&!battleObservationActive()){A.innerHTML=top+(trainingRoom()?trainingPracticeUI():'')+`<div class="battle-stage-panel">${popupEyeUI()}${valorantShopUI(rd())}</div>`;return}
   const s=rd(),cfg=room.cfg,names=room.seats.map(p=>p.name),playing=room.status==='playing';
   const pls=room.seats.map((p,i)=>{
     const inPair=playing&&room.phase==='play'&&room.pair.includes(i),done=inPair&&moves[room.round+'_'+i]||room.phase==='reveal'&&moves['v'+room.round+'_'+i];
@@ -7920,6 +7927,7 @@ function render(){syncCombatActionLock();document.getElementById('forceNextRound
   let act='';
   if(cfg.effectPreview)act=`<div class="row"><strong>${CombatEffects.catalog[cfg.effectPreview].label}</strong><button type="button" class="pri" onclick="replayCombatEffect()">播放特效</button></div>`;
   else if(cfg.tutorial)act=tutorialActionUI();
+  else if(trainingPracticeFinished())act='';
   else if(!playing)act=`<b style="font-size:18px">${room.winner>=0?'🏆 '+(cfg.boss?bossSideName(cfg,room.winner)+'（'+esc(names[room.winner])+'）':esc(names[room.winner]))+' 獲勝！':'平手！全員倒下'}</b><div class="row" style="justify-content:center"><button class="pri" onclick="rematch()">再來一場</button><button onclick="leave()">離開房間</button></div>`;
   else if(battleObservationActive())act=observationHandUI(s);
   else if(valorantShopPending())act='<span class="mut">等待 Valorant 玩家確認裝備，回合尚未開始…</span>';
@@ -7953,12 +7961,12 @@ function render(){syncCombatActionLock();document.getElementById('forceNextRound
     const controls=environmentTestUI()+(cfg.warden?wardenTestUI():testD25GrantUI()+testD25ContestUI());
     if(controls)act=`<section class="battle-test-tools" aria-label="單人測試工具"><div class="mut">🧪 測試工具 · ${esc(names[s])}</div>${controls}</section>`+act;
   }
-  let h=top+battleObservationUI()+arena(timer+act);
+  let h=top+battleObservationUI()+arena(timer+(trainingRoom()?trainingPracticeUI():'')+act);
   if(test&&!cfg.warden)h+=`<div class="box mut">🧪 全部手牌（有底線＝已公開）${room.seats.map((p,i)=>`<div>${esc(p.name)}：${room.hands[i].map(c=>chip(c,i,room.up[i].includes(c))).join('')}</div>`).join('')}</div>`;
   if(!cfg.warden)h+=cfg.n===3?`<div class="box players-summary"><b>全場玩家狀態</b>${pls}</div>`:`<div class="players-summary players-summary-hidden">${pls}</div>`;
-  if(room.last&&!cfg.warden){const L=room.last;
+  if(room.last&&!cfg.warden&&!cfg.training&&!cfg.tutorial){const L=room.last;
     h+=`<details class="box"><summary>第 ${shownRound(L.round)} 回合詳細結果</summary><div class="log">${L.plays.map(p=>`<div>${esc(names[p.i])} 出了 <b>${drunkCardTxt(p.card,p.i,true)}</b></div>`).join('')}<hr style="border:0;border-top:1px solid var(--line)">${L.log.map(x=>`<div>${battleEffectText(x)}</div>`).join('')}</div></details>`}
-  if(!cfg.warden&&s>=0&&room.chars[s]){
+  if(!cfg.warden&&!trainingRoom()&&s>=0&&room.chars[s]){
     const openGuides=new Set(Array.from(A.querySelectorAll('details[data-battle-guide][open]'),panel=>panel.dataset.battleGuide));
     h+=battleCharacterGuideUI(room.chars[s],openGuides);
   }

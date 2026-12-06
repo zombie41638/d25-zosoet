@@ -6,7 +6,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <title>決鬥25點</title>
 <script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"></script>
-<link rel="stylesheet" href="css/duel25.css?v=solo-test-tools">
+<link rel="stylesheet" href="css/duel25.css?v=mobile-lobby-topbar">
 <link rel="stylesheet" href="css/character-guides.css?v=13">
 <style>
 .lobby-shell .lobby-title-with-logo{display:block;width:min(100%,440px)}
@@ -24,6 +24,8 @@
 <div class="game-settings-toggles">
 <button type="button" id="lightCombatToggle" aria-pressed="false" onclick="toggleLightCombat()">精簡特效</button>
 <button type="button" id="mobileFullscreenToggle" aria-label="全螢幕" aria-pressed="false" onclick="toggleMobileFullscreen()">全螢幕</button>
+<button type="button" id="resetTestBattleButton" onclick="resetTestBattle()" hidden>重置對局</button>
+<button type="button" id="forceNextRound" onclick="forceNextRound()" hidden>跳過回合</button>
 </div>
 </div>
 </details>
@@ -41,10 +43,10 @@
 <p id="roomConnectionStatus" role="status"></p>
 <div class="row"><button type="button" class="pri" id="roomReconnectButton" onclick="retryGuestSeat()" hidden>再試一次</button><button type="button" onclick="leave()">回主選單</button></div>
 </dialog>
-<button type="button" id="forceNextRound" onclick="forceNextRound()" hidden>跳過回合</button>
 <div id="combatPlaybackStatus" role="status" hidden>戰鬥動畫播放中 · 暫停操作與倒數</div>
 <script src="js/combat-effects.js?v=3"></script>
-<script src="js/character-rules.js?v=12"></script>
-<script src="js/duel25.js?v=solo-test-tools"></script>
+<script src="js/character-rules.js?v=13"></script>
+<script src="js/training-camp.js?v=7"></script>
+<script src="js/duel25.js?v=training-lobby-topbar"></script>
 </body>
 </html>
