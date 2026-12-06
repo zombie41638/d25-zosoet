@@ -2176,7 +2176,7 @@ const nutOf=i=>room.team?room.team[i].find(m=>m.c==='nut'):null;
 const nutMax=()=>Math.round(room.cfg.hp*1.2);
 const canCancel=i=>!battleObservationActive()&&room.status==='playing'&&room.phase==='play'&&!mirrorPending()&&!environmentTradePending()&&!!room.team&&!!pendSw(i)&&room.hp[i]>0&&(test||i===rd());
 function cancelSw(i){if(canCancel(i))db.doc(`rooms/${code}/moves/w${room.round}_${i}`).set({to:-1})}
-function resv(i,pos){if(!room.team)return'';const pend=pendSw(i),left=room.swapsLeft[i];
+function resv(i,pos){if(!room.team||room.cfg.training&&room.team[i].length===1)return'';const pend=pendSw(i),left=room.swapsLeft[i];
   const swaps=unlimitedWardenSwaps(room,i)?'∞':left>2?left+'次':left+'/2';
   return`<div class="resv ${pos}">${room.team[i].map((m,k)=>k===room.act[i]?'':`<div data-damage-target="${i}:${k}" class="rchip ${m.dead?'dead':''} ${m.c==='nut'?'nutc':''} ${pend&&pend.to===k?'pend':''}" title="${esc(CHARS[m.c].n)}${m.dead?'（已倒下）':'｜HP '+m.hp+(m.c==='nut'?' / '+nutMax():'')}${m.c==='jia_qiu'?'｜'+(m.st.notExpecting?'不再期待（強壯+20）'+(m.st.timeUpTurns>0?'｜剩'+m.st.timeUpTurns+'回合':''):'期待×'+(m.st.expectation||0))+(m.st.egoStanding?'｜綻放EGO：而立（強壯+1、指定單方面攻擊+2）':'')+(m.st.shield?'｜護盾×'+m.st.shield:''):''}${m.c==='xichn'?'｜待×'+(m.st.xichnWait||0)+'｜切磋琢春 '+xichnStages(m.st).join('／')+'｜余桓'+(m.st.xichnYuhuanUsed?'已使用':'可用'):''}${(m.st.rupture||0)?'｜破裂×'+m.st.rupture:''}${m.c==='zilu'&&(m.st.ziluStrong||0)?'｜強壯×'+m.st.ziluStrong:''}${pend&&pend.to===k&&canCancel(i)?'｜可取消換人':''}" role="button" tabindex="0" aria-haspopup="dialog" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();showReserveStatus(${i},${k})}" ${canSw(i,k)?`draggable="true" ondragstart="event.dataTransfer.setData('text/plain','${k}')"`:''} onclick="showReserveStatus(${i},${k})"><img loading="lazy" decoding="async" src="${charCardSrc(imgK(m.c,m.st,m.hp),pos)}" data-k="${imgK(m.c,m.st,m.hp)}" data-p="${pos}" data-s="0" onerror="imgFb(this)"><span>${CHARS[m.c].n}${m.c==='nut'&&!m.dead?'<br>❤'+Math.max(0,m.hp)+'/'+nutMax():''}</span>${environmentTargetFxUI(i,k)}</div>`).join('')}<div class="reserve-swaps"><span>換人</span><strong>${swaps}</strong></div></div>`}
 function reserveStatusContent(i,k){
@@ -6111,7 +6111,7 @@ function startDraft(rm,bans){const lastSeat=rm.cfg.hostLastDraft&&rm.cfg.n===3&&
 function startBattle(rm,deck=newDeck()){hostSunCards={};hostPrivateMoves={};hostSunRequests={};hostZiluWaits={};privateSunCards=[];sunPending=false;const cfg=rm.cfg,seats=rm.seats,hands={},up={};
   seats.forEach((_,i)=>{hands[i]=deck.splice(0,cfg.hand+(cfg.warden&&i===1?4:0));up[i]=hands[i].slice(0,cfg.open+(cfg.warden&&i===1?3:0))});
   const team=rm.draft.picks.map((p,i)=>(p.includes('warden')?['warden']:p).map(c=>({c,hp:c===TEST_DUMMY&&soloTestRoom(rm)?100:c==='nut'?Math.round(cfg.hp*(bossHealthFactor(cfg,i))*(c==='san'?1.2:1)*1.2):Math.ceil(cfg.hp*(bossHealthFactor(cfg,i))*(c==='warden'?WARDEN_STAGES[1].factor:c==='san'?1.2:1)),st:c==='warden'?{...newSt(),wardenStage:1,wardenBroken:0}:newSt(),dead:false}))),act0=team.map(t=>Math.max(0,t.findIndex(m=>canDeploy(m.c))));
-  team.forEach(t=>{if(t.some(m=>m.c==='jia_qiu'))t.push({c:'zilu',hp:cfg.hp,st:newSt(),dead:false})});
+  team.forEach(t=>{if(!cfg.training&&t.some(m=>m.c==='jia_qiu'))t.push({c:'zilu',hp:cfg.hp,st:newSt(),dead:false})});
   team.forEach(t=>{if(t.some(m=>m.c==='sinclair'))t.forEach(m=>{if(canDeploy(m.c))m.st.urgentHunger=1})});
   if(cfg.boss&&[0,2].some(i=>team[i].some(m=>m.c==='sinclair')))[0,2].forEach(i=>team[i].forEach(m=>{if(canDeploy(m.c))m.st.urgentHunger=1}));
   team.forEach((t,i)=>{const lead=t[act0[i]],wood=t.find(m=>m.c==='wood'),sun=t.find(m=>m.c==='sunflower');t.forEach(m=>{if(m.c==='verg'){m.st.shield=damageAmount(cfg.hp*.6);m.st.vergInitialShield=1;m.st.vergSword=1}});if(lead&&lead.c==='jia_qiu'){lead.st.expectation=3;lead.st.shield=(lead.st.shield||0)+cfg.hp;lead.st.shieldPersistent=(lead.st.shieldPersistent||0)+cfg.hp;lead.st.askReadyRound=rm.round}
@@ -7570,6 +7570,7 @@ function enter(c,snapshot=null){
   render()}
 function tick(){ // 房主負責結算、輪盤與逾時
   if(combatActionLocked()||!room||room.cfg.tutorial||room.cfg.effectPreview||trainingPracticeFinished()||(!test&&(room.hostId?room.hostId!==uid:rd()!==0)))return;
+  if(room.phase==='play'&&(trainingFeedback()||trainingContinuation()))return;
   if(wardenEndingPending()){const at=nextWardenEndingAt(room);if(Date.now()<at){scheduleWardenEndingTick(room);return}const next=advanceWardenEnding(JSON.parse(JSON.stringify(room)));room=next;save(next);return}
   if(wardenRewritePending()){if(Date.now()<room.wardenRewrite.endsAt){syncWardenRewrite();return}save(finishWardenRewrite(JSON.parse(JSON.stringify(room))));return}
   if(wardenContinuePending()){if(busy==='wardenContinueDone')return;const next=advanceWardenContinue(JSON.parse(JSON.stringify(room)));if(JSON.stringify(next.wardenContinue)===JSON.stringify(room.wardenContinue)&&next.status===room.status){scheduleWardenContinueTick(room);return}busy='wardenContinueDone';save(next).finally(()=>{if(busy==='wardenContinueDone')busy='';tick()});return}
@@ -7764,7 +7765,7 @@ const modeConfig=(value,cfg)=>{
   return {...cfg,warden:false,n:boss||value==='333'?3:plain||value==='33'?2:+value,v3,boss,plain,
     chars:!plain&&(v3||cfg.plain||!!cfg.chars),ban:!plain&&cfg.ban};
 };
-const battleModeName=cfg=>cfg.tutorial||cfg.training?'訓練營':cfg.plain?'無角色模式':cfg.warden?'6v1':cfg.boss?'Boss 挑戰賽':cfg.v3?(cfg.n===3?'3v3v3 角色戰':'3v3 角色戰'):cfg.n===3?'三人對戰':'兩人對戰';
+const battleModeName=cfg=>cfg.tutorial?'訓練營':cfg.training?'訓練營 1 對 1':cfg.plain?'無角色模式':cfg.warden?'6v1':cfg.boss?'Boss 挑戰賽':cfg.v3?(cfg.n===3?'3v3v3 角色戰':'3v3 角色戰'):cfg.n===3?'三人對戰':'兩人對戰';
 function lobbyDraftCornerUI(){const host=sortedJoins()[0];return !room&&code&&host?.cfg&&roomMode(host.cfg)==='333'?'<button type="button" class="draft-corner" onclick="reserveHostLastDraft()"></button>':''}
 function reserveHostLastDraft(){const j=sortedJoins(),host=j[0];if(room||!code||!host?.cfg||roomMode(host.cfg)!=='333'||!j.some(p=>p.id===uid))return;const req={type:'hostLastDraft',uid,hostId:host.id};if(isHost)acceptHostLastDraft(null,req);else if(hostConn)hostConn.send({privateRequest:req})}
 function acceptHostLastDraft(cn,req){const j=sortedJoins(),host=j[0];if(!isHost||room||!code||!host?.cfg||roomMode(host.cfg)!=='333'||req?.hostId!==host.id||(cn?cn.uid:uid)!==req.uid||!j.some(p=>p.id===req.uid))return false;
@@ -8240,7 +8241,7 @@ function renderBattleApp(app,html){
   }
   previous.forEach(node=>node.remove());
 }
-function render(){document.body?.classList.toggle('training-active',!!(trainingRoom()||room?.cfg.tutorial));syncCombatActionLock();syncTrainingAdvance();syncTrainingSpotlight();document.getElementById('forceNextRound').hidden=!canForceNextRound();document.getElementById('resetTestBattleButton').hidden=!canResetTestBattle(room)||combatActionLocked();syncReserveStatus();syncWardenRewrite();scheduleWardenJoint();syncWardenAudio();try{syncBgm()}catch(e){}
+function render(){document.body?.classList.toggle('training-active',!!(trainingRoom()||room?.cfg.tutorial));syncCombatActionLock();syncTrainingSpotlight();document.getElementById('forceNextRound').hidden=!canForceNextRound();document.getElementById('resetTestBattleButton').hidden=!canResetTestBattle(room)||combatActionLocked();syncReserveStatus();syncWardenRewrite();scheduleWardenJoint();syncWardenAudio();try{syncBgm()}catch(e){}
   preloadBattleArt(room);
   syncWardenFinalFx();
   if(room?.cfg.warden){if(wardenIntroPending())preloadWardenStage(1);else if(room.st)preloadWardenStage(Math.min(3,wardenStage(room)+1))}
@@ -8283,9 +8284,7 @@ function render(){document.body?.classList.toggle('training-active',!!(trainingR
   if(room.status==='ban'){A.innerHTML=top+banUI(rd());return}
   if(room.status==='draft'||room.status==='bossDraft'){A.innerHTML=top+draftUI(rd())+wardenDraftUI(rd());return}
   if(trainingIntroActive()){
-    const s=trainingPractice.player,names=room.seats.map(p=>p.name);
-    const controls=valorantShopVisible()?valorantShopUI(s):playHandUI(s,room.hands[s],room.up[s],names);
-    renderBattleApp(A,top+arena(trainingPracticeUI()+`<div class="training-opening-controls" inert>${controls}</div>`));
+    renderBattleApp(A,top+arena(trainingPracticeUI()));
     return;
   }
   if(isoPending()&&!battleObservationActive()){A.innerHTML=top+(trainingRoom()?trainingPracticeUI():'')+(room.phase==='isoTarget'?`<div class="battle-stage-panel">${popupEyeUI()}${isoDuelUI(rd())}</div>`:isoDuelUI(rd()));flushCombatFx();flushHealingFx();flushDamageFx();return}
@@ -8305,7 +8304,7 @@ function render(){document.body?.classList.toggle('training-active',!!(trainingR
   let act='';
   if(cfg.effectPreview)act=`<div class="row"><strong>${CombatEffects.catalog[cfg.effectPreview].label}</strong><button type="button" class="pri" onclick="replayCombatEffect()">播放特效</button></div>`;
   else if(cfg.tutorial)act=tutorialActionUI();
-  else if(trainingPracticeFinished())act='';
+  else if(trainingPracticeFinished()||trainingContinuation())act='';
   else if(!playing)act=`<b style="font-size:18px">${room.winner>=0?'🏆 '+(cfg.boss?bossSideName(cfg,room.winner)+'（'+esc(names[room.winner])+'）':esc(names[room.winner]))+' 獲勝！':'平手！全員倒下'}</b><div class="row" style="justify-content:center"><button class="pri" onclick="rematch()">再來一場</button><button onclick="leave()">離開房間</button></div>`;
   else if(battleObservationActive())act=observationHandUI(s);
   else if(valorantShopPending())act='<span class="mut">等待 Valorant 玩家確認裝備，回合尚未開始…</span>';

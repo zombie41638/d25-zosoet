@@ -2495,10 +2495,7 @@ img[data-p="left"]:is([src$="_right-shared.webp"],[src$="_right-shared-card.webp
 .training-coach-name{display:block;color:#ffdc78;font-size:12px}
 .training-coach-message p{margin:0;font-size:13px;line-height:1.5}
 .training-opening-topic{color:#ffdc78}
-.training-feature-focus>summary{outline:1px solid #ffd952;outline-offset:2px}
-.training-opening-controls{opacity:.8}
-.training-situations{font-size:13px}
-.training-situations>summary{color:#ded1ae}
+.training-coach[hidden]{display:none}
 .training-outcome{border-left:2px solid #ffd952;padding-left:8px;margin:4px 0;color:#ffdf86}
 .training-coach .training-feedback-next{padding:3px 0;border:0;background:transparent;box-shadow:none;color:#d7c696;font-size:12px}
 .training-feedback-next:is(:hover,:focus-visible){text-decoration:underline}
