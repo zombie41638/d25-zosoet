@@ -5129,8 +5129,13 @@ function perfectDuelDrawUI(){
 function canTestD25Contest(){return!!(test&&room?.status==='playing'&&room.phase==='play'&&!envSilent(room)&&!d25DrawPending()&&!mirrorPending()&&!environmentTradePending()&&(!room.d25.some(d=>d.used)||!room.d25Claimed)&&room.d25.filter((d,i)=>!d.used&&room.hp[i]>0&&!testDummyAt(room,i)).length>1&&!Object.keys(moves).some(k=>k.startsWith(room.round+'_')&&moves[k]))}
 function testD25ContestUI(){if(!test||room?.status!=='playing')return'';return`<div class="d25-test-entry"><button type="button" ${canTestD25Contest()?'':'disabled'} onclick="testD25Contest()">🧪 測試多人完美決鬥</button><small>將存活玩家填滿25點，測試公告、點擊與輪盤。</small></div>`}
 function testD25Contest(){if(!canTestD25Contest())return;const r=JSON.parse(JSON.stringify(room));r.d25.forEach((d,i)=>{if(r.hp[i]>0&&!testDummyAt(r,i)&&!d.used){d.val=25;d.bust=false;d.ready=false}});r.d25Claimed=false;claimEnvironmentD25(r,r.seats.map((_,i)=>i));save(r)}
+function canOpenSoloTestSkill(r){
+  return soloTestRoom(r)&&r.status==='playing'&&r.phase==='play'&&!r.cfg.warden&&
+    !combatActionLocked(r)&&!envSilent(r)&&!d25DrawPending(r)&&!isoPending(r)&&
+    !valorantShopPending(r)&&!mirrorPending(r)&&!environmentTradePending(r);
+}
 function canGrantTestD25(r,i){
-  if(!soloTestRoom(r)||r.status!=='playing'||r.phase!=='play'||r.cfg.warden||envSilent(r)||d25DrawPending(r)||isoPending(r)||valorantShopPending(r)||mirrorPending(r)||environmentTradePending(r))return false;
+  if(!canOpenSoloTestSkill(r))return false;
   const skills=CHARS[r.chars[i]]?.d25Skills;
   return r.hp[i]>0&&!!r.d25?.[i]&&!r.st[i].stun&&!testDummyAt(r,i)&&(!skills||skills.some(skill=>d25SkillAvailable(r,i,skill.id)));
 }
@@ -5150,6 +5155,44 @@ function grantTestD25(){
   delete r.d25[seat].aura;
   r.d25Claimed=false;
   claimEnvironmentD25(r,[seat]);
+  save(r);
+}
+
+const soloTestSkillNames={mat:'萊萬汀',ring:'閉館',rien:'Furioso-Replica'};
+function soloTestSkillSeat(r,char,viewer){
+  if(!canOpenSoloTestSkill(r))return undefined;
+  return [viewer,...r.pair].find(i=>r.pair.includes(i)&&r.chars[i]===char&&r.hp[i]>0&&
+    !(r.st[i].stun>0)&&!(r.st[i].sealT>0)&&!moves[r.round+'_'+i]);
+}
+function testCharacterSkillsUI(viewer){
+  if(!soloTestRoom(room)||room.status!=='playing'||room.cfg.warden)return '';
+  return `<div class="skill-controls" role="group" aria-label="角色技能測試">${Object.entries(soloTestSkillNames).map(([char,name])=>
+    `<button type="button" ${char==='ring'?`title="${esc(RING_CLOSING)}"`:''} ${soloTestSkillSeat(room,char,viewer)===undefined?'disabled':''} onclick="grantTestCharacterSkill('${char}')">立即開放 ${name}</button>`).join('')}</div>`;
+}
+function grantTestCharacterSkill(char){
+  if(!Object.hasOwn(soloTestSkillNames,char)||!canOpenSoloTestSkill(room)||battleObservationActive())return;
+  const seat=soloTestSkillSeat(room,char,rd());
+  if(seat===undefined)return;
+  const r=JSON.parse(JSON.stringify(room)),state=r.st[seat],changed=[seat];
+  if(char==='mat'){
+    state.wrap=Math.max(state.wrap||0,3);
+    if(matTarget(r,seat,r.hp)<0){
+      const opponent=battleOpponent(r,seat);
+      if(opponent===undefined||r.hp[opponent]<=0)return;
+      const target=r.st[opponent];
+      target.fingerRevenge??={};
+      target.fingerRevenge[middleFingerSide(r,seat)]=1;
+      changed.push(opponent);
+    }
+  }else if(char==='ring'){
+    state.ringGaze=0;
+    state.ringClosingUsed=false;
+    if(state.sRound===r.round)delete state.sRound;
+  }else{
+    state.grace=Math.max(state.grace||0,9);
+    state.repUsed=false;
+  }
+  if(r.team)changed.forEach(i=>{r.team[i][r.act[i]].st=JSON.parse(JSON.stringify(r.st[i]))});
   save(r);
 }
 
@@ -5773,7 +5816,17 @@ function beginEnvironment(rm){if(rm.cfg.warden)return {...rm,cfg:{...rm.cfg,even
     else if(D&&!D.settled)r.d25Banner=claimD25({...r,d25Claimed:false,round:r.round-1},r.d25,D.candidates.map(p=>p.seat));
     else if(r.hp[deferred.seat]>0&&d?.ready&&!d.used)r.d25Banner={...deferred,round:r.round};
   }
-  if(r.cfg.events&&r.round>=r.env.nextRound){const pool=Object.keys(ENV_EVENTS).filter(id=>id!==r.env.lastId&&environmentEligible(r,id));r=applyEnvironmentEvent(r,pickEnvironment(pool));r.env.nextRound=r.round+environmentGap()}
+  if(r.cfg.events&&r.round>=r.env.nextRound){
+    const pool=Object.keys(ENV_EVENTS).filter(id=>id!==r.env.lastId&&environmentEligible(r,id));
+    const event=pickEnvironment(pool);
+    const afterTestRedraw=soloTestRoom(r)&&r.last?.round===r.round-1&&r.last.redraw!==undefined;
+    // Skyfall can also roll an event that immediately casts a 25 skill.
+    if(afterTestRedraw&&['crisis','frenzy','skyfall'].includes(event))r.env.nextRound=r.round+1;
+    else{
+      r=applyEnvironmentEvent(r,event);
+      r.env.nextRound=r.round+environmentGap();
+    }
+  }
   return r;
 }
 function environmentUI(){
@@ -7222,7 +7275,7 @@ const fxStart=damage.length,combatStart=combat.length,n=nut[t];const finish=()=>
     if(c==='albina'&&hits.includes(i))soundCues.push({seat:i,file:albinaAttackFile(rm0.st[i]),replaceAttack:true});
   });
   let nx={...rm,...(valorantEconomy?{valorantEconomy}:{}),cp,sLog:null,rdw:rdwN,team:nteam,act:nact,swapsLeft:nsw,chars:nchars,hp,st,hands:rm.teaflower?rm.hands:hands,up:rm.teaflower?rm.up:up,oc,deck,pend,round:rm.round+1,d25:d25List,d25Claimed,d25Banner:d25JustTriggered||(rm.d25Banner&&rm.d25Banner.round===rm.round+1?rm.d25Banner:null),
-    last:{round:rm.round,pair:[...rm.pair],chars:[...rm0.chars],weapons:valorantWeaponSnapshot(rm0).map((g,i)=>Object.hasOwn(attackWeapons,i)?attackWeapons[i]:g),firefuSounds:firefuSoundSnapshot(rm0),soundCues,plays:rm.pair.filter(i=>mv[i]||bombPass[i]).map(i=>({i,card:bombPass[i]?'B0':mv[i],...(mv[i]!==submittedMv[i]?{originalCard:submittedMv[i]}:{}),eff:bombPass[i]?!!bombPassed[i]:!!effd[i],...(sunUsed[i]?{sunId:sunUsed[i]}:{}),...(P[i]?.s==='H'?{healTarget:P[i].healTarget}:{}),rank:P[i]?.r??0,...(P[i]?.gebura?{gebura:true}:{})})),...(Object.keys(valDodgeSun).length?{consumedSun:Object.values(valDodgeSun).flat()}:{}),hits:[...new Set(hits)],damage,combat,healing,log:log.length?log:['本回合沒有造成影響']}};
+    last:{round:rm.round,...(redrawDo===undefined?{}:{redraw:redrawDo}),pair:[...rm.pair],chars:[...rm0.chars],weapons:valorantWeaponSnapshot(rm0).map((g,i)=>Object.hasOwn(attackWeapons,i)?attackWeapons[i]:g),firefuSounds:firefuSoundSnapshot(rm0),soundCues,plays:rm.pair.filter(i=>mv[i]||bombPass[i]).map(i=>({i,card:bombPass[i]?'B0':mv[i],...(mv[i]!==submittedMv[i]?{originalCard:submittedMv[i]}:{}),eff:bombPass[i]?!!bombPassed[i]:!!effd[i],...(sunUsed[i]?{sunId:sunUsed[i]}:{}),...(P[i]?.s==='H'?{healTarget:P[i].healTarget}:{}),rank:P[i]?.r??0,...(P[i]?.gebura?{gebura:true}:{})})),...(Object.keys(valDodgeSun).length?{consumedSun:Object.values(valDodgeSun).flat()}:{}),hits:[...new Set(hits)],damage,combat,healing,log:log.length?log:['本回合沒有造成影響']}};
   if(!extra?.wardenLeg)initTeaflower(nx);
   if(extra?.wardenLeg)return {...nx,status:'playing',winner:null,round:rm.round};
   if(!extra?.wardenFinish){startWardenEnding(nx);if(wardenEndingPending(nx))return nx}
@@ -8123,7 +8176,7 @@ function render(){syncCombatActionLock();syncTrainingAdvance();syncTrainingSpotl
         act=`<div class="mut">選擇要保持暗牌的牌（${hideSel.length}/${need}），其餘將公開</div><div class="hand">${hid.map((c,index)=>corrosionActive(room,s)?`<button class="c corrosion-card ${hideSlots.includes(index)?'sel':''}" aria-label="侵蝕暗牌第 ${index+1} 張" onclick="toggleDrunkHide(${index})">${corrosionGlyphs(index)}</button>`:drunkCanSee(room,s,s,false,true)?`<button class="c concealed ${RED[c[0]]?'r':''} ${hideSlots.includes(index)?'sel':''}" onclick="toggleHide('${c}',${index})">${cardFace(c)}</button>`:`<button class="c concealed ${hideSlots.includes(index)?'sel':''}" aria-label="隱藏牌" onclick="toggleDrunkHide(${index})"><span class="card-pip">🂠</span></button>`).join('')}</div>`}}
     else act='等待對方選擇亮牌…'}
   if(test&&!battleObservationActive()){
-    const controls=environmentTestUI()+(cfg.warden?wardenTestUI():testD25GrantUI()+testD25ContestUI());
+    const controls=environmentTestUI()+(cfg.warden?wardenTestUI():testD25GrantUI()+testD25ContestUI()+testCharacterSkillsUI(s));
     if(controls)act=`<section class="battle-test-tools" aria-label="單人測試工具"><div class="mut">🧪 測試工具 · ${esc(names[s])}</div>${controls}</section>`+act;
   }
   let h=top+battleObservationUI()+arena(timer+(trainingRoom()?trainingPracticeUI():'')+act);
