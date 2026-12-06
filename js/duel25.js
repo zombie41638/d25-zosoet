@@ -1423,7 +1423,9 @@ const baseImgK=k=>k==='heathcliff'&&room&&((room.chars&&room.st&&room.chars.some
 const imgK=(k,s,hp)=>k==='tkt'?(hp<10?'tkt3':hp<20?'tkt2':'tkt'):k==='rien'?(s||room?.st?.[room.chars?.indexOf('rien')])?.repUsed?'rien3':'rien':k==='albina'?albinaFascia(s||room?.st?.[room.chars?.indexOf('albina')]||{})?'albina2':'albina':k==='sora'?(s||room?.st?.[room.chars?.indexOf('sora')])?.soraEgo?'sora2':'sora':k==='spider'?spiderArt(s||room?.st?.[room.chars?.indexOf('spider')]):k==='warden'?((s||room?.st?.[1])?.wardenStage>=2?'warden2':'warden'):k==='kira'?kiraArt(s||room?.st?.[room.chars?.indexOf('kira')]):k==='firefu'?firefuArt(s||room?.st?.[room.chars?.indexOf('firefu')]):k==='lucio'?(s||room?.st?.[room.chars?.indexOf('lucio')])?.lucio25?'lucio2':'lucio':baseImgK(k);
 function rollIshExtra(s0,round){s0.ishExtra=rnd(['S','C','H','D'].filter(s=>s!==s0.ishSet));s0.ishExtraRound=round}
 const charArtDir=k=>`assets/images/characters/${({spider1:'spider',spider2:'spider',spider3:'spider',warden2:'warden',kira1:'kira',kira3:'kira',heathcliff2:'heathcliff',rouge2:'rouge',rufo2:'rufo',verg2:'verg',firefu1:'firefu',firefu2:'firefu',firefu3:'firefu',lucio2:'lucio',sora2:'sora',albina2:'albina'})[k]||k}`;
-const charArtSrc=(k,pos)=>['tkt','tkt2','tkt3'].includes(k)?`assets/images/characters/tkt/char_tkt_${pos||'left'}${k==='tkt3'?'3':k==='tkt2'?'':'1'}.webp`:['rien','rien2','rien3'].includes(k)?`assets/images/characters/rien/char_rien_${pos||'left'}${k==='rien'?1:k.at(-1)}.webp?v=2`:k==='fsfu'||k==='fslu'?`assets/images/characters/${k}/char_${k}_${pos||'left'}1.webp`:['ren','xichun','drunk','lucio','sora','sora2','teaflower','mat','card_ish','val'].includes(k)?`${charArtDir(k)}/char_${k}_${pos||'left'}.webp${k==='sora2'?'?v=animated':''}`:['albina','albina2'].includes(k)?`${charArtDir(k)}/char_${k}_${pos||'left'}.png`:/^spider[123]?$/.test(k)?`${charArtDir(k)}/char_spider_${pos||'left'}${k==='spider3'?3:k==='spider2'?2:1}.${k==='spider3'?'webp':'png'}`:k==='warden2'?'assets/images/characters/warden/2.webp':k==='warden'?'assets/images/characters/warden/The_Warden_Idle_Animation.webp':/^kira[13]?$/.test(k)?`${charArtDir(k)}/char_kira_${pos||'left'}${k==='kira3'?'3.png':'1.webp'}`:k==='lkd'?`${charArtDir(k)}/char_lkd_${pos||'left'}1.webp`:k==='sad'?`${charArtDir(k)}/char_sad_${pos||'left'}1.webp`:k==='firefu1'?`${charArtDir(k)}/char_firefu1_${pos||'left'}.webp`:`${charArtDir(k)}/char_${k}${pos&&k!=='test'&&k!==TEST_DUMMY?'_'+pos:''}.png`;
+// Single-sided portraits share one left-facing asset across both screen positions.
+const singleSidedPortraits=new Set(['moses']);
+const charArtSrc=(k,pos)=>singleSidedPortraits.has(k)?`${charArtDir(k)}/char_${k}_left-shared.webp`:['tkt','tkt2','tkt3'].includes(k)?`assets/images/characters/tkt/char_tkt_${pos||'left'}${k==='tkt3'?'3':k==='tkt2'?'':'1'}.webp`:['rien','rien2','rien3'].includes(k)?`assets/images/characters/rien/char_rien_${pos||'left'}${k==='rien'?1:k.at(-1)}.webp?v=2`:k==='fsfu'||k==='fslu'?`assets/images/characters/${k}/char_${k}_${pos||'left'}1.webp`:['ren','xichun','drunk','lucio','sora','sora2','teaflower','mat','card_ish','val'].includes(k)?`${charArtDir(k)}/char_${k}_${pos||'left'}.webp${k==='sora2'?'?v=animated':''}`:['albina','albina2'].includes(k)?`${charArtDir(k)}/char_${k}_${pos||'left'}.png`:/^spider[123]?$/.test(k)?`${charArtDir(k)}/char_spider_${pos||'left'}${k==='spider3'?3:k==='spider2'?2:1}.${k==='spider3'?'webp':'png'}`:k==='warden2'?'assets/images/characters/warden/2.webp':k==='warden'?'assets/images/characters/warden/The_Warden_Idle_Animation.webp':/^kira[13]?$/.test(k)?`${charArtDir(k)}/char_kira_${pos||'left'}${k==='kira3'?'3.png':'1.webp'}`:k==='lkd'?`${charArtDir(k)}/char_lkd_${pos||'left'}1.webp`:k==='sad'?`${charArtDir(k)}/char_sad_${pos||'left'}1.webp`:k==='firefu1'?`${charArtDir(k)}/char_firefu1_${pos||'left'}.webp`:`${charArtDir(k)}/char_${k}${pos&&k!=='test'&&k!==TEST_DUMMY?'_'+pos:''}.png`;
 const charCardSrc=(k,pos)=>charArtSrc(k,pos).replace('.webp','-card.webp');
 const isPvz=c=>!!(CHARS[c]&&CHARS[c].f==='pvz');
 const canDeploy=c=>!!CHARS[c]&&!isPvz(c);
@@ -2733,7 +2735,7 @@ function startRienReplicaArt(event,source,target){
       enemyTop=ground-enemyHeight*feet;
       enemy.className='mat-combat-target';
       enemy.alt='';
-      enemy.src=victim.url;
+      setCombatTargetArt(enemy,victim);
       enemy.style.cssText=`left:${enemyX-enemyWidth/2}px;top:${enemyTop}px;width:${enemyWidth}px;height:${enemyHeight}px`;
       layer.append(enemy);
     }
@@ -2883,6 +2885,11 @@ function startRienReplicaArt(event,source,target){
 const matCombatScenes=new Map();
 const fighterBodyAnchors=new Map();
 function fighterBodyAnchor(art){
+  const anchor=sourceBodyAnchor(art);
+  return anchor&&art.matches('[data-p="right"]:is([src$="-shared.webp"],[src$="-shared-card.webp"])')
+    ?{...anchor,x:1-anchor.x}:anchor;
+}
+function sourceBodyAnchor(art){
   if(fighterBodyAnchors.has(art.currentSrc))return fighterBodyAnchors.get(art.currentSrc);
   if(!art.complete||!art.naturalWidth)return null;
   const size=64,canvas=document.createElement('canvas');
@@ -2920,7 +2927,11 @@ function matFighterArt(slot,allowOffscreen=false,findBody=false){
   const width=ratio>0?Math.min(rect.width,rect.height*ratio):rect.width;
   const height=ratio>0?Math.min(rect.height,rect.width/ratio):rect.height;
   const visibleWidth=Math.min(width,art.closest('.portrait-frame')?.clientWidth||width);
-  return {url:art.currentSrc,x:rect.left+rect.width/2,y:rect.bottom-height/2,width,height,visibleWidth,body:findBody?fighterBodyAnchor(art):null};
+  return {url:art.currentSrc,pos:art.dataset.p,x:rect.left+rect.width/2,y:rect.bottom-height/2,width,height,visibleWidth,body:findBody?fighterBodyAnchor(art):null};
+}
+function setCombatTargetArt(image,portrait){
+  image.dataset.p=portrait.pos||'left';
+  if(image.getAttribute('src')!==portrait.url)image.src=portrait.url;
 }
 function matScenePortrait(slot,kind,target=false,configured=false){
   return matFighterArt(slot,configured||kind==='matCounter'||kind==='matLaevateinn',target&&(kind==='valDisposal'||kind==='matCounter'||kind==='matLaevateinn'));
@@ -2963,7 +2974,7 @@ function startCustomCombatArt(event,scene,source,target,showDefault){
   layer.className='mat-combat-scene';
   layer.setAttribute('aria-hidden','true');
   enemy.className='mat-combat-target';
-  enemy.src=target.url;
+  setCombatTargetArt(enemy,target);
   enemy.style.cssText=`left:${target.x-target.width/2}px;top:${target.y-target.height/2}px;width:${target.width}px;height:${target.height}px`;
   art.className='mat-combat-swing custom-combat-swing';
   const height=Math.min(innerHeight,source.height*profile.artScale/100),width=height*16/9;
@@ -3340,7 +3351,7 @@ function startValDisposalArt(event,scene,source,target){
       pushDistance=Math.min(space-visible,Math.max(target.width*.55,source.height*.68));
       advance=Math.min(Math.max(0,distance-approach)*.52,source.height*.40);
       enemy.style.cssText=`left:${target.x-target.width/2}px;top:${target.y-target.height/2}px;width:${target.width}px;height:${target.height}px`;
-      if(enemy.getAttribute('src')!==target.url)enemy.src=target.url;
+      setCombatTargetArt(enemy,target);
     };
     scene.updateTarget(scene.target);
     swing.className='mat-combat-swing enhanced val-disposal-swing';
@@ -3481,7 +3492,7 @@ function startMatCounterArt(event,scene,source,target){
     layer.setAttribute('aria-hidden','true');
     swing.className='mat-combat-swing enhanced mat-counter-swing';
     enemy.className='mat-combat-target';
-    enemy.src=target.url;
+    setCombatTargetArt(enemy,target);
     enemy.style.cssText=`left:${target.x-target.width/2}px;top:${target.y-target.height/2}px;width:${target.width}px;height:${target.height}px`;
     const body=target.body??{x:.5,y:.5},hitX=target.x+(body.x-.5)*target.width,hitY=target.y+(body.y-.5)*target.height;
     // 以首幀可見人物高度對齊常駐立繪，並把起跑時的腳底放在同一條基線。
@@ -3539,7 +3550,7 @@ function matCombatMotion(effect,kind,source,target,swing,enemy,profile){
   };
   swing.style.cssText=`width:${720*scale}px;height:${405*scale}px`;
   enemy.style.cssText=`left:${target.x-target.width/2}px;top:${target.y-target.height/2}px;width:${target.width}px;height:${target.height}px`;
-  if(enemy.getAttribute('src')!==target.url)enemy.src=target.url;
+  setCombatTargetArt(enemy,target);
   const options={duration:effect.duration,fill:'both'};
   const [anchorY,stageY]=kind==='matLaevateinn'?[effect.origin[1],source.y]:[yHit,target.y];
   const home=canvasAt(effect.origin,source.x,source.y);
@@ -3641,7 +3652,7 @@ function startLaevateinnArt(event,scene,source,target){
       geometry={direction,scale,targetScale,width:victim.width,
         home:actor.x*direction-originX*scale,contact:hitX*direction-referenceX*scale,
         screenWidth,padding,victimTravel,top:Math.max(padding-153*scale,Math.min(top,screenHeight-padding-261*scale))};
-      if(enemy.src!==victim.url)enemy.src=victim.url;
+      setCombatTargetArt(enemy,victim);
       enemy.style.cssText=`left:${victim.x-victim.width/2}px;top:${victim.y-victim.height/2}px;width:${victim.width}px;height:${victim.height}px`;
       swing.style.cssText=`width:${720*scale}px;height:${405*scale}px;transform-origin:0 0`;
     };
@@ -4689,6 +4700,7 @@ function shownRound(n=room.round){return n-(room.roundBase||1)+1}
 function imgFb(im){const k=im.dataset.k,p=im.dataset.p,own=[charArtSrc(k,p),charArtSrc(k)];
   if(im.getAttribute('src')?.includes('-card.webp'))own.unshift(charCardSrc(k,p));
   for(const src of [...own])if(src.includes('.webp'))own.push(src.replace('.webp','.gif'));
+  if(singleSidedPortraits.has(k))own.push(`${charArtDir(k)}/char_${k}${p==='left'?'_left':''}.png`);
   if(k==='heathcliff2')own.push(charArtSrc('heathcliff',p),charArtSrc('heathcliff'));
   const paths=[...new Set([...own,charArtSrc('test')])],n=+im.dataset.s+1;
   if(n<paths.length){im.dataset.s=n;im.src=paths[n]}else im.style.display='none';
@@ -7811,7 +7823,7 @@ function renderBattleApp(app,html){
   app.append(template.content);
   for(const next of incoming){
     const current=portraits.get(key(next));
-    if(current?.dataset.portraitSrc===next.dataset.portraitSrc&&current.dataset.k===next.dataset.k){
+    if(current?.dataset.portraitSrc===next.dataset.portraitSrc&&current.dataset.k===next.dataset.k&&current.dataset.p===next.dataset.p){
       for(const attr of ['class','alt','onclick','title']){
         if(next.hasAttribute(attr))current.setAttribute(attr,next.getAttribute(attr));
         else current.removeAttribute(attr);
