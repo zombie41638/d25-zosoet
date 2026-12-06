@@ -1127,8 +1127,7 @@ details.box > summary + div { padding: 0 21px 21px; }
 .combat-shell .commit-card{min-width:112px!important;min-height:42px!important;font-size:14px!important;padding:10px 22px!important}.combat-shell .redraw-button{background:none!important;border-color:#4b5046!important;color:#939c8e!important;font-size:10px!important}
 .skill-controls{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin-top:8px}.skill-controls label{display:flex;align-items:center;gap:7px;color:#bac2b2;font-size:11px}.skill-controls select{max-width:100%;min-height:33px;padding:5px 25px 5px 8px!important;font-size:11px;background-color:#1b281e!important;border:1px solid #53604e!important;border-radius:4px;color:#dadaca!important;box-shadow:none}.skill-controls input{accent-color:#bba16e}
 .battle-test-tools{margin-bottom:6px}
-.battle-test-tools>summary{width:fit-content;color:var(--duel-muted);cursor:pointer;font-size:11px}
-.battle-test-tools[open]>summary{margin-bottom:5px}
+.battle-test-tools>.mut{font-size:11px;margin-bottom:5px}
 .combat-actions .row{justify-content:flex-start!important}.combat-actions .mut{color:var(--duel-muted)}
 .table-record{margin:10px 0 0;border:1px solid #394439;border-radius:5px;background:#141d16;font-size:12px;color:#c1c8b8}.table-record summary{padding:9px 13px;cursor:pointer;font-size:11px;color:#a4ae9b}.table-record summary span{color:#d0c5ac;margin-left:12px}.table-record .record-body{padding:0 15px 12px;max-height:190px;overflow:auto;line-height:1.8}.record-body div{padding:3px 0;border-bottom:1px solid #ffffff08;overflow-wrap:anywhere}
 .combat-shell :focus-visible,.combat-ultimate :focus-visible{outline:2px solid #b9d4c1!important;outline-offset:3px}

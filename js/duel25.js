@@ -5615,14 +5615,20 @@ function beginEnvironment(rm){if(rm.cfg.warden)return {...rm,cfg:{...rm.cfg,even
   return r;
 }
 function environmentUI(){
-  const events=environmentEvents(room).filter(e=>room.cfg.events||e.source==='mirror'||e.source==='skyfall'||e.source==='skill'),pending=(room.env?.pending||[]).filter(e=>room.cfg.events||e.source==='mirror'||e.source==='skyfall').map(e=>`${ENV_EVENTS[e.id].n}：第${shownRound(e.at)}回合生效`).join('；');
+  const showRegularEvents=room.cfg.events||soloTestRoom(room);
+  const events=environmentEvents(room).filter(e=>showRegularEvents||e.source==='mirror'||e.source==='skyfall'||e.source==='skill'),pending=(room.env?.pending||[]).filter(e=>showRegularEvents||e.source==='mirror'||e.source==='skyfall').map(e=>`${ENV_EVENTS[e.id].n}：第${shownRound(e.at)}回合生效`).join('；');
   if(!room.cfg.events&&!events.length&&!pending)return'';
   const timing=E=>['blood','blueSmoke','invertedStage'].includes(E.id)?'剩'+(E.until-room.round+1)+'回合':['bomb','ultimatum'].includes(E.id)?'狀態依出戰倒數':['crisis','frenzy','publicTrade'].includes(E.id)?'立即生效':E.id==='sun'||E.id==='commune'?'下回合生效':'本回合';
   return`<details class="environment-panel" aria-label="環境事件"><summary>${events.length?events.map(E=>`<b>${E.source==='mirror'?'🪞 ':''}${environmentInfo(E.id).icon} ${esc(environmentInfo(E.id).n)}${E.suit?' '+SU[E.suit]:''}</b><small>${timing(E)}</small>`).join(' · '):'<b>🌌 環境平靜</b>'}</summary><div class="environment-description">${events.map(E=>`<p><b>${E.source==='skyfall'?'天降額外事件・':E.source==='mirror'?'鏡世界額外事件・':E.source==='skill'?'角色環境・':''}${esc(environmentInfo(E.id).n)}</b>：${esc(environmentInfo(E.id).d)}${E.suit?' 本回合指定：'+SU[E.suit]+'。':''}</p>`).join('')||'<p>一般場地事件每隔3～5回合隨機發生。</p>'}${pending?`<small>${esc(pending)}</small>`:''}</div></details>`;
 }
-function environmentTestUI(){if(!test||!room.cfg.events||room.status!=='playing')return'';const allowed=room.phase==='play'&&!d25DrawPending()&&!mirrorPending()&&!environmentTradePending()&&!Object.keys(moves).some(k=>k.startsWith(room.round+'_')&&moves[k]);
-  return`<div class="environment-test"><label>🧪 測試事件 <select id="testEvent">${Object.entries(ENV_EVENTS).map(([id,e])=>`<option value="${id}">${e.icon} ${e.n}</option>`).join('')}</select></label><button ${allowed?'':'disabled'} onclick="testEnvironment()">觸發事件</button><small class="mut">雙方出牌前可測試；正式對戰由房主自動抽選。</small></div>`}
-function testEnvironment(){if(!test||!room?.cfg.events||room.status!=='playing'||room.phase!=='play'||mirrorPending()||d25DrawPending()||environmentTradePending()||Object.keys(moves).some(k=>k.startsWith(room.round+'_')&&moves[k]))return;
+const showEnvironmentTest=r=>soloTestRoom(r)&&!r.cfg.warden&&r.status==='playing';
+const canTestEnvironment=r=>showEnvironmentTest(r)&&r.phase==='play'&&!isoPending(r)&&!valorantShopPending(r)&&!d25DrawPending(r)&&!mirrorPending(r)&&!environmentTradePending(r)&&!Object.keys(moves).some(k=>k.startsWith(r.round+'_')&&moves[k]);
+function environmentTestUI(){
+  if(!showEnvironmentTest(room))return'';
+  const options=Object.entries(ENV_EVENTS).filter(([id])=>environmentEligible(room,id));
+  return`<div class="environment-test"><label>環境事件 <select id="testEvent">${options.map(([id,e])=>`<option value="${id}">${e.icon} ${e.n}</option>`).join('')}</select></label><button type="button" ${canTestEnvironment(room)&&options.length?'':'disabled'} onclick="testEnvironment()">觸發事件</button><small class="mut">出牌前可手動觸發。</small></div>`
+}
+function testEnvironment(){if(!canTestEnvironment(room))return;
   const id=document.getElementById('testEvent').value;if(!ENV_EVENTS[id]||!environmentEligible(room,id))return;
   busy='';save(applyEnvironmentEvent(room,id));
 }
@@ -7944,9 +7950,8 @@ function render(){syncCombatActionLock();document.getElementById('forceNextRound
         act=`<div class="mut">選擇要保持暗牌的牌（${hideSel.length}/${need}），其餘將公開</div><div class="hand">${hid.map((c,index)=>corrosionActive(room,s)?`<button class="c corrosion-card ${hideSlots.includes(index)?'sel':''}" aria-label="侵蝕暗牌第 ${index+1} 張" onclick="toggleDrunkHide(${index})">${corrosionGlyphs(index)}</button>`:drunkCanSee(room,s,s,false,true)?`<button class="c concealed ${RED[c[0]]?'r':''} ${hideSlots.includes(index)?'sel':''}" onclick="toggleHide('${c}',${index})">${cardFace(c)}</button>`:`<button class="c concealed ${hideSlots.includes(index)?'sel':''}" aria-label="隱藏牌" onclick="toggleDrunkHide(${index})"><span class="card-pip">🂠</span></button>`).join('')}</div>`}}
     else act='等待對方選擇亮牌…'}
   if(test&&!battleObservationActive()){
-    const testToolsOpen=A.querySelector('details.battle-test-tools[open]')?' open':'';
     const controls=environmentTestUI()+(cfg.warden?wardenTestUI():testD25GrantUI()+testD25ContestUI());
-    act=`<details class="battle-test-tools"${testToolsOpen}><summary>🧪 測試工具 · ${esc(names[s])}</summary>${controls}</details>`+act;
+    if(controls)act=`<section class="battle-test-tools" aria-label="單人測試工具"><div class="mut">🧪 測試工具 · ${esc(names[s])}</div>${controls}</section>`+act;
   }
   let h=top+battleObservationUI()+arena(timer+act);
   if(test&&!cfg.warden)h+=`<div class="box mut">🧪 全部手牌（有底線＝已公開）${room.seats.map((p,i)=>`<div>${esc(p.name)}：${room.hands[i].map(c=>chip(c,i,room.up[i].includes(c))).join('')}</div>`).join('')}</div>`;
