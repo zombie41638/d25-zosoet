@@ -2804,9 +2804,9 @@ function startRienReplicaArt(event,source,target){
     const direction=(enemyX??(pos==='left'?screenWidth:0))<actor.x?-1:1;
     const opponentX=enemy?enemyX+((victim.body?.x??.5)-.5)*enemyWidth:actor.x+direction*175;
     const approachRoom=direction>0?opponentX:screenWidth-opponentX;
-    // Aim for 90% of the standing portrait, with a smaller fit only when the first slash needs room.
+    // Aim for 95% of the standing portrait, with a smaller fit only when the first slash needs room.
     const gap=163;
-    const scale=Math.min(actor.height*.9/59,(screenWidth-2*inset)/100,(ground-inset)/94,
+    const scale=Math.min(actor.height*.95/59,(screenWidth-2*inset)/100,(ground-inset)/94,
       Math.max(.1,(approachRoom-inset)/205),Math.max(.1,Math.abs(opponentX-actor.x)/gap));
     const stand=new Image();
     stand.src=charArtSrc('rien',pos);
