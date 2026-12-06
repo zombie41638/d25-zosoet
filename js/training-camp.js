@@ -68,7 +68,7 @@ const TRAINING_DRILLS={
   heathcliff:[['累積棺與觀察花色盾','用紅心迎接不同花色的攻擊，觀察棺如何增加，以及花色盾如何擋傷。','H4','S8',{cards:['H6','H7'],enemyCards:['C8','C9','S9'],rounds:3}]],
   verg:[['護盾破裂與 E.G.O.','從原本的開場護盾開始。讓木人樁攻擊，等護盾破裂，再觀察 E.G.O.。','H4','S8',{cards:['H6','H7'],enemyCards:['S9','S10'],goal:'vergEgo'}]],
   card_ish:[['組札與光斬','確認目前的組札花色，持續打出符合組札的牌累積光。達5層後勾選光斬。','C6','H4',{cards:['C7','C8','C9','C10'],result:'的【光斬】第'}]],
-  yisang:[['第三回合的鏡世界','從前兩回合正常出牌，第三回合選擇想測試的場地，再完成該回合。','S8','H4',{rounds:3}]],
+  yisang:[['第三回合的鏡世界','選擇想測試的場地。','S8','H4',{result:'選擇額外事件'}]],
   bamboo:[['方塊反擊後的斷汝筋骨','勾選捨吾皮肉，出♠Q，觀察對手反擊後金笠存活時的效果。','S12','D6',{result:'發動【斷汝筋骨】'}]],
   moses:[['累積三色煙並吐息','交替用黑桃、梅花、方塊和紅心，觀察出牌與回合開始提供的煙霧。紅、紫、白各達 6 層後，發動三色混合吐息。','S8','H4',{exchanges:[['S8','H4'],['C7','H5'],['D6','S6'],['H7','H6']],result:'發動【混合吐息-紅＋白＋紫】'}]],
   tkt:[['一次傷害打不穿多段血條','用紅心讓木人樁打出 K，注意實際扣除的生命與剩餘段數。','H4','S13']],
@@ -81,10 +81,9 @@ const TRAINING_DRILLS={
 let trainingCamp=null,trainingPractice=null,trainingRoundBase=1;
 const trainingRoom=(r=room)=>!!(r?.cfg.training&&trainingPractice?.id===r.cfg.training&&code===trainingPractice.roomCode);
 const canTrainCharacter=id=>Object.hasOwn(CHARS,id)&&!CHARS[id].hidden&&['bus','valorant'].includes(CHARS[id].f);
-const TRAINING_FINISH_PAIRS=[['C8','H4'],['C6','H5'],['C11','H6']];
 function trainingDrills(id){
   if(!canTrainCharacter(id))return [];
-  return [...TRAINING_DRILLS[id],['25絕技','依序用梅花8、梅花6、梅花J斷補，實際累積到25點後發動25絕技。','C8','H4',{ultimate:true}]];
+  return [...TRAINING_DRILLS[id],['25絕技','選擇一項 25 絕技。','C8','H4',{ultimate:true}]];
 }
 
 function trainingCardSettings(){
@@ -188,7 +187,7 @@ function trainingScenario(id,step,roundBase,playerId,cards={hand:6,open:4}){
   r.hostId=playerId;
   r.hp[1]=100;
   r.team[1][0].hp=100;
-  return {r:options.ultimate?prepareTrainingScoring(r,player):r,title,card,player,cards,
+  return {r:options.ultimate?prepareTrainingUltimate(r,player):r,title,card,player,cards,
     rounds:options.rounds||1,startedRound:r.round,goal:options.goal,result:options.result,
     ultimate:!!options.ultimate,opponentCard,wrongAnswer:!!options.wrongAnswer};
 }
@@ -211,8 +210,9 @@ const TRAINING_PLAY_PAIRS={
   sad:[[['D6','S5'],['D7','S6'],['D8','S4'],['S4','H5']]],
   heathcliff:[[['H4','S8'],['H6','C8'],['H7','D9'],['S9','H5']]],
 };
-function trainingIsoSkill(){
-  const round=room.round-trainingPractice.startedRound;
+function trainingIsoSkill(r=room){
+  if(trainingPractice.ultimate)return null;
+  const round=r.round-trainingPractice.startedRound;
   if(trainingPractice.step===0)return round===1?'adapt':null;
   if(trainingPractice.step===1)return round===0?'cut':round>=2?'dual':null;
   return null;
@@ -221,13 +221,7 @@ function trainingIsoSkill(){
 function trainingRoundPair(r){
   const {id,step,player,startedRound,goal,ultimate,card,opponentCard}=trainingPractice;
   const elapsed=r.round-startedRound;
-  if(ultimate){
-    const score=r.d25[player];
-    if(score.used)return trainingPractice.ultimateUse?['S8','H7']:null;
-    if(score.ready||score.bust)return null;
-    const staged=TRAINING_FINISH_PAIRS[[0,8,14].indexOf(score.val)];
-    return staged||['C'+Math.min(13,25-score.val),'H4'];
-  }
+  if(ultimate)return null;
   if(id==='yoshi'&&step===1){
     const opponent=r.pair.find(i=>i!==player);
     return r.st[player].yoshiCd||diamondBanned(r,opponent)?['C13','H6']:['S8','D6'];
@@ -296,7 +290,7 @@ function stageTrainingRound(r){
   return next;
 }
 function trainingRoomState(r){
-  const next=stageTrainingRound(r);
+  const next=stageTrainingRound(trainingRoom(r)&&r.phase==='reveal'?finishReveal(r,true):r);
   return trainingRoom(next)&&trainingD25Visible(next)?prepareTrainingBanner(next):next;
 }
 
@@ -369,23 +363,24 @@ function nextTrainingPractice(){
     team[target][room.act[target]]={...team[target][room.act[target]],hp:100,st:st[target],dead:false};
     nextRoom={...room,hp,st,team,status:'playing',phase:'play',pair:[player,target],winner:null,pend:[]};
   }
-  if(next!==step&&trainingPractice.ultimate)nextRoom=prepareTrainingBanner(nextRoom);
+  if(next!==step&&trainingPractice.ultimate)nextRoom=prepareTrainingUltimate(nextRoom,player);
   save(nextRoom);
   document.getElementById('trainingPracticeTitle')?.focus();
 }
-function prepareTrainingScoring(r,player){
-  const d25=r.d25.map((d,i)=>i===player?{...d,val:0,bust:false,ready:false,used:false}:d);
-  return {...r,d25,d25Claimed:false,d25Banner:null,trainingDeal:null};
+function prepareTrainingUltimate(r,player){
+  // 保留角色演練的戰況，直接開啟絕技示範。
+  const d25=r.d25.map((d,i)=>i===player?{...d,val:25,bust:false,ready:true,used:false}:{...d,ready:false});
+  return {...r,d25,d25Claimed:true,d25Banner:null,trainingDeal:null};
 }
 function prepareTrainingBanner(r){
   const i=trainingPractice.player;
   if(!r.d25[i].ready||r.d25[i].used||r.chars[i]!==trainingPractice.id)return r;
-  if(r.d25Banner?.round===r.round)return r;
+  if(r.d25Banner?.round===r.round&&r.d25Banner.seat===i&&!r.d25Banner.draw)return r;
   return {...r,d25Banner:{id:`training-${r.roundBase}-${r.round}-${trainingPractice.ultimateIndex||0}`,
     round:r.round,seat:i,name:r.seats[i].name}};
 }
-function trainingScoringInProgress(r){
-  return trainingRoom(r)&&trainingPractice.ultimate&&!r.d25[trainingPractice.player].ready&&!r.d25[trainingPractice.player].used;
+function trainingUltimateStage(r){
+  return trainingRoom(r)&&trainingPractice.ultimate;
 }
 function trainingD25Visible(r){
   return !trainingRoom(r)||trainingPractice.ultimate&&!trainingPractice.ultimateUse&&r.chars[trainingPractice.player]===trainingPractice.id;
@@ -399,15 +394,11 @@ function noteTrainingUltimate(r,i,skillId){
   if(!trainingRoom(r))return;
   const skill=CHARS[r.chars[i]].d25Skills.find(s=>s.id===skillId);
   if(!trainingPractice.ultimateCheckpoint)trainingPractice.ultimateCheckpoint=JSON.parse(JSON.stringify(r));
-  trainingPractice.ultimateUse={skill,round:r.round,instant:(r.instantFx?.id||0)};
+  trainingPractice.ultimateUse={skill,round:r.round};
 }
 function trainingUltimateResult(r=room){
   const use=trainingPractice.ultimateUse;
-  if(!use||!r.d25[trainingPractice.player].used||isoPending(r))return false;
-  // Some ultimates modify a later card or a passive. Play one turn to show that effect.
-  const actual=r.instantFx?.id>use.instant&&
-    ((r.instantFx.damage?.length||r.instantFx.healing?.length)||r.instantFx.log?.some(line=>/倒下|斬殺|暗牌槽|移除.*牌槽/.test(line)));
-  return !!actual||r.round>use.round||r.status==='over';
+  return !!(use&&r.d25[trainingPractice.player].used&&!isoPending(r));
 }
 function finishTrainingUltimate(){
   if(!trainingRoom()||!trainingUltimateResult()||combatActionLocked())return;
@@ -432,10 +423,6 @@ function finishTrainingUltimate(){
   lastInstantFxKey=checkpoint.instantFx?`${code}:${checkpoint.roundBase}:${checkpoint.instantFx.id}`:'';
   d25BannerDismissed=false;
   save(checkpoint);
-}
-function retryTrainingScoring(){
-  if(!trainingRoom()||!trainingPractice.ultimate||!room.d25[trainingPractice.player].bust||combatActionLocked())return;
-  save(prepareTrainingScoring(room,trainingPractice.player));
 }
 function trainingContinuation(){
   if(!trainingRoom()||trainingPractice.intro||trainingPractice.ended||trainingPractice.completed||combatActionLocked())return null;
@@ -471,6 +458,17 @@ function trainingBotMove(r,i){
   const skill=trainingPractice.id==='yoshi'&&trainingPractice.step===0&&r.chars[i]==='san'&&card[0]==='H'&&r.st[i].feast>=5;
   return {card,visible:r.up[i].includes(card),...(skill?{skill:true}:{})};
 }
+function trainingSetupMove(r,i){
+  if(!trainingRoom(r)||trainingPractice.intro||trainingPractice.ultimate||i!==trainingPractice.player||r.phase!=='play')return null;
+  const {id,step}=trainingPractice;
+  const settlingCooldown=id==='yoshi'&&step===1&&
+    (r.st[i].yoshiCd||diamondBanned(r,battleOpponent(r,i)));
+  const waitingForMirror=id==='yisang'&&r.round-r.roundBase<2;
+  const waitingForQuestion=id==='jia_qiu'&&r.round<r.st[i].askReadyRound;
+  if(!settlingCooldown&&!waitingForMirror&&!waitingForQuestion)return null;
+  const card=trainingSuggestedCard(r);
+  return card?{card,visible:r.up[i].includes(card)}:null;
+}
 function trainingOpponentPreview(r,i){
   if(r.status!=='playing'||r.phase!=='play'||combatActionLocked(r))return null;
   if(r.cfg.tutorial){const card=tutorialLesson()?.opponent;return i===1&&card?{card}:null;}
@@ -502,16 +500,7 @@ function trainingSuggestedCard(r=room){
   if(!trainingRoom(r))return tutorialLesson()?.player||null;
   const {id,player,card}=trainingPractice,available=(r.hands[player]||[]).filter(c=>
     !cardPlayBlocked(r,player,c)&&!(c[0]==='D'&&diamondBanned(r,player))&&drunkCanSee(r,player,player,r.up[player].includes(c)));
-  if(trainingPractice.ultimate&&!r.d25[player].used){
-    const remaining=25-r.d25[player].val;
-    const target=r.pair?.find(i=>i!==player);
-    const opposingSuit=trainingBotMove(r,target)?.card[0];
-    const scoringSuits=opposingSuit==='H'?'SC':opposingSuit==='D'?'':'SCD';
-    const scoring=available.filter(c=>scoringSuits.includes(c[0])&&+c.slice(1)<=remaining);
-    const harmless=opposingSuit==='H'?available.find(c=>c[0]==='D'):null;
-    const planned=r.trainingDeal?.pair[0];
-    return scoring.find(c=>c===planned)||scoring.sort((a,b)=>+b.slice(1)-+a.slice(1))[0]||harmless||null;
-  }
+  if(trainingPractice.ultimate)return null;
   const preparingBlade=trainingPractice.goal==='bladeScar'&&renBlue(r.st[player])<10&&
     !r.st.some(st=>st.renMarks?.some(mark=>mark.by===player));
   if(id==='card_ish'){
@@ -599,7 +588,7 @@ function trainingFeedbackSequence(r){
   const statuses=TRAINING_OPENING_STATUS[id]||[];
   const names=[...statuses,...[...(profile?.skills||[]),...(profile?.terms||[])].map(([name])=>name)];
   const triggered=line=>
-    /發動|觸發|耗盡|耗掉|消耗|獲得|累積|解除|解放|進入|倒下|退酒|覺醒|閃避|格擋|禁止|施加|封鎖|歸零|使用|轉為|無效|失去|減少|抵擋|恢復|清除|標記|生效/.test(line)&&
+    /發動|觸發|耗盡|耗掉|消耗|獲得|累積|解除|解放|進入|倒下|退酒|覺醒|閃避|格擋|禁止|施加|封鎖|歸零|使用|轉為|無效|失去|減少|抵擋|恢復|清除|標記|生效|選擇額外事件/.test(line)&&
     names.some(name=>line.includes(name));
   const playerName=r.seats[trainingPractice.player].name+' ';
   const describe=lines=>[...new Set(lines.filter(triggered))].flatMap(line=>{
@@ -683,9 +672,7 @@ function trainingPracticeUI(){
   return `<section class="training-practice" aria-labelledby="trainingPracticeTitle">
     <h2 id="trainingPracticeTitle" tabindex="-1">${esc(CHARS[id].n)} · ${esc(heading)}</h2>
     ${trainingCoachUI(message||'<p data-training-action role="status"></p>',!message)}
-    <div class="row">${ultimate&&score.bust?'<button type="button" class="pri" onclick="retryTrainingScoring()">重新練習計分</button>':''}
-      ${showUltimate&&!done&&room.chars[player]===id?'<button type="button" class="pri" onclick="reopenTrainingUltimate()">選擇25絕技</button>':''}
-      <button type="button" onclick="endTrainingPractice()">結束訓練</button></div>
+    ${showUltimate&&!done&&room.chars[player]===id?'<div class="row"><button type="button" class="pri" onclick="reopenTrainingUltimate()">選擇25絕技</button></div>':''}
   </section>`;
 }
 
@@ -733,11 +720,10 @@ function preferredTrainingControl(){
   if(trainingRoom()){
     if(trainingPractice.intro||trainingFeedback()||trainingPracticeFinished())return null;
     if(isoPending())return find(['.battle-stage-panel button:not(.popup-eye):not([disabled])']);
-    if(valorantShopPending())return find([`button[onclick*="skill_${trainingIsoSkill()}"]:not([disabled])`]);
     if(mirrorPending())return find(['.mirror-option:not([disabled])']);
     if(room.phase!=='play')return null;
     if(trainingPractice.ultimate&&room.d25[trainingPractice.player].ready&&!room.d25[trainingPractice.player].used)return find(['button.pd-btn:not([disabled])','.pd-btn button:not([disabled])','[onclick="reopenTrainingUltimate()"]']);
-    if(trainingPractice.ultimate&&room.d25[trainingPractice.player].bust)return find(['[onclick="retryTrainingScoring()"]']);
+    if(trainingPractice.ultimate||trainingSetupMove(room,trainingPractice.player))return null;
     const {id,step,startedRound,goal}=trainingPractice;
     const round=room.round-startedRound;
     if(sel&&id==='fslu')return find(['.skill-controls input[onchange*="fsluPick"]:not([disabled])']);
@@ -748,12 +734,11 @@ function preferredTrainingControl(){
     const needsSkill=id==='drunk'?goal==='drunkAwake':
       id==='rien'||id==='ring'||id==='albina'||id==='ren'||id==='sora'?step>0&&(!goal||!room.st[trainingPractice.player][goal]):
       !['san','mat','card_ish','sinclair'].includes(id)||round>0;
-    if(!trainingPractice.ultimate&&needsSkill&&(!sel||id==='bamboo')){
+    if(needsSkill&&(!sel||id==='bamboo')){
       const action=find(TRAINING_SKILL_TARGETS[id]||[]);
       if(action)return action;
     }
-    const yoshiCard=id==='yoshi'&&(skOn||step===1&&room.st[trainingPractice.player].yoshiCd);
-    if(sel||!trainingPractice.ultimate&&!(TRAINING_CARD_MECHANICS.has(id)||yoshiCard))return null;
+    if(sel||!(TRAINING_CARD_MECHANICS.has(id)||id==='yoshi'&&skOn))return null;
   }else if(!tutorialLesson())return null;
   else if(sel)return find(['.commit-card:not([disabled])']);
   const card=trainingSuggestedCard();
@@ -769,17 +754,10 @@ function preferredTrainingControl(){
       if(hidden)return hidden;
     }
   }
-  if(trainingRoom()&&trainingPractice.ultimate){
-    return find(['[onclick="playDrunkDrink()"]']);
-  }
   return null;
 }
 function trainingActionText(target){
-  if(target.dataset.trainingCard){
-    const card=cs(target.dataset.trainingCard);
-    if(trainingPractice?.id==='yoshi'&&trainingPractice.step===1&&room.st[trainingPractice.player].yoshiCd)return `天殺冷卻中，先出 ${card}。`;
-    return `選擇 ${card}。`;
-  }
+  if(target.dataset.trainingCard)return `選擇 ${cs(target.dataset.trainingCard)}。`;
   if(target.matches('.hand .c'))return '選擇這張暗牌。';
   if(target.matches('input[onchange*="fsluPick"]'))return '選擇本次消耗的彈藥量。';
   if(target.matches('button.pd-btn'))return '選擇聚光燈標示的絕技。';
