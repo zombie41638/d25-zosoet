@@ -339,7 +339,8 @@ CHARS.albina={n:'阿爾比娜',t:'環指子輩・環指人體派學徒',f:'bus',
     {id:1,name:ALBINA_RELEASE,type:'輔助型',desc:'對目前對手使用。對手最大生命×0.33，自身最大生命×1.33，不獲得活體材料。',can:(r,i)=>albinaOpponent(r,i)!==undefined,instantFx:albinaRelease},
     {id:2,name:ALBINA_INSPIRATION,type:'輔助型',desc:'目前對手獲得等同已扣除最大生命的易損，持續1個參戰回合。',can:(r,i)=>albinaOpponent(r,i)!==undefined,instantFx:albinaInspiration}
   ]};
-CHARS.san={n:'桑丘',t:'',d:'最大生命上限為設定基礎生命值的1.2倍，開場當前生命值仍為設定值。攻擊（含反擊）附帶傷害30%（向上取整，至少1）的吸血；任何回血都會獲得等量血宴。血宴≥5可發動【血宴強化】：不足10層為一階（消耗5層），10層以上自動為二階（消耗10層），發動回合不累積血宴。一階：♠吸血雙倍；♣被阻止的回復量改為回復自己；♥治療量×1.5，若被梅花斷補則改為回復原治療量×0.4（向上取整）；♦獲得5點護盾（到自己下一個回合結束）。二階：♠吸血3倍；♣傷害不減半，並同樣吸走被阻止的回復；♥治療量×1.5，梅花斷補不會阻止治療且以原點數計算；♦護盾額外多撐2場自己的戰鬥，並獲得3場戰鬥的硬血盾（等效2層守護：受到傷害-2，最低0）。25絕技：【La Sangre】（對當前敵人造成自身血宴層數×1.5的固定傷害，三人戰時隨機選擇敵人）、【滿足壓抑許久的飢餓吧】（獲得10層血宴，且接下來獲得的血宴×1.5倍）。',
+const SANCHO_PORTRAIT_FEAST=5;
+CHARS.san={n:'桑丘',t:'',d:'最大生命上限為設定基礎生命值的1.2倍，開場當前生命值仍為設定值。攻擊（含反擊）附帶傷害30%（向上取整，至少1）的吸血；任何回血都會獲得等量血宴。血宴≥5可發動【血宴強化】：不足10層為一階（消耗5層），10層以上自動為二階（消耗10層），發動回合不累積血宴。目前持有5層以上血宴時，切換常駐立繪。一階：♠吸血雙倍；♣被阻止的回復量改為回復自己；♥治療量×1.5，若被梅花斷補則改為回復原治療量×0.4（向上取整）；♦獲得5點護盾（到自己下一個回合結束）。二階：♠吸血3倍；♣傷害不減半，並同樣吸走被阻止的回復；♥治療量×1.5，梅花斷補不會阻止治療且以原點數計算；♦護盾額外多撐2場自己的戰鬥，並獲得3場戰鬥的硬血盾（等效2層守護：受到傷害-2，最低0）。25絕技：【La Sangre】（對當前敵人造成自身血宴層數×1.5的固定傷害，三人戰時隨機選擇敵人）、【滿足壓抑許久的飢餓吧】（獲得10層血宴，且接下來獲得的血宴×1.5倍）。',
   d25Skills:[
     {id:1,name:'La Sangre',type:'進攻型',desc:'對當前敵人（三人戰時為隨機敵人）造成自身血宴層數×1.5的固定傷害',
       instantFx:(r,i,o)=>{
@@ -1420,14 +1421,16 @@ function valorantShopUI(i){
 }
 const bambooCanSkin=(st,card)=>!!(card&&'SC'.includes(card[0])&&(st.bambooAny||+card.slice(1)>=10));
 const baseImgK=k=>k==='heathcliff'&&room&&((room.chars&&room.st&&room.chars.some((c,i)=>c==='heathcliff'&&room.st[i].dullahan))||(room.team&&room.team.some(t=>t.some(m=>m.c==='heathcliff'&&m.st&&m.st.dullahan))))?'heathcliff2':(k==='rufo'&&room&&room.chars&&room.st&&room.chars.some((c,i)=>c==='rufo'&&room.st[i]&&(room.st[i].rufoWolf||0)>0)?'rufo2':(k==='verg'&&room&&((room.chars&&room.st&&room.chars.some((c,i)=>c==='verg'&&room.st[i].vergEgo))||(room.team&&room.team.some(t=>t.some(m=>m.c==='verg'&&m.st&&m.st.vergEgo))))?'verg2':(k==='sinclair'&&room&&room.team&&room.team.some(t=>t.some(m=>m.c==='sinclair'&&m.st&&m.st.noble))?'rouge2':(k&&CHARS[k]&&CHARS[k].img)||k||TEST_DUMMY)));
-const imgK=(k,s,hp)=>k==='heathcliff'&&s?(s.dullahan?'heathcliff2':'heathcliff'):k==='tkt'?(hp<10?'tkt3':hp<20?'tkt2':'tkt'):k==='rien'?(s||room?.st?.[room.chars?.indexOf('rien')])?.repUsed?'rien3':'rien':k==='albina'?albinaFascia(s||room?.st?.[room.chars?.indexOf('albina')]||{})?'albina2':'albina':k==='sora'?(s||room?.st?.[room.chars?.indexOf('sora')])?.soraEgo?'sora2':'sora':k==='spider'?spiderArt(s||room?.st?.[room.chars?.indexOf('spider')]):k==='warden'?((s||room?.st?.[1])?.wardenStage>=2?'warden2':'warden'):k==='kira'?kiraArt(s||room?.st?.[room.chars?.indexOf('kira')]):k==='firefu'?firefuArt(s||room?.st?.[room.chars?.indexOf('firefu')]):k==='lucio'?(s||room?.st?.[room.chars?.indexOf('lucio')])?.lucio25?'lucio2':'lucio':baseImgK(k);
+const imgK=(k,s,hp)=>k==='san'?((s?.feast??0)>=SANCHO_PORTRAIT_FEAST?'san2':'san'):k==='heathcliff'&&s?(s.dullahan?'heathcliff2':'heathcliff'):k==='tkt'?(hp<10?'tkt3':hp<20?'tkt2':'tkt'):k==='rien'?(s||room?.st?.[room.chars?.indexOf('rien')])?.repUsed?'rien3':'rien':k==='albina'?albinaFascia(s||room?.st?.[room.chars?.indexOf('albina')]||{})?'albina2':'albina':k==='sora'?(s||room?.st?.[room.chars?.indexOf('sora')])?.soraEgo?'sora2':'sora':k==='spider'?spiderArt(s||room?.st?.[room.chars?.indexOf('spider')]):k==='warden'?((s||room?.st?.[1])?.wardenStage>=2?'warden2':'warden'):k==='kira'?kiraArt(s||room?.st?.[room.chars?.indexOf('kira')]):k==='firefu'?firefuArt(s||room?.st?.[room.chars?.indexOf('firefu')]):k==='lucio'?(s||room?.st?.[room.chars?.indexOf('lucio')])?.lucio25?'lucio2':'lucio':baseImgK(k);
 function rollIshExtra(s0,round){s0.ishExtra=rnd(['S','C','H','D'].filter(s=>s!==s0.ishSet));s0.ishExtraRound=round}
-const charArtDir=k=>`assets/images/characters/${({spider1:'spider',spider2:'spider',spider3:'spider',warden2:'warden',kira1:'kira',kira3:'kira',heathcliff2:'heathcliff',rouge2:'rouge',rufo2:'rufo',verg2:'verg',firefu1:'firefu',firefu2:'firefu',firefu3:'firefu',lucio2:'lucio',sora2:'sora',albina2:'albina'})[k]||k}`;
+const charArtDir=k=>`assets/images/characters/${({spider1:'spider',spider2:'spider',spider3:'spider',warden2:'warden',kira1:'kira',kira3:'kira',heathcliff2:'heathcliff',rouge2:'rouge',rufo2:'rufo',verg2:'verg',firefu1:'firefu',firefu2:'firefu',firefu3:'firefu',lucio2:'lucio',sora2:'sora',albina2:'albina',san2:'san'})[k]||k}`;
 // Record the screen position of the supplied portrait. The opposite side mirrors it.
 const singleSidedPortraits=new Map([
   ['moses','left'],
   ['heathcliff','right'],
   ['heathcliff2','right'],
+  ['san','right'],
+  ['san2','right'],
 ]);
 const mirroredPortraitSelector=[
   'img[data-p="right"]:is([src$="_left-shared.webp"],[src$="_left-shared-card.webp"])',
@@ -3104,7 +3107,7 @@ function preloadCombatImage(src,images=combatImagePreloads){
 }
 const combatVariants={
   firefu:['firefu1','firefu2','firefu3'],kira:['kira3'],tkt:['tkt2','tkt3'],
-  rien:['rien3'],sora:['sora2'],spider:['spider2','spider3'],albina:['albina2']
+  rien:['rien3'],sora:['sora2'],spider:['spider2','spider3'],albina:['albina2'],san:['san','san2']
 };
 function preloadBattleArt(r){
   if(!r?.chars||r.status!=='playing')return;
@@ -4709,6 +4712,7 @@ function imgFb(im){const k=im.dataset.k,p=im.dataset.p,own=[charArtSrc(k,p),char
   if(im.getAttribute('src')?.includes('-card.webp'))own.unshift(charCardSrc(k,p));
   for(const src of [...own])if(src.includes('.webp'))own.push(src.replace('.webp','.gif'));
   if(singleSidedPortraits.has(k))own.push(`${charArtDir(k)}/char_${k}${p?'_'+p:''}.png`,`${charArtDir(k)}/char_${k}.png`);
+  if(k==='san2')own.push(charArtSrc('san',p),`${charArtDir('san')}/char_san_${p||'left'}.png`);
   if(k==='heathcliff2')own.push(charArtSrc('heathcliff',p),charArtSrc('heathcliff'));
   const paths=[...new Set([...own,charArtSrc('test')])],n=+im.dataset.s+1;
   if(n<paths.length){im.dataset.s=n;im.src=paths[n]}else im.style.display='none';
