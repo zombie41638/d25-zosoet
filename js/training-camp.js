@@ -587,11 +587,6 @@ function trainingContinuation(){
     (trainingNeedsNewDummy()||trainingPractice.step+1<trainingDrills(trainingPractice.id).length))return nextTrainingPractice;
   return null;
 }
-function reopenTrainingUltimate(){
-  if(!trainingRoom()||!trainingD25Visible(room)||!room.d25[trainingPractice.player].ready||room.d25[trainingPractice.player].used)return;
-  d25BannerDismissed=false;
-  render();
-}
 function trainingCommand(r){
   const {id,player,step,goal,ultimate}=trainingPractice;
   return !ultimate&&goal!=='karma'&&(id==='rien'||id==='sora'&&step===0)?r.st[player].cmd:null;
@@ -855,7 +850,6 @@ function trainingPracticeUI(){
       <div class="row"><button type="button" class="pri" onclick="startTrainingDemonstration()">開始演練</button></div>
     </section>`;
   }
-  const score=room.d25[player],showUltimate=ultimate&&score.ready&&!score.used;
   const effect=!combatActionLocked()&&trainingFeedback();
   const shortBlossom=id==='teaflower'&&trainingPractice.goal==='teaBloomCap'&&room.cfg.hand<5;
   const heading=shortBlossom?'滿手開花引爆':ultimateUse?.skill.name||(id==='yoshi'&&!ultimate?(step===0?'天殺':effect?title:'再次演練天殺'):title);
@@ -869,7 +863,6 @@ function trainingPracticeUI(){
   return `<section class="training-practice" aria-labelledby="trainingPracticeTitle">
     <h2 id="trainingPracticeTitle" tabindex="-1">${esc(CHARS[id].n)} · ${esc(heading)}</h2>
     ${trainingCoachUI(message||'<p data-training-action role="status"></p>',!message)}
-    ${showUltimate&&!done&&room.chars[player]===id?'<div class="row"><button type="button" class="pri" onclick="reopenTrainingUltimate()">選擇25絕技</button></div>':''}
   </section>`;
 }
 
@@ -921,7 +914,7 @@ function preferredTrainingControl(){
     if(isoPending())return find(['.iso-duel button[onclick^="playIsoCard"]:not([disabled])','.battle-stage-panel button:not(.popup-eye):not([disabled])']);
     if(mirrorPending())return find(['.mirror-option:not([disabled])']);
     if(room.phase!=='play')return null;
-    if(trainingPractice.ultimate&&room.d25[trainingPractice.player].ready&&!room.d25[trainingPractice.player].used)return find(['button.pd-btn:not([disabled])','.pd-btn button:not([disabled])','[onclick="reopenTrainingUltimate()"]']);
+    if(trainingPractice.ultimate&&room.d25[trainingPractice.player].ready&&!room.d25[trainingPractice.player].used)return find(['button.pd-btn:not([disabled])','.pd-btn button:not([disabled])']);
     if(trainingPractice.ultimate||trainingSetupMove(room,trainingPractice.player))return null;
     const {id,step,startedRound,goal}=trainingPractice;
     const round=room.round-startedRound;
