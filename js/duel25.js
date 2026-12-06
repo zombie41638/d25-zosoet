@@ -2761,6 +2761,14 @@ function startRienReplicaArt(event,source,target){
       // Finish the authored attack first, then slide straight back to the pre-cast portrait.
       const attackHeight=59*scale,returnHeight=actor.height,returnX=actor.x,travel=returnX-lastCentre;
       const motion={duration:clamp(Math.abs(travel)*.6,460,620),easing:'ease-in-out',fill:'both'};
+      if(enemy){
+        const dx=victim.x-enemyX,dy=victim.y+victim.height/2-enemyTop-enemyHeight;
+        enemy.style.transformOrigin='center bottom';
+        enemy.animate([
+          {transform:`translateX(${lastPush*direction}px)`},
+          {transform:`translate(${dx}px,${dy}px) scale(${victim.height/enemyHeight})`}
+        ],motion);
+      }
       sprite.classList.remove('rien-replica-at-edge');
       sprite.animate([{translate:'0px 0px'},{translate:`${travel}px 0px`}],motion);
       visual.landing={x:returnX,ground,height:returnHeight*standFeet,sprite};
@@ -2776,8 +2784,7 @@ function startRienReplicaArt(event,source,target){
       }
       if(room?.round===round&&room?.roundBase===base){
         rienReplicaPlacements.set(key,{round,base,side:pos,dx:0,dy:ground-homeGround,scale:1});
-        if(enemy)rienReplicaPlacements.set(targetKey,{round,base,side:victim.pos,dx:enemyX+lastPush*direction-victim.x,
-          dy:enemyTop+enemyHeight-victim.y-victim.height/2,scale:enemyHeight/victim.height});
+        if(enemy)rienReplicaPlacements.delete(targetKey);
       }
       timer=setTimeout(transform,Math.max(motion.duration,RIEN_REPLICA_ATTACK_MS-(performance.now()-started)));
     };
