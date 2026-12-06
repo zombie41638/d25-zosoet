@@ -2434,7 +2434,7 @@ const RING_CLOSING_ART='assets/images/characters/ring/closing';
 const RING_CLOSING_SOUND='assets/audio/sfx/characters/ring_closing.mp3';
 const RING_CLOSING_SOUND_GAIN=10**(-10/20);
 const RING_CLOSING_SCENE={
-  introMs:520,duration:4560,arrival:600,
+  duration:4560,arrival:600,
   width:720,height:405,landingX:350,foot:281,bodyHeight:132,
   splitAt:2200,fieldAt:2920,pose:{width:152,height:132,x:86,foot:125},
   // Torso positions in the source frames, including the forward windup before the first swing.
@@ -2477,7 +2477,7 @@ function scheduleCombatFx(events,chars=room?.chars,quiet=false,state=room){
       continue;
     }
     if(e.ringClosingHit!==undefined&&!quiet){
-      out.push({...e,fx:'ringClosingHit',delay:RING_CLOSING_SCENE.introMs+RING_CLOSING_SCENE.hits[e.ringClosingHit]-160});
+      out.push({...e,fx:'ringClosingHit',delay:RING_CLOSING_SCENE.hits[e.ringClosingHit]-160});
       continue;
     }
     const matArt=MAT_COMBAT_ART[e.kind];
@@ -2979,7 +2979,7 @@ function startRingClosingArt(event,source,target){
   if(!actor||!stage?.width||!stage.height||stage.bottom<=0||stage.top>=innerHeight){playRingClosingSound();return}
   ringClosingVisual?.finish(true);
   preloadRingClosing(false);
-  const {introMs,duration,arrival,width,height,landingX,foot,bodyHeight,splitAt,fieldAt,pose,approach,lift,hits}=RING_CLOSING_SCENE;
+  const {duration,arrival,width,height,landingX,foot,bodyHeight,splitAt,fieldAt,pose,approach,lift,hits}=RING_CLOSING_SCENE;
   const body=opponent?.body||{x:.5,y:.46};
   const torsoX=opponent?opponent.x+(body.x-.5)*opponent.width-stage.left:stage.width/2;
   const torsoY=opponent?opponent.y+(body.y-.5)*opponent.height-stage.top:stage.height*.46;
@@ -2999,25 +2999,32 @@ function startRingClosingArt(event,source,target){
   layer.className='mat-combat-scene ring-closing-scene';
   layer.setAttribute('aria-hidden','true');
   Object.assign(layer.style,{left:stage.left+'px',top:stage.top+'px',width:stage.width+'px',height:stage.height+'px'});
-  const intro=document.createElement('div');
-  intro.className='ring-closing-opening';
-  intro.style.setProperty('--opening-time',introMs+'ms');
-  intro.innerHTML=Array.from({length:9},(_,i)=>`<i style="--line-x:${4+i*12}%;--line-angle:${[-28,21,-10,28,-22,9,19,-14,22][i]}deg;--line-delay:${i%3*35}ms"></i>`).join('');
-  const damageLayer=document.createElement('div');
-  damageLayer.className='ring-closing-numbers';
-  const hud=document.createElement('div');
-  hud.className='ring-closing-hp';
-  const label=document.createElement('span'),hpText=document.createElement('b'),bar=document.createElement('i');
-  label.textContent=CHARS[event.targetChar]?.n||room.seats[event.seat]?.name||'敵方';
-  hud.append(label,hpText,bar);
-  hud.hidden=!event.health?.length;
+  const hpLayer=document.createElement('div');
+  hpLayer.className='ring-closing-health';
+  const fighter=field.closest('.fighter');
+  // Mirror the battle readout at its own viewport coordinates while the rest of the UI is hidden.
+  const mirrorHealth=(element,properties,alignRight=false)=>{
+    if(!element)return null;
+    const copy=element.cloneNode(true),rect=element.getBoundingClientRect(),style=getComputedStyle(element);
+    copy.removeAttribute('data-hptext');
+    copy.querySelector('[data-bar]')?.removeAttribute('data-bar');
+    for(const property of properties)copy.style[property]=style[property];
+    Object.assign(copy.style,{position:'fixed',top:rect.top+'px',margin:0,
+      ...(alignRight?{right:innerWidth-rect.right+'px',whiteSpace:'nowrap'}:{left:rect.left+'px',width:rect.width+'px'})});
+    hpLayer.appendChild(copy);
+    return copy;
+  };
+  const hpText=mirrorHealth(fighter?.querySelector('.fighter-hp'),['font','letterSpacing','color','textShadow'],true);
+  const hpBar=mirrorHealth(fighter?.querySelector('.fighter-info .bar'),['height','background','borderRadius','boxShadow','border']);
+  const fill=hpBar?.querySelector('i');
+  if(fill)fill.style.background=getComputedStyle(fighter.querySelector('.fighter-info .bar i')).background;
   let healthIndex=-1;
   const showHealth=index=>{
     const status=event.health?.[index];
     if(!status||index===healthIndex)return;
     healthIndex=index;
-    hpText.textContent=`${tidyHp(status.hp)} / ${tidyHp(status.max)}`;
-    bar.style.width=`${Math.max(0,Math.min(1,status.hp/Math.max(1,status.max)))*100}%`;
+    if(hpText)hpText.textContent=`${tidyHp(status.hp)} / ${tidyHp(status.max)}`;
+    if(fill)fill.style.width=`${Math.max(0,Math.min(1,status.hp/Math.max(1,status.max)))*100}%`;
   };
   showHealth(0);
   const wideField=document.createElement('div');
@@ -3033,11 +3040,14 @@ function startRingClosingArt(event,source,target){
   if(enemy){
     const grabX=torsoX+direction*Math.min(stage.width*.065,opponent.width*.11);
     const maxRise=Math.max(0,opponent.y-opponent.height/2-12);
+    const threads=document.createElement('div');
+    threads.className='ring-closing-lift-threads';
     const thread=document.createElement('i'),anchor=document.createElement('i');
     thread.className='ring-closing-thread';
     anchor.className='ring-closing-thread ring-closing-thread-anchor';
-    suspension={torsoX,torsoY,grabX,maxRise,thread,anchor};
-    thread.hidden=anchor.hidden=true;
+    threads.append(thread,anchor);
+    threads.hidden=true;
+    suspension={torsoX,torsoY,grabX,maxRise,threads,thread,anchor};
     enemy.className='ring-closing-opponent';
     setCombatTargetArt(enemy,opponent);
     Object.assign(enemy.style,{left:opponent.x-stage.left-opponent.width/2+'px',
@@ -3066,16 +3076,10 @@ function startRingClosingArt(event,source,target){
   const showStrikes=at=>{
     while(strikeIndex<hits.length&&at>=hits[strikeIndex]){
       showHealth(strikeIndex+1);
-      for(const [i,e] of visual.damage.filter(e=>e.ringClosingHit===strikeIndex).entries()){
-        const pop=document.createElement('div');
-        pop.className='damage-pop'+(e.shield?' shield':'');
-        pop.textContent='−'+e.amount;
-        const liftTarget=e.key===visual.targetKey&&enemy;
-        const rect=liftTarget?enemy.getBoundingClientRect():e.rect;
-        pop.style.left=Math.max(26,Math.min(innerWidth-26,rect.left+rect.width*.5+(i%3-1)*24))+'px';
-        pop.style.top=Math.max(76,Math.min(innerHeight-42,rect.top+rect.height*.60))+'px';
-        damageLayer.appendChild(pop);
-        pop.addEventListener('animationend',()=>pop.remove(),{once:true});
+      const impact=visual.damage.filter(e=>e.ringClosingHit===strikeIndex);
+      if(impact.length){
+        damageFx.pending.push(...impact.map(e=>({...e,ringClosing:false,delay:0})));
+        flushDamageFx();
       }
       strikeIndex++;
     }
@@ -3086,9 +3090,9 @@ function startRingClosingArt(event,source,target){
     sprite.className='ring-closing-sprite';
     Object.assign(sprite.style,{width:width*scale+'px',height:height*scale+'px',top:stage.height-foot*scale+'px'});
     let started,lastAt=-1,lastAdvance;
-    const drawThread=(line,x,y,toX,toY,opacity)=>{
-      const dx=toX-x,dy=toY-y;
-      line.style.cssText=`left:${x}px;top:${y}px;width:${Math.hypot(dx,dy)}px;transform:rotate(${Math.atan2(dy,dx)}rad);opacity:${opacity}`;
+    const drawThread=(line,x,y,angle,opacity)=>{
+      const span=Math.hypot(innerWidth,innerHeight);
+      line.style.cssText=`left:${x-span*Math.cos(angle)}px;top:${y-span*Math.sin(angle)}px;width:${2*span}px;transform:rotate(${angle}rad);opacity:${opacity}`;
     };
     const draw=at=>{
       if(at<splitAt){
@@ -3113,20 +3117,22 @@ function startRingClosingArt(event,source,target){
       const floorShift=(screenFloor-stage.bottom)*floorMix;
       performer.style.translate=`0px ${floorShift}px`;
       if(suspension){
-        const {torsoX,torsoY,grabX,maxRise,thread,anchor}=suspension;
+        const {torsoX,torsoY,grabX,maxRise,threads,thread,anchor}=suspension;
         const [pull,rise,tilt]=sampleCombatTrack(lift,at);
         const dx=(grabX-torsoX)*pull,dy=floorShift-Math.min(Math.max(0,maxRise+floorShift),opponent.height*rise);
         enemy.style.translate=`${dx}px ${dy}px`;
         enemy.style.rotate=tilt*direction+'deg';
-        thread.hidden=anchor.hidden=pull<.02;
-        if(!thread.hidden){
+        threads.hidden=pull<.02;
+        if(!threads.hidden){
           // Follow the same torso point as the rotating portrait so the threads stay attached.
           const angle=tilt*direction*Math.PI/180,ox=torsoX-(opponent.x-stage.left),oy=torsoY-(opponent.y-stage.top);
           const x=opponent.x-stage.left+dx+ox*Math.cos(angle)-oy*Math.sin(angle);
           const y=opponent.y-stage.top+dy+ox*Math.sin(angle)+oy*Math.cos(angle);
-          drawThread(thread,landing-stage.left+direction*actor.width*.07,stage.height+floorShift-actor.height*.45,x,y,pull);
+          const handX=landing-stage.left+direction*actor.width*.07;
+          const handY=stage.height+floorShift-actor.height*.45;
           const anchorY=Math.max(10,stage.top-stage.height*.72)-stage.top;
-          drawThread(anchor,x+direction*stage.width*.12,anchorY,x,y,pull*.82);
+          drawThread(thread,x+stage.left,y+stage.top,Math.atan2(y-handY,x-handX),pull);
+          drawThread(anchor,x+stage.left,y+stage.top,Math.atan2(y-anchorY,-direction*stage.width*.12),pull*.82);
         }
       }
       showStrikes(at);
@@ -3142,27 +3148,23 @@ function startRingClosingArt(event,source,target){
       }
       if(at<duration)frame=requestAnimationFrame(tick);
     };
-    layer.append(intro,hud,damageLayer);
+    layer.append(wideField,sprite,performer);
+    if(suspension)layer.append(suspension.threads,enemy);
+    layer.append(hpLayer);
     document.body.appendChild(layer);
     visual.playing=true;syncRingClosingArt();
-    timer=setTimeout(()=>{
-      if(!current())return;
-      intro.remove();
-      layer.prepend(wideField,sprite,performer);
-      if(suspension)damageLayer.before(suspension.thread,suspension.anchor,enemy);
-      if(isVideo){
-        video=sprite;
-        video.currentTime=0;
-        video.addEventListener('ended',returnHome,{once:true});
-        video.addEventListener('error',returnHome,{once:true});
-        video.play().catch(returnHome);
-      }
-      started=lastAdvance=performance.now();
-      draw(0);sound();
-      frame=requestAnimationFrame(tick);
-      // Decode failure or a backgrounded tab must still return control to the room.
-      timer=setTimeout(returnHome,duration);
-    },introMs);
+    if(isVideo){
+      video=sprite;
+      video.currentTime=0;
+      video.addEventListener('ended',returnHome,{once:true});
+      video.addEventListener('error',returnHome,{once:true});
+      video.play().catch(returnHome);
+    }
+    started=lastAdvance=performance.now();
+    draw(0);sound();
+    frame=requestAnimationFrame(tick);
+    // Decode failure or a backgrounded tab must still return control to the room.
+    timer=setTimeout(returnHome,duration);
   };
   let loadingGif=false;
   const fallback=()=>{
@@ -4134,7 +4136,7 @@ function flushDamageFx(){
     const key=`${e.seat}:${e.member}`,target=targets.find(el=>el.dataset.damageTarget===key)||targets.find(el=>el.dataset.damageTarget===`${e.seat}:summary`);
     if(!target)return;const rect=target.getBoundingClientRect();if(!rect.height||(!rect.width&&!target.classList.contains('art-wrap')))return;
     if(e.ringClosing&&ringClosingVisual){
-      ringClosingVisual.damage.push({...e,key,rect});
+      ringClosingVisual.damage.push(e);
       return;
     }
     let layer=document.getElementById('damageFxLayer');
@@ -4854,7 +4856,7 @@ function combatPlaybackDuration(result,state){
     }
     if(event.fx==='matHit')return combatImpactDelay(event);
     if(event.fx==='rienReplica')return RIEN_REPLICA_ATTACK_MS+RIEN_REPLICA_ART_MS+950;
-    if(event.fx==='ringClosing')return RING_CLOSING_SCENE.introMs+RING_CLOSING_SCENE.duration+950;
+    if(event.fx==='ringClosing')return RING_CLOSING_SCENE.duration+950;
     if(event.fx==='firefuFlight')return FIREFU_FLIGHT.end;
     if(event.fx==='fsfuSnipe')return 2750+750;
     if(event.fx==='fsluUltimate')return FSLU_ULTIMATE.duration+750;
@@ -6646,7 +6648,7 @@ const fxStart=damage.length,combatStart=combat.length,n=nut[t];const finish=()=>
     const center=targets.find(m=>m.i===battleOpponent(rm0,a)&&m.k<0)||targets.find(m=>m.k<0);
     const health=center?[{hp:center.hp,max:center.max}]:null;
     if(center)combat.push({kind:'ringClosing',source:a,sourceMember:rm.act?.[a]??-1,
-      seat:center.i,member:rm.act?.[center.i]??-1,targetChar:center.c,health});
+      seat:center.i,member:rm.act?.[center.i]??-1,health});
     const base=targets.length===1?2:1,b=calcBuffs('ring',s);
     ringClosingBase=base;
     s.ringClosingUsed=true;
