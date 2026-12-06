@@ -1428,6 +1428,7 @@ const charArtDir=k=>`assets/images/characters/${({spider1:'spider',spider2:'spid
 // Record the screen position of the supplied portrait. The opposite side mirrors it.
 const singleSidedPortraits=new Map([
   ['moses','left'],
+  ['bug','left'],
   ['heathcliff','right'],
   ['heathcliff2','right'],
   ['san','right'],
