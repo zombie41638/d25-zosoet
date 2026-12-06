@@ -2441,4 +2441,5 @@ body:has(#app .room-exit-available:not([inert] *)) #gameRoomExit{display:grid}
 @media(prefers-reduced-motion:reduce){.corrosion-glyph-track{animation:none}}
 
 /* Reuse the same portrait pixels for both directions, including combat scene overlays. */
-img[data-p="right"]:is([src$="-shared.webp"],[src$="-shared-card.webp"]){scale:-1 1}
+img[data-p="right"]:is([src$="_left-shared.webp"],[src$="_left-shared-card.webp"]),
+img[data-p="left"]:is([src$="_right-shared.webp"],[src$="_right-shared-card.webp"]){scale:-1 1}

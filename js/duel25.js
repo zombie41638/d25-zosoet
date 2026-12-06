@@ -1420,13 +1420,21 @@ function valorantShopUI(i){
 }
 const bambooCanSkin=(st,card)=>!!(card&&'SC'.includes(card[0])&&(st.bambooAny||+card.slice(1)>=10));
 const baseImgK=k=>k==='heathcliff'&&room&&((room.chars&&room.st&&room.chars.some((c,i)=>c==='heathcliff'&&room.st[i].dullahan))||(room.team&&room.team.some(t=>t.some(m=>m.c==='heathcliff'&&m.st&&m.st.dullahan))))?'heathcliff2':(k==='rufo'&&room&&room.chars&&room.st&&room.chars.some((c,i)=>c==='rufo'&&room.st[i]&&(room.st[i].rufoWolf||0)>0)?'rufo2':(k==='verg'&&room&&((room.chars&&room.st&&room.chars.some((c,i)=>c==='verg'&&room.st[i].vergEgo))||(room.team&&room.team.some(t=>t.some(m=>m.c==='verg'&&m.st&&m.st.vergEgo))))?'verg2':(k==='sinclair'&&room&&room.team&&room.team.some(t=>t.some(m=>m.c==='sinclair'&&m.st&&m.st.noble))?'rouge2':(k&&CHARS[k]&&CHARS[k].img)||k||TEST_DUMMY)));
-const imgK=(k,s,hp)=>k==='tkt'?(hp<10?'tkt3':hp<20?'tkt2':'tkt'):k==='rien'?(s||room?.st?.[room.chars?.indexOf('rien')])?.repUsed?'rien3':'rien':k==='albina'?albinaFascia(s||room?.st?.[room.chars?.indexOf('albina')]||{})?'albina2':'albina':k==='sora'?(s||room?.st?.[room.chars?.indexOf('sora')])?.soraEgo?'sora2':'sora':k==='spider'?spiderArt(s||room?.st?.[room.chars?.indexOf('spider')]):k==='warden'?((s||room?.st?.[1])?.wardenStage>=2?'warden2':'warden'):k==='kira'?kiraArt(s||room?.st?.[room.chars?.indexOf('kira')]):k==='firefu'?firefuArt(s||room?.st?.[room.chars?.indexOf('firefu')]):k==='lucio'?(s||room?.st?.[room.chars?.indexOf('lucio')])?.lucio25?'lucio2':'lucio':baseImgK(k);
+const imgK=(k,s,hp)=>k==='heathcliff'&&s?(s.dullahan?'heathcliff2':'heathcliff'):k==='tkt'?(hp<10?'tkt3':hp<20?'tkt2':'tkt'):k==='rien'?(s||room?.st?.[room.chars?.indexOf('rien')])?.repUsed?'rien3':'rien':k==='albina'?albinaFascia(s||room?.st?.[room.chars?.indexOf('albina')]||{})?'albina2':'albina':k==='sora'?(s||room?.st?.[room.chars?.indexOf('sora')])?.soraEgo?'sora2':'sora':k==='spider'?spiderArt(s||room?.st?.[room.chars?.indexOf('spider')]):k==='warden'?((s||room?.st?.[1])?.wardenStage>=2?'warden2':'warden'):k==='kira'?kiraArt(s||room?.st?.[room.chars?.indexOf('kira')]):k==='firefu'?firefuArt(s||room?.st?.[room.chars?.indexOf('firefu')]):k==='lucio'?(s||room?.st?.[room.chars?.indexOf('lucio')])?.lucio25?'lucio2':'lucio':baseImgK(k);
 function rollIshExtra(s0,round){s0.ishExtra=rnd(['S','C','H','D'].filter(s=>s!==s0.ishSet));s0.ishExtraRound=round}
 const charArtDir=k=>`assets/images/characters/${({spider1:'spider',spider2:'spider',spider3:'spider',warden2:'warden',kira1:'kira',kira3:'kira',heathcliff2:'heathcliff',rouge2:'rouge',rufo2:'rufo',verg2:'verg',firefu1:'firefu',firefu2:'firefu',firefu3:'firefu',lucio2:'lucio',sora2:'sora',albina2:'albina'})[k]||k}`;
-// Single-sided portraits share one left-facing asset across both screen positions.
-const singleSidedPortraits=new Set(['moses']);
-const charArtSrc=(k,pos)=>singleSidedPortraits.has(k)?`${charArtDir(k)}/char_${k}_left-shared.webp`:['tkt','tkt2','tkt3'].includes(k)?`assets/images/characters/tkt/char_tkt_${pos||'left'}${k==='tkt3'?'3':k==='tkt2'?'':'1'}.webp`:['rien','rien2','rien3'].includes(k)?`assets/images/characters/rien/char_rien_${pos||'left'}${k==='rien'?1:k.at(-1)}.webp?v=2`:k==='fsfu'||k==='fslu'?`assets/images/characters/${k}/char_${k}_${pos||'left'}1.webp`:['ren','xichun','drunk','lucio','sora','sora2','teaflower','mat','card_ish','val'].includes(k)?`${charArtDir(k)}/char_${k}_${pos||'left'}.webp${k==='sora2'?'?v=animated':''}`:['albina','albina2'].includes(k)?`${charArtDir(k)}/char_${k}_${pos||'left'}.png`:/^spider[123]?$/.test(k)?`${charArtDir(k)}/char_spider_${pos||'left'}${k==='spider3'?3:k==='spider2'?2:1}.${k==='spider3'?'webp':'png'}`:k==='warden2'?'assets/images/characters/warden/2.webp':k==='warden'?'assets/images/characters/warden/The_Warden_Idle_Animation.webp':/^kira[13]?$/.test(k)?`${charArtDir(k)}/char_kira_${pos||'left'}${k==='kira3'?'3.png':'1.webp'}`:k==='lkd'?`${charArtDir(k)}/char_lkd_${pos||'left'}1.webp`:k==='sad'?`${charArtDir(k)}/char_sad_${pos||'left'}1.webp`:k==='firefu1'?`${charArtDir(k)}/char_firefu1_${pos||'left'}.webp`:`${charArtDir(k)}/char_${k}${pos&&k!=='test'&&k!==TEST_DUMMY?'_'+pos:''}.png`;
-const charCardSrc=(k,pos)=>charArtSrc(k,pos).replace('.webp','-card.webp');
+// Record the screen position of the supplied portrait. The opposite side mirrors it.
+const singleSidedPortraits=new Map([
+  ['moses','left'],
+  ['heathcliff','right'],
+  ['heathcliff2','right'],
+]);
+const mirroredPortraitSelector=[
+  'img[data-p="right"]:is([src$="_left-shared.webp"],[src$="_left-shared-card.webp"])',
+  'img[data-p="left"]:is([src$="_right-shared.webp"],[src$="_right-shared-card.webp"])',
+].join(',');
+const charArtSrc=(k,pos)=>singleSidedPortraits.has(k)?`${charArtDir(k)}/char_${k}_${singleSidedPortraits.get(k)}-shared.webp`:['tkt','tkt2','tkt3'].includes(k)?`assets/images/characters/tkt/char_tkt_${pos||'left'}${k==='tkt3'?'3':k==='tkt2'?'':'1'}.webp`:['rien','rien2','rien3'].includes(k)?`assets/images/characters/rien/char_rien_${pos||'left'}${k==='rien'?1:k.at(-1)}.webp?v=2`:k==='fsfu'||k==='fslu'?`assets/images/characters/${k}/char_${k}_${pos||'left'}1.webp`:['ren','xichun','drunk','lucio','sora','sora2','teaflower','mat','card_ish','val'].includes(k)?`${charArtDir(k)}/char_${k}_${pos||'left'}.webp${k==='sora2'?'?v=animated':''}`:['albina','albina2'].includes(k)?`${charArtDir(k)}/char_${k}_${pos||'left'}.png`:/^spider[123]?$/.test(k)?`${charArtDir(k)}/char_spider_${pos||'left'}${k==='spider3'?3:k==='spider2'?2:1}.${k==='spider3'?'webp':'png'}`:k==='warden2'?'assets/images/characters/warden/2.webp':k==='warden'?'assets/images/characters/warden/The_Warden_Idle_Animation.webp':/^kira[13]?$/.test(k)?`${charArtDir(k)}/char_kira_${pos||'left'}${k==='kira3'?'3.png':'1.webp'}`:k==='lkd'?`${charArtDir(k)}/char_lkd_${pos||'left'}1.webp`:k==='sad'?`${charArtDir(k)}/char_sad_${pos||'left'}1.webp`:k==='firefu1'?`${charArtDir(k)}/char_firefu1_${pos||'left'}.webp`:`${charArtDir(k)}/char_${k}${pos&&k!=='test'&&k!==TEST_DUMMY?'_'+pos:''}.png`;
+const charCardSrc=(k,pos)=>k==='heathcliff'?charArtSrc(k,pos):charArtSrc(k,pos).replace('.webp','-card.webp');
 const isPvz=c=>!!(CHARS[c]&&CHARS[c].f==='pvz');
 const canDeploy=c=>!!CHARS[c]&&!isPvz(c);
 function rufoGroupFactor(r,i){if(!r.team)return 2;const targets=r.cfg.boss?(i===1?[0,2]:[1]):r.seats.map((_,j)=>j).filter(j=>j!==i),alive=targets.reduce((n,j)=>n+r.team[j].filter((m,k)=>canDeploy(m.c)&&(k===r.act[j]?r.hp[j]>0:!m.dead&&m.hp>0)).length,r.cfg.warden&&i!==1?wardenCandleAlive(r).length:0);return alive>=2?1:2}
@@ -2886,7 +2894,7 @@ const matCombatScenes=new Map();
 const fighterBodyAnchors=new Map();
 function fighterBodyAnchor(art){
   const anchor=sourceBodyAnchor(art);
-  return anchor&&art.matches('[data-p="right"]:is([src$="-shared.webp"],[src$="-shared-card.webp"])')
+  return anchor&&art.matches(mirroredPortraitSelector)
     ?{...anchor,x:1-anchor.x}:anchor;
 }
 function sourceBodyAnchor(art){
@@ -4700,7 +4708,7 @@ function shownRound(n=room.round){return n-(room.roundBase||1)+1}
 function imgFb(im){const k=im.dataset.k,p=im.dataset.p,own=[charArtSrc(k,p),charArtSrc(k)];
   if(im.getAttribute('src')?.includes('-card.webp'))own.unshift(charCardSrc(k,p));
   for(const src of [...own])if(src.includes('.webp'))own.push(src.replace('.webp','.gif'));
-  if(singleSidedPortraits.has(k))own.push(`${charArtDir(k)}/char_${k}${p==='left'?'_left':''}.png`);
+  if(singleSidedPortraits.has(k))own.push(`${charArtDir(k)}/char_${k}${p?'_'+p:''}.png`,`${charArtDir(k)}/char_${k}.png`);
   if(k==='heathcliff2')own.push(charArtSrc('heathcliff',p),charArtSrc('heathcliff'));
   const paths=[...new Set([...own,charArtSrc('test')])],n=+im.dataset.s+1;
   if(n<paths.length){im.dataset.s=n;im.src=paths[n]}else im.style.display='none';
