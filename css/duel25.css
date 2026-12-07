@@ -1217,6 +1217,9 @@ details.box > summary + div { padding: 0 21px 21px; }
   content:'';position:absolute;top:50%;left:50%;width:4px;height:4px;
   background:#b4a176;transform:translate(-50%,-50%) rotate(45deg);
 }
+.summary-cards{display:flex;align-items:center;flex-wrap:wrap;gap:3px}
+.summary-cards .chip{margin:0}
+.summary-cards .hidden-card-back,.warden-public .hidden-card-back{box-sizing:border-box;flex:none;width:24px;height:19px}
 .combat-shell .clock25-container{top:27px;width:28px;height:170px;pointer-events:auto}.combat-shell .clock25-container.left{left:auto;right:0}.combat-shell .clock25-container.right{right:auto;left:0}
 .combat-shell .clock25-header{font-size:8px;color:#b7a175}.combat-shell .clock25-track{background:#080e0b;width:9px;border-color:#716342;box-shadow:none}.combat-shell .clock25-fill{background:#baa377;box-shadow:none}.combat-shell .clock25-markers{opacity:.7}
 .combat-shell .clock25-badge{font-size:9px;border-radius:2px;border-color:#6c654c;background:#172019;box-shadow:none;color:#d9cdad}.combat-shell .clock25-container.ready .clock25-track{box-shadow:0 0 12px #c6ae6355}.combat-shell .clock25-container.used{opacity:.55}

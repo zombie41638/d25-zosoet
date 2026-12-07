@@ -5612,7 +5612,7 @@ function combatStatusUI(i,member){
 function healthBarUI(i,animated=false){const hp=Math.max(0,room.hp[i]),limit=maxHp(i),tkt=room.chars[i]==='tkt',unit=tkt?tktHealth(hp,limit,room.st[i]).unit:0;return`<div class="bar ${tkt?'tkt-bar':''}"><i ${animated?`data-bar="${i}"`:''} style="width:${Math.min(100,hp/limit*100)}%"></i>${tkt?[1,2,3,4].filter(n=>n*unit<limit).map(n=>`<span class="tkt-divider" style="left:${Math.floor(n*unit+1e-9)/limit*100}%" aria-hidden="true"></span>`).join(''):''}</div>`}
 function wardenFighter(i,pos,fallen=false){
   const viewer=rd(),k=room.chars[i],C=CHARS[k],name=k==='warden'?WARDEN_STAGES[wardenStage(room)].n:C.n,hp=Math.max(0,room.hp[i]),maximum=maxHp(i),shield=wardenShownShield(i),noise=i===1&&wardenEndingPending(room),art=i===1&&k==='warden'&&(wardenEndingCorpse(room)||fallen&&wardenStage(room)===2)?WARDEN_FINAL.dead:charArtSrc(imgK(k,room.st[i],hp),pos);
-  return `<section class="fighter warden-fighter ${i===1?'warden-keeper':'warden-ally'} ${fallen||!wardenSeatAlive(room,i)?'dead':''} ${i===viewer?'mine':'enemy'}" data-warden-seat="${i}"><div class="warden-public"><span>${esc(room.seats[i].name)}${i===viewer?'（你）':''}</span><div>${visibleHandUI(i)}${dihuiHiddenMarks(i,viewer)?hiddenHandUI(i,viewer):''}</div></div><div data-damage-target="${i}:${room.act[i]}" class="art-wrap v3 ${pos}" ondragover="event.preventDefault()" ondrop="dropWardenAction(event,${i})">${i===1?wardenCandlesUI():resv(i,pos)}<div class="portrait-frame"><img class="fighter-art ${pos}${room.st[i].wardenPulse?' warden-pulse-aura':''}${room.st[i].wardenStop||room.st[i].wardenCompleteStop?' warden-stop-aura':''}${room.st[i].wardenRapidPulse?' warden-rapid-pulse-aura':''}" alt="${esc(name)}" ${canCancel(i)?`onclick="cancelSw(${i})" title="點擊取消換人"`:''} data-k="${imgK(k,room.st[i],hp)}" data-p="${pos}" data-s="0" data-portrait-src="${art}" onerror="imgFb(this)"></div>${room.st[i].wardenCompleteStop?'<span class="warden-complete-stop-noise" aria-hidden="true"></span>':''}${wardenBoonsUI(i)}</div><div class="fighter-info"><div class="fighter-identity"><div><div class="fighter-name-with-sanity"><span class="fighter-name">${esc(name)}</span>${sanityBadgeUI(i)}</div></div><strong class="fighter-hp${noise?' warden-ending-hp-noise':''}" ${noise?'aria-label="生命訊號受干擾"':`data-hptext="${i}"`}>${noise?'??? / ???':hp+' / '+maximum}</strong></div>${noise?'<div class="bar warden-ending-hp-noise" aria-label="生命訊號受干擾"></div>':healthBarUI(i,true)}${shield?`<div class="shield-readout" role="group" aria-label="護盾" data-beam-shield="${i}"><strong>${shield}</strong></div>`:''}${cpBar(i)}${timeClockUI(i)}${combatStatusUI(i)}${i===1?'':teamInfo(i)}</div></section>`;
+  return `<section class="fighter warden-fighter ${i===1?'warden-keeper':'warden-ally'} ${fallen||!wardenSeatAlive(room,i)?'dead':''} ${i===viewer?'mine':'enemy'}" data-warden-seat="${i}"><div class="warden-public"><span>${esc(room.seats[i].name)}${i===viewer?'（你）':''}</span><div>${visibleHandUI(i)}${hiddenHandUI(i,{markedOnly:true})}</div></div><div data-damage-target="${i}:${room.act[i]}" class="art-wrap v3 ${pos}" ondragover="event.preventDefault()" ondrop="dropWardenAction(event,${i})">${i===1?wardenCandlesUI():resv(i,pos)}<div class="portrait-frame"><img class="fighter-art ${pos}${room.st[i].wardenPulse?' warden-pulse-aura':''}${room.st[i].wardenStop||room.st[i].wardenCompleteStop?' warden-stop-aura':''}${room.st[i].wardenRapidPulse?' warden-rapid-pulse-aura':''}" alt="${esc(name)}" ${canCancel(i)?`onclick="cancelSw(${i})" title="點擊取消換人"`:''} data-k="${imgK(k,room.st[i],hp)}" data-p="${pos}" data-s="0" data-portrait-src="${art}" onerror="imgFb(this)"></div>${room.st[i].wardenCompleteStop?'<span class="warden-complete-stop-noise" aria-hidden="true"></span>':''}${wardenBoonsUI(i)}</div><div class="fighter-info"><div class="fighter-identity"><div><div class="fighter-name-with-sanity"><span class="fighter-name">${esc(name)}</span>${sanityBadgeUI(i)}</div></div><strong class="fighter-hp${noise?' warden-ending-hp-noise':''}" ${noise?'aria-label="生命訊號受干擾"':`data-hptext="${i}"`}>${noise?'??? / ???':hp+' / '+maximum}</strong></div>${noise?'<div class="bar warden-ending-hp-noise" aria-label="生命訊號受干擾"></div>':healthBarUI(i,true)}${shield?`<div class="shield-readout" role="group" aria-label="護盾" data-beam-shield="${i}"><strong>${shield}</strong></div>`:''}${cpBar(i)}${timeClockUI(i)}${combatStatusUI(i)}${i===1?'':teamInfo(i)}</div></section>`;
 }
 function wardenArena(act,fakeVictory=false){
   const L=room.last,viewer=rd(),phase=fakeVictory||room.status==='over'?'對戰結束':wardenEndingPending()?'最終交鋒':room.phase==='reveal'?'公開暗牌':room.phase==='answer'?'問答中':'出牌階段';
@@ -5648,7 +5648,7 @@ const phase=trainingEnded?'訓練結束':room.status!=='playing'?(room.cfg.tutor
   };
   const side=(i,pos)=>{
     const k=room.chars[i],C=CHARS[k],hp=Math.max(0,room.hp[i]),maximum=maxHp(i),shield=room.st[i].shield||0;
-    const publicCards=visibleHandUI(i),cardBacks=hiddenHandUI(i,viewer);
+    const publicCards=visibleHandUI(i),cardBacks=hiddenHandUI(i);
     const role=room.cfg.boss?bossRole(room.cfg,i):i===viewer?'你':'對手';
     return`<section class="fighter ${hp<=0?'dead':''} ${i===viewer?'mine':'enemy'}"><div class="fighter-label"><span class="fighter-seat">玩家 ${String(i+1).padStart(2,'0')}</span><span class="fighter-player-name">${esc(room.seats[i].name)}</span><span class="fighter-role">${role}</span></div><div data-damage-target="${i}:${room.team?room.act[i]:-1}" class="art-wrap ${room.team?'v3':''} ${pos}" ondragover="event.preventDefault()" ondrop="dropSw(event,${i})">${resv(i,pos)}<div class="portrait-frame"><img class="fighter-art ${pos}" alt="${esc(C?C.n:'木人樁')}" ${canCancel(i)?`onclick="cancelSw(${i})" title="點擊取消換人"`:''} data-k="${imgK(k,room.st[i],hp)}" data-p="${pos}" data-s="0" data-portrait-src="${charArtSrc(imgK(k,room.st[i],hp),pos)}" onerror="imgFb(this)"></div>${d25AuraUI(i)}${environmentTargetFxUI(i,room.team?room.act[i]:-1)}</div><div class="fighter-info"><div class="fighter-identity"><div><div class="fighter-name-with-sanity"><div class="fighter-name">${C?esc(C.n):'決鬥者'}</div>${sanityBadgeUI(i)}</div><span class="fighter-owner">${esc(room.seats[i].name)}${i===viewer?'（你）':''}</span></div><span class="fighter-faction">${C?FAC[C.f]:''}</span></div><div class="vital-row" role="group" aria-label="生命"><div class="fighter-hp" data-hptext="${i}">${hp} / ${maximum}</div></div>${healthBarUI(i,true)}${timeClockUI(i)}${shield?`<div class="shield-readout" role="group" aria-label="護盾"><strong>${shield}</strong><div class="shield-meter"><i style="width:${Math.min(100,shield/maximum*100)}%"></i></div></div>`:''}${cpBar(i)}${combatStatusUI(i)}${teamInfo(i)}<div class="fighter-cards" aria-label="手牌概況">${publicCards}${cardBacks}</div></div></section>`;
   };
@@ -8234,19 +8234,13 @@ function tutorialActionUI(){
 /* ---------- 畫面 ---------- */
 const markedFor=(owner,c)=>!envSilent(room)&&owner!==undefined&&!!(room&&room.st&&room.chars&&room.chars.some((ch,i)=>ch==='dihui'&&room.st[i].dihuiMarkedRound===room.round&&room.st[i].markTarget===owner&&(room.st[i].markedCards||[]).includes(c)));
 const dihuiAfterimageMark='<span class="dihui-afterimage-mark" aria-hidden="true"></span>';
-function dihuiHiddenMarks(owner,viewer){
-  const state=room.st[viewer];
-  return room.chars[viewer]==='dihui'&&!envSilent(room)&&state?.dihuiMarkedRound===room.round&&state.markTarget===owner?new Set(state.markedCards||[]):null;
-}
-function hiddenHandUI(owner,viewer){
+function hiddenHandUI(owner,{markedOnly=false}={}){
   const cards=subtractCards(room.hands[owner]||[],room.up[owner]||[]);
   if(!cards.length)return '';
-  const marks=dihuiHiddenMarks(owner,viewer);
-  const markedCount=marks?cards.filter(card=>marks.has(card)).length:0;
-  const backs=cards.map(card=>{
-    const marked=marks?.has(card);
-    return `<i class="hidden-card-back${marked?' dihui-marked':''}" aria-hidden="true">${marked?dihuiAfterimageMark:''}</i>`;
-  }).join('');
+  const marks=cards.map(card=>markedFor(owner,card));
+  const markedCount=marks.filter(Boolean).length;
+  if(markedOnly&&!markedCount)return '';
+  const backs=marks.map(marked=>`<i class="hidden-card-back${marked?' dihui-marked':''}" aria-hidden="true">${marked?dihuiAfterimageMark:''}</i>`).join('');
   return `<span class="hidden-card-slots" role="img" aria-label="暗牌 ${cards.length} 張${markedCount?`，地彗星標記 ${markedCount} 張`:''}">${backs}</span>`;
 }
 function chip(c,owner,up=true,slot=null,sunId=null){
@@ -8509,10 +8503,9 @@ function render(){document.body?.classList.toggle('training-active',!!(trainingR
   const s=rd(),cfg=room.cfg,names=room.seats.map(p=>p.name),playing=room.status==='playing';
   const pls=room.seats.map((p,i)=>{
     const inPair=playing&&room.phase==='play'&&room.pair.includes(i),done=inPair&&moves[room.round+'_'+i]||room.phase==='reveal'&&moves['v'+room.round+'_'+i];
-    const hid=room.hands[i].length+(i===s?privateSunCards.length:0)-room.up[i].length;
     return`<div data-damage-target="${i}:summary" class="pl ${room.hp[i]<=0?'dead':''}">${!room.pair.includes(i)?environmentTargetFxUI(i,room.team?room.act[i]:-1):''}<div class="row" style="justify-content:space-between;margin:0"><b class="${i===s?'me':''}">${cfg.boss?(i===1?'👑 '+bossRole(cfg,i)+'｜':'🤝 挑戰者｜'):''}${esc(p.name)}${room.chars[i]?'【'+CHARS[room.chars[i]].n+'】':''}${i===s?'（你）':''}${playing&&room.turn===i&&cfg.n===3?' 🎯':''}${inPair?' ⚔️':''}</b><div class="fighter-identity-side"><span>${Math.max(0,room.hp[i])} / ${maxHp(i)} ${done?'✅':''}</span>${!inPair?sanityBadgeUI(i):''}</div></div>
     ${healthBarUI(i)}${timeClockUI(i)}${combatStatusUI(i)}${cfg.v3&&cfg.n===3&&!cfg.boss&&!room.pair.includes(i)?`<div class="spectator-team">${teamInfo(i)}${resv(i,'left')}</div>`:''}
-    ${i!==s?`<div class="mut">${visibleHandUI(i)} ${hid?`🂠×${hid}`:''}</div>`:''}${!room.pair.includes(i)||(d25AuraOf(i)&&d25AuraOf(i).char!==room.chars[i])?d25AuraUI(i,true):''}</div>`}).join('');
+    ${i!==s?`<div class="mut summary-cards">${visibleHandUI(i)}${hiddenHandUI(i)}</div>`:''}${!room.pair.includes(i)||(d25AuraOf(i)&&d25AuraOf(i).char!==room.chars[i])?d25AuraUI(i,true):''}</div>`}).join('');
   const timer=playing&&room.deadline?'<div class="mut" id="tm"></div>':'';
   let act='';
   if(cfg.effectPreview)act=`<div class="row"><strong>${CombatEffects.catalog[cfg.effectPreview].label}</strong><button type="button" class="pri" onclick="replayCombatEffect()">播放特效</button></div>`;
