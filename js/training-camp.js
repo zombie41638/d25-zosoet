@@ -165,20 +165,21 @@ function trainingCampUI(){
     <div class="draft-card-info"><span class="draft-card-name">遊戲基本規則</span><span class="draft-desc">用木人樁練習四種花色與 25 點。</span></div>
   </button>`);
   let visible=Number(basicName.includes(term));
-  for(const [id,character] of Object.entries(CHARS)){
-    if(!canTrainCharacter(id))continue;
+  for(const id of sortCharacterChoices(Object.keys(CHARS).filter(canTrainCharacter))){
+    const character=CHARS[id];
     const faction=FAC[character.f]||character.f,summary=trainingSoloSummary(id),name=[character.n,character.t,faction].join(' ');
     const matches=name.toLocaleLowerCase().includes(term),art=imgK(id);
     if(matches)visible++;
     cards.push(`<button type="button" class="draft-option" data-training-character="${esc(name)}" ${matches?'':'hidden'} onclick="selectTrainingCharacter('${esc(id)}')">
       <div class="draft-art"><img src="${esc(charCardSrc(art,'left'))}" data-k="${esc(art)}" data-p="left" data-s="0" onerror="imgFb(this)" alt="" loading="lazy" decoding="async"></div>
-      <div class="draft-card-info">${characterTitleUI(character)}<span class="draft-card-name">${esc(character.n)}</span><span class="draft-desc">${formatBattleSkillNumbers(summary)}</span></div>
+      <div class="draft-card-info">${characterTitleUI(character)}${characterChoiceName(id)}<span class="draft-desc">${formatBattleSkillNumbers(summary)}</span></div>
     </button>`);
   }
   return `<section class="box draft-box training-camp" aria-labelledby="trainingTitle">
     <header class="training-header"><h1 id="trainingTitle" class="draft-title" tabindex="-1">訓練營</h1><button type="button" onclick="closeTrainingCamp()">回主選單</button></header>
     <div class="training-catalog-heading"><h2>選擇練習</h2><label for="trainingSearch">搜尋教學</label><input type="search" id="trainingSearch" value="${esc(trainingCamp.query)}" oninput="filterTrainingCharacters(this.value)"></div>
     <p id="trainingNoMatches" role="status" ${visible?'hidden':''}>找不到符合的教學。</p>
+    ${characterDifficultyGuide()}
     <div class="draft-grid">${cards.join('')}</div>
   </section>`;
 }
