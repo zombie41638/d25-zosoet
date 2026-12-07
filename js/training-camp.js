@@ -67,7 +67,7 @@ const TRAINING_DRILLS={
     ['教材補足點數','再打一次不足5點的黑牌，觀察教材如何讓它達標並觸發拼點。','S4','C7',{result:'使♠4基礎點數轉換為'}]
   ],
   sora:[
-    ['從指令到 E.G.O.','依高亮打出指令牌，觀察一次失敗與後續命中所給的加護。升到解放二階後會自動解除抑制。','S6','D4',{exchanges:[['S6','D4'],['C6','H4'],['C7','H5']],goal:'soraEgo'}],
+    ['從指令到 E.G.O.','照指示打出指令牌，觀察一次失敗與後續命中所給的加護。升到解放二階後會自動解除抑制。','S6','D4',{exchanges:[['S6','D4'],['C6','H4'],['C7','H5']],goal:'soraEgo'}],
     ['壓迫感與代行','用梅花命中累積壓迫感。達到 5 層時，發動「代行：抹殺-本望」，觀察壓迫感清空。','C8','H6',{exchanges:[['C8','H6'],['C9','H7'],['C10','H8'],['C11','H9'],['C12','H10']],result:'代行：抹殺-本望'}],
     ['抹殺姿態','先用紅心承受強力黑桃攻擊，將生命降到四成以下。啟動抹殺姿態後出非指令牌，觀察固定傷害與業。','H1','S13',{exchanges:[['H1','S13'],['H2','S12'],['C6','H5'],['C7','H6']],result:'的【抹殺姿態】：'}]
   ],
@@ -189,7 +189,7 @@ function trainingScenario(id,step,roundBase,playerId,cards={hand:6,open:4}){
   const opponent=id==='yoshi'?'san':TEST_DUMMY;
   const seats=[{id:playerId,name:myName||'玩家'},{id:'training-opponent',name:opponent===TEST_DUMMY?'木人樁':CHARS[opponent].n}];
   const picks=[[id],[opponent]];
-  const cfg={n:seats.length,hp:35,...cards,time:0,chars:true,events:false,
+  const cfg={n:seats.length,...cards,hp:25,time:0,chars:true,events:false,
     training:id,hostId:playerId};
   const used=new Set(),planned=seats.map(()=>[]);
   const addCards=(seat,candidates)=>{
@@ -207,8 +207,6 @@ function trainingScenario(id,step,roundBase,playerId,cards={hand:6,open:4}){
   const opening=planned.flatMap(hand=>[...hand,...deck.splice(0,cfg.hand-hand.length)]);
   const r=startBattle({cfg,seats,round:roundBase,roundBase,draft:{picks}},[...opening,...deck]);
   r.hostId=playerId;
-  r.hp[1]=100;
-  r.team[1][0].hp=100;
   return {r:options.ultimate?prepareTrainingUltimate(r,player):r,title,card,player,cards,
     rounds:options.rounds??1,startedRound:r.round,goal:options.goal,result:options.result,
     ultimate:!!options.ultimate,opponentCard,wrongAnswer:!!options.wrongAnswer};
@@ -456,8 +454,9 @@ function nextTrainingPractice(){
 }
 function trainingReplaceOpponent(r,player){
   const target=r.seats.findIndex((_,i)=>i!==player),hp=[...r.hp],st=[...r.st],team=r.team.map(members=>[...members]);
-  hp[target]=100;st[target]=newSt();
-  team[target][r.act[target]]={...team[target][r.act[target]],hp:100,st:st[target],dead:false};
+  st[target]=newSt();
+  hp[target]=characterMaxHp(r,target,r.chars[target],st[target]);
+  team[target][r.act[target]]={...team[target][r.act[target]],hp:hp[target],st:st[target],dead:false};
   return {...r,hp,st,team,status:'playing',phase:'play',pair:[player,target],winner:null,pend:[]};
 }
 function prepareTrainingUltimate(r,player){
@@ -893,7 +892,7 @@ const TRAINING_CARD_MECHANICS=new Set(['umb','val','rien','ring','albina','san',
   'drunk','shi_faust','lei','dihui','ailan','fsfu','fslu','lucio','sora','ren','xichn','sinclair','zilu','rufo','sad',
   'heathcliff','verg','card_ish','bamboo','moses','tkt']);
 let trainingSpotlightFrame=0,trainingSpotlightTimer=0,trainingSpotlightWatching=false;
-let trainingCue=null;
+let trainingCue=null,trainingResizeObserver=null,trainingObservedTarget=null,trainingObservedCoach=null;
 function nextTrainingCue(previous,session,key,now){
   if(previous?.session!==session)return {session,key,readyAt:now,shown:!!key};
   if(previous.key===key)return previous;
@@ -903,8 +902,11 @@ function nextTrainingCue(previous,session,key,now){
 function preferredTrainingControl(){
   const find=selectors=>{
     for(const selector of selectors){
-      const node=document.querySelector(selector);
-      if(node&&!node.disabled&&node.getClientRects().length)return node.type==='checkbox'?node.closest('label')||node:node;
+      const candidates=[...document.querySelectorAll(selector)]
+        .filter(node=>!node.disabled&&node.getClientRects().length&&getComputedStyle(node).visibility==='visible')
+        .map(node=>node.type==='checkbox'?node.closest('label')||node:node);
+      const node=candidates.find(candidate=>trainingVisibleBounds(candidate))||candidates[0];
+      if(node)return node;
     }
     return null;
   };
@@ -963,17 +965,40 @@ function trainingActionText(target){
   if(target.matches('.hand .c'))return '選擇這張暗牌。';
   if(target.matches('input[onchange*="fsluPick"],select[onchange^="leiPick"]'))return '選擇本次消耗的彈藥量。';
   if(target.matches('input[onchange*="spiderPick"]'))return '消耗至少5層，再出牌。';
-  if(target.matches('button.pd-btn'))return '選擇聚光燈標示的絕技。';
+  if(target.matches('button.pd-btn'))return '請照指示選擇絕技。';
   if(target.matches('.mirror-option'))return '選擇場地。';
   const name=target.textContent.trim().split(/[（(｜\n]/)[0].trim();
   if(target.matches('label')&&name)return `勾選「${name}」。`;
-  return name&&name.length<=18?`按「${name}」。`:'點選聚光燈標示的位置。';
+  return name&&name.length<=18?`按「${name}」。`:'請照指示操作。';
 }
-function trainingSpotlightGeometry(target,coach,width,height){
+function trainingViewport(){
+  const root=document.documentElement,view=window.visualViewport;
+  const left=view?.offsetLeft||0,top=view?.offsetTop||0;
+  return {left,top,right:Math.min(root.clientWidth,left+(view?.width??root.clientWidth)),
+    bottom:Math.min(root.clientHeight,top+(view?.height??root.clientHeight))};
+}
+function trainingVisibleBounds(element,viewport=trainingViewport()){
+  const rect=element.getBoundingClientRect();
+  if(!rect.width||!rect.height)return null;
+  const bounds={left:Math.max(rect.left,viewport.left),top:Math.max(rect.top,viewport.top),
+    right:Math.min(rect.right,viewport.right),bottom:Math.min(rect.bottom,viewport.bottom)};
+  for(let parent=element.parentElement;parent&&parent!==document.body;parent=parent.parentElement){
+    const style=getComputedStyle(parent);
+    const clipX=/^(auto|scroll|hidden|clip|overlay)$/.test(style.overflowX);
+    const clipY=/^(auto|scroll|hidden|clip|overlay)$/.test(style.overflowY);
+    if(!clipX&&!clipY)continue;
+    const box=parent.getBoundingClientRect(),left=box.left+parent.clientLeft,top=box.top+parent.clientTop;
+    if(clipX){bounds.left=Math.max(bounds.left,left);bounds.right=Math.min(bounds.right,left+parent.clientWidth);}
+    if(clipY){bounds.top=Math.max(bounds.top,top);bounds.bottom=Math.min(bounds.bottom,top+parent.clientHeight);}
+  }
+  return bounds.right>bounds.left&&bounds.bottom>bounds.top?bounds:null;
+}
+function trainingSpotlightGeometry(target,coach,viewport,layer){
   const clip=(rect,pad)=>{
-    if(!rect||rect.bottom<=0||rect.right<=0||rect.top>=height||rect.left>=width)return null;
-    const x=Math.max(0,rect.left-pad),y=Math.max(0,rect.top-pad);
-    return {x,y,w:Math.min(width,rect.right+pad)-x,h:Math.min(height,rect.bottom+pad)-y};
+    if(!rect)return null;
+    const left=Math.max(viewport.left,rect.left-pad),top=Math.max(viewport.top,rect.top-pad);
+    return {x:left-layer.left,y:top-layer.top,
+      w:Math.min(viewport.right,rect.right+pad)-left,h:Math.min(viewport.bottom,rect.bottom+pad)-top};
   };
   const focus=clip(target,5),speaker=clip(coach,4);
   if(!focus)return null;
@@ -984,24 +1009,37 @@ function trainingSpotlightGeometry(target,coach,width,height){
     toX:fx,toY:below?focus.y+focus.h:focus.y
   }:null};
 }
+function observeTrainingLayout(target,coach){
+  if(!window.ResizeObserver||target===trainingObservedTarget&&coach===trainingObservedCoach)return;
+  trainingResizeObserver??=new ResizeObserver(syncTrainingSpotlight);
+  trainingResizeObserver.disconnect();
+  trainingObservedTarget=target;
+  trainingObservedCoach=coach;
+  const app=document.getElementById('app');
+  for(const element of [app,target,coach])if(element)trainingResizeObserver.observe(element);
+}
 function drawTrainingSpotlight(){
   const coach=document.querySelector('.training-coach');
   const effect=coach?.querySelector('[data-training-effect-label]')?.dataset.trainingEffectLabel;
-  if(effect)for(const node of document.querySelectorAll('.fighter [data-training-status]')){
-    node.classList.toggle('training-observed-status',node.dataset.trainingStatus.includes(effect));
-  }
-  const target=coach&&preferredTrainingControl();
+  const statuses=[...document.querySelectorAll('.fighter [data-training-status]')];
+  const matching=effect?statuses.filter(node=>node.dataset.trainingStatus.includes(effect)):[];
+  const observed=matching.find(node=>trainingVisibleBounds(node))||matching[0];
+  for(const node of statuses)node.classList.toggle('training-observed-status',node===observed);
+  const control=coach&&preferredTrainingControl();
+  const compact=window.matchMedia('(max-width:760px), (pointer:coarse), (max-width:1100px) and (max-height:540px) and (orientation:landscape)').matches;
+  const target=control||(compact?observed:null);
   const action=coach?.querySelector('[data-training-action]');
   if(action){
-    coach.hidden=!target;
-    if(target){
-      const prompt=trainingActionText(target);
+    coach.hidden=!control;
+    if(control){
+      const prompt=trainingActionText(control);
       if(action.textContent!==prompt)action.textContent=prompt;
     }
   }
+  observeTrainingLayout(target,coach);
   let layer=document.getElementById('trainingSpotlight');
   const session=`${code}:${room?.roundBase}`;
-  const key=target?`${room.round}:${room.phase}:${trainingPractice?.step??''}:${target.dataset.trainingCard||target.getAttribute('onclick')||target.textContent.trim()}`:null;
+  const key=control?`${room.round}:${room.phase}:${trainingPractice?.step??''}:${control.dataset.trainingCard||control.getAttribute('onclick')||control.textContent.trim()}`:null;
   const now=Date.now();
   trainingCue=nextTrainingCue(trainingCue,session,key,now);
   clearTimeout(trainingSpotlightTimer);
@@ -1012,17 +1050,22 @@ function drawTrainingSpotlight(){
     trainingSpotlightTimer=setTimeout(syncTrainingSpotlight,trainingCue.readyAt-now);
     return;
   }
-  const width=document.documentElement.clientWidth,height=document.documentElement.clientHeight;
-  const geometry=trainingSpotlightGeometry(target.getBoundingClientRect(),coach.getBoundingClientRect(),width,height);
-  if(!geometry){layer?.remove();return;}
+  const viewport=trainingViewport();
+  const targetBounds=trainingVisibleBounds(target,viewport);
+  if(!targetBounds){layer?.remove();return;}
   if(!layer){
     layer=document.createElementNS('http://www.w3.org/2000/svg','svg');
-    layer.id='trainingSpotlight';layer.setAttribute('aria-hidden','true');document.body.appendChild(layer);
+    layer.id='trainingSpotlight';
+    layer.setAttribute('aria-hidden','true');
+    layer.setAttribute('preserveAspectRatio','none');
+    document.body.appendChild(layer);
   }
-  const {focus,speaker,line}=geometry;
+  const canvas=layer.getBoundingClientRect(),coachBounds=trainingVisibleBounds(coach,viewport);
+  const {focus,speaker,line}=trainingSpotlightGeometry(targetBounds,coachBounds,viewport,canvas);
   const box=({x,y,w,h},attributes)=>`<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="7" ${attributes}/>`;
   const path=line?`<path class="training-spotlight-line" d="M${line.fromX},${line.fromY} C${line.fromX},${(line.fromY+line.toY)/2} ${line.toX},${(line.fromY+line.toY)/2} ${line.toX},${line.toY}"/>`:'';
-  layer.setAttribute('viewBox',`0 0 ${width} ${height}`);
+  layer.dataset.trainingFocus=target===observed?'status':'control';
+  layer.setAttribute('viewBox',`0 0 ${canvas.width} ${canvas.height}`);
   layer.innerHTML=`<defs><mask id="trainingSpotlightMask"><rect width="100%" height="100%" fill="white"/>${box(focus,'fill="black"')}${speaker?box(speaker,'fill="black"'):''}</mask></defs><rect class="training-spotlight-dim" width="100%" height="100%" mask="url(#trainingSpotlightMask)"/>${path}${box(focus,'class="training-spotlight-ring"')}`;
 }
 function syncTrainingSpotlight(){
@@ -1031,10 +1074,18 @@ function syncTrainingSpotlight(){
   if(active&&!trainingSpotlightWatching){
     window.addEventListener('resize',syncTrainingSpotlight);
     window.addEventListener('scroll',syncTrainingSpotlight,true);
+    window.visualViewport?.addEventListener('resize',syncTrainingSpotlight);
+    window.visualViewport?.addEventListener('scroll',syncTrainingSpotlight);
+    document.addEventListener('load',syncTrainingSpotlight,true);
     trainingSpotlightWatching=true;
   }else if(!active&&trainingSpotlightWatching){
     window.removeEventListener('resize',syncTrainingSpotlight);
     window.removeEventListener('scroll',syncTrainingSpotlight,true);
+    window.visualViewport?.removeEventListener('resize',syncTrainingSpotlight);
+    window.visualViewport?.removeEventListener('scroll',syncTrainingSpotlight);
+    document.removeEventListener('load',syncTrainingSpotlight,true);
+    trainingResizeObserver?.disconnect();
+    trainingObservedTarget=trainingObservedCoach=null;
     trainingSpotlightWatching=false;
   }
   if(!active){

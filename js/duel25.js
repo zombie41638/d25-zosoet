@@ -4484,7 +4484,7 @@ function stTxt(i,member){if(!room.st)return'';if(envSilent(room)&&!member)return
   }
   Object.entries(st.fingerRevenge||{}).forEach(([side])=>{const n=revengeStacks(room,+side,st);if(n)o.push(tip('🎯',`復仇對象×${n}`,`受到玩家${+side+1}方中指成員的非固定傷害時，額外增加${n}點傷害。`))});
   return o.length?`<div class="mut">${o.join('　')}</div>`:''}
-const characterMaxHp=(r,i,c,s0)=>r.silentMax?r.silentMax[i]:Math.max(1,((c===TEST_DUMMY&&soloTestRoom(r)||r.cfg.training&&trainingOpponentAt(r,i))?100:c==='leoc'?5:c==='warden'?Math.ceil(r.cfg.hp*(s0?.wardenFactor||WARDEN_STAGES[Math.min(3,Math.max(1,s0?.wardenStage||1))].factor)):(c==='xichn'?Math.ceil(r.cfg.hp*(70+10*xichnStages(s0||{})[3])/100*(bossHealthFactor(r.cfg,i))):Math.round(r.cfg.hp*(c==='san'||c==='nut'?1.2:1)*(bossHealthFactor(r.cfg,i))*(c==='lucio'&&s0?.lucioDespair?0.8:1))))-((s0&&s0.mdec)||0)+(c==='ring'&&s0?.ringAesthetic?ringMaterials(s0):0)+(c==='albina'?(s0?.albinaMaxBonus||0):0));
+const characterMaxHp=(r,i,c,s0)=>r.silentMax?r.silentMax[i]:Math.max(1,((c===TEST_DUMMY&&soloTestRoom(r))?100:c==='leoc'?5:c==='warden'?Math.ceil(r.cfg.hp*(s0?.wardenFactor||WARDEN_STAGES[Math.min(3,Math.max(1,s0?.wardenStage||1))].factor)):(c==='xichn'?Math.ceil(r.cfg.hp*(70+10*xichnStages(s0||{})[3])/100*(bossHealthFactor(r.cfg,i))):Math.round(r.cfg.hp*(c==='san'||c==='nut'?1.2:1)*(bossHealthFactor(r.cfg,i))*(c==='lucio'&&s0?.lucioDespair?0.8:1))))-((s0&&s0.mdec)||0)+(c==='ring'&&s0?.ringAesthetic?ringMaterials(s0):0)+(c==='albina'?(s0?.albinaMaxBonus||0):0));
 const maxHp=i=>characterMaxHp(room,i,room.chars&&room.chars[i],room.st&&room.st[i]);
 const AUDIO_VOLUME_KEY='d25-audio-volumes';
 const DEFAULT_AUDIO_VOLUME=65;
