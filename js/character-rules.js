@@ -417,7 +417,7 @@ const RULE_CHARACTERS=[
       ["磨滅的自尊", "淚鋒上限固定3層且不消耗；達3層後每張牌皆+6並附帶命中效果，方塊反擊點數×1.5，向下取整。"]
     ]
   },
-  {"id": "fsfu","f": "bus","n": "句點事務所 希斯克立夫","art": "assets/images/characters/fsfu/char_fsfu_left1-card.webp","summary": "打中對手會裝填彈藥。彈藥滿了，就能強化一張出牌。",
+  {"id": "fsfu","f": "bus","n": "希斯克立夫","tag": "句點事務所","art": "assets/images/characters/fsfu/char_fsfu_left1-card.webp","summary": "打中對手會裝填彈藥。彈藥滿了，就能強化一張出牌。",
     skills: [
       ["彈藥・邏輯工作室", "初始0發，攻擊命中時取得1發，最多5發。每發提供1層強壯。"],
       ["高速粉碎彈／退場", "滿5發時可勾選，出牌時消耗全部彈藥並使本次點數＋10，每局一次。使用後常駐虛弱2，組隊戰增加1次換人額度。"],
@@ -429,7 +429,7 @@ const RULE_CHARACTERS=[
       ["裝填", "彈藥補至5發，獲得常駐強壯2；此後每擊殺一名敵方角色額外補1發，上限5發。"]
     ]
   },
-  {"id": "fslu","f": "bus","n": "句點事務所 鴻璐","art": "assets/images/characters/fslu/char_fslu_left1-card.webp","summary": "可在出牌時花彈藥提高點數。和句點事務所希斯克立夫同隊，命中後可接上追擊。",
+  {"id": "fslu","f": "bus","n": "鴻璐","tag": "句點事務所","art": "assets/images/characters/fslu/char_fslu_left1-card.webp","summary": "可在出牌時花彈藥提高點數。和句點事務所希斯克立夫同隊，命中後可接上追擊。",
     skills: [
       ["戰術性射擊支援", "隊伍有句點事務所希斯克立夫，強壯＋1。"],
       ["集中精神", "初始6發彈藥，出牌時每消耗1發使該牌點數＋1。"],

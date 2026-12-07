@@ -693,7 +693,7 @@ const testDummyAt=(r,i)=>soloTestRoom(r)&&r.chars?.[i]===TEST_DUMMY;
 const draftCharVisible=(c,r)=>!!CHARS[c]&&(!CHARS[c].hidden||c===TEST_DUMMY&&soloTestRoom(r));
 const draftRoster=r=>{const ids=Object.keys(CHARS).filter(c=>draftCharVisible(c,r));return soloTestRoom(r)?[TEST_DUMMY,...ids.filter(c=>c!==TEST_DUMMY)]:ids};
 const FSFU_SNIPE_BASE_DAMAGE=15;
-CHARS.fsfu={n:'句點事務所 希斯克立夫',t:'',f:'bus',sfx:'fsfu1',d:'【彈藥・邏輯工作室】初始0發，上限5發，每發提供1層強壯。每次攻擊命中獲得1發。【高速粉碎彈】滿5發時可用，每局限一次。本次出牌點數＋10，彈藥歸零，使用後獲得2層虛弱，隊伍額外可換人一次。若隊伍有句點事務所鴻璐，可預先啟動【我來掩護】，抵擋一次對他的致命傷害並換上希斯克立夫。',
+CHARS.fsfu={n:'希斯克立夫',t:'句點事務所',f:'bus',sfx:'fsfu1',d:'【彈藥・邏輯工作室】初始0發，上限5發，每發提供1層強壯。每次攻擊命中獲得1發。【高速粉碎彈】滿5發時可用，每局限一次。本次出牌點數＋10，彈藥歸零，使用後獲得2層虛弱，隊伍額外可換人一次。若隊伍有句點事務所鴻璐，可預先啟動【我來掩護】，抵擋一次對他的致命傷害並換上希斯克立夫。',
   d25Skills:[
     {id:1,name:'狙殺',type:'進攻型',desc:`選擇一名存活敵方角色，造成基礎${FSFU_SNIPE_BASE_DAMAGE}點傷害。每發剩餘彈藥的強壯額外增加1點傷害。`,can:(r,i)=>fsfuSnipeTargets(r,i).length>0,instantFx:(r,i,target)=>{
       const next=resolve(r,{},null,null,null,{fsfuSnipe:{source:i,target}}),result=next.instantResult;
@@ -725,7 +725,7 @@ function refillBulletAmmo(c,st){
 const isBulletPersona=c=>['fslu','fsfu','lei'].includes(c);
 const isBlackCard=card=>card[0]==='S'||card[0]==='C';
 const FSLU_SPECIAL_SOUND='assets/audio/sfx/characters/attack_fslu2.mp3';
-CHARS.fslu={n:'句點事務所 鴻璐',t:'',f:'bus',sfx:'fslu1',
+CHARS.fslu={n:'鴻璐',t:'句點事務所',f:'bus',sfx:'fslu1',
   d:'【戰術性射擊支援】隊伍有句點事務所希斯克立夫時，鴻璐獲得1層強壯。【集中精神】初始6發彈藥，出牌時可選擇消耗，每發使該牌點數＋1。【影之彼端】彈藥耗盡才可使用，每局限兩次，裝填6發並在當回合獲得2層虛弱，換彈時場上會顯示提示。【聯合・標記目標】鴻璐傷及存活敵人時，同隊存活的句點事務所希斯克立夫追擊1點固定傷害，包含後備。',
   ss:{n:'影之彼端',desc:'彈藥耗盡時裝填6發，本回合虛弱2。每局限兩次。',cost:0,repeat:true,can:(r,i)=>r.phase==='play'&&r.pair.includes(i)&&r.hp[i]>0&&!moves[r.round+'_'+i]&&fsluReloadsUsed(r.st[i])<FSLU_RELOAD_MAX&&fsluAmmo(r.st[i])===0,
     fx:(r,i)=>{
