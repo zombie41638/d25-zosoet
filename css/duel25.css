@@ -786,6 +786,7 @@ details.box > summary + div { padding: 0 21px 21px; }
   background:var(--difficulty-bg);color:var(--difficulty-text);font:700 10px/1.25 system-ui,sans-serif;
   white-space:nowrap;
 }
+.character-difficulty[data-difficulty="very-easy"]{--difficulty-bg:#153949;--difficulty-text:#c1edff;--difficulty-line:#568da8}
 .character-difficulty[data-difficulty="easy"]{--difficulty-bg:#18382a;--difficulty-text:#c0f4d2;--difficulty-line:#548e6d}
 .character-difficulty[data-difficulty="normal"]{--difficulty-bg:#463710;--difficulty-text:#ffe4a1;--difficulty-line:#a88a48}
 .character-difficulty[data-difficulty="hard"]{--difficulty-bg:#4c2329;--difficulty-text:#ffd1cd;--difficulty-line:#ac6467}
