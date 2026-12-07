@@ -1503,19 +1503,19 @@ function pickRandomCharacter(){
 const randomPickUI=s=>`<div class="row"><button type="button" onclick="pickRandomCharacter()" ${randomPickOptions(s).length?'':'disabled'}>🎲 隨機角色</button></div>`;
 const characterTitleUI=c=>c?.t?`<span class="character-title">${esc(c.t)}</span>`:'';
 const characterPickSummary=c=>battleCharacterProfiles.get(c)?.summary||CHARS[c]?.d||'';
-// 狀態管理、操作判斷、機制分支。每項1至4分，評估角色在支援模式中的完整玩法。
+// 選牌與時機、對手應對、失誤代價。每項1至4分，評估玩家在一般實戰中的操作。
 const CHARACTER_DIFFICULTY_SCORES={
-  nut:[1,1,1],wood:[1,2,1],sunflower:[1,2,2],
-  umb:[1,1,2],yoshi:[1,2,2],ailan:[2,1,2],verg:[2,1,2],
-  sad:[2,1,3],bamboo:[1,2,3],firefu:[2,2,2],lkd:[1,2,2],fsfu:[2,1,2],
-  fslu:[1,2,2],lei:[2,1,2],heathcliff:[2,2,3],tkt:[2,1,2],
-  card_ish:[2,2,3],yisang:[1,3,3],estelle:[2,3,2],rien:[2,3,3],
-  ring:[3,2,3],kira:[2,1,2],sinclair:[3,2,3],lucio:[2,3,3],
-  albina:[3,2,3],mat:[2,1,2],shi_faust:[2,3,3],spider:[3,2,3],
-  dihui:[3,3,3],rufo:[3,3,3],rean:[3,3,3],san:[2,3,4],drunk:[3,3,4],
-  leo:[4,3,4],xichn:[3,2,3],ren:[3,4,4],
-  val:[3,4,3],sora:[3,3,4],teaflower:[4,4,4],jia_qiu:[4,4,4],moses:[3,3,4],iso:[4,4,4],
-  leoc:[2,3,2],zilu:[2,3,3],warden:[4,4,4]
+  nut:[1,1,1],wood:[2,1,1],sunflower:[2,2,1],
+  umb:[1,1,1],yoshi:[2,2,1],ailan:[1,1,1],verg:[1,1,1],
+  sad:[2,2,2],bamboo:[2,3,2],firefu:[2,2,2],lkd:[2,2,1],fsfu:[2,1,2],
+  fslu:[3,1,2],lei:[3,1,2],heathcliff:[2,2,2],tkt:[2,1,2],
+  card_ish:[2,2,2],yisang:[2,3,2],estelle:[2,3,2],rien:[2,2,3],
+  ring:[2,2,2],kira:[2,2,1],sinclair:[3,2,3],lucio:[2,3,2],
+  albina:[2,2,2],mat:[2,2,1],shi_faust:[3,3,3],spider:[3,2,2],
+  dihui:[2,2,2],rufo:[2,3,2],rean:[3,3,2],san:[2,3,2],drunk:[3,3,3],
+  leo:[3,3,4],xichn:[2,3,3],ren:[3,4,3],
+  val:[3,4,3],sora:[4,3,3],teaflower:[4,4,3],jia_qiu:[3,4,3],moses:[4,3,2],iso:[4,4,3],
+  leoc:[2,3,2],zilu:[2,3,2],warden:[4,4,4]
 };
 const CHARACTER_DIFFICULTY_LEVELS=[
   {max:5,key:'easy',label:'簡單'},
@@ -1529,8 +1529,8 @@ function sortCharacterChoices(ids){
     const left=CHARACTER_DIFFICULTY_SCORES[a],right=CHARACTER_DIFFICULTY_SCORES[b];
     if(a===TEST_DUMMY||b===TEST_DUMMY)return Number(b===TEST_DUMMY)-Number(a===TEST_DUMMY);
     if(!left||!right)return Number(!!right)-Number(!!left);
-    return characterDifficultyTotal(left)-characterDifficultyTotal(right)||left[1]-right[1]||
-      left[2]-right[2]||a.localeCompare(b,'en');
+    return characterDifficultyTotal(left)-characterDifficultyTotal(right)||left[0]-right[0]||
+      left[1]-right[1]||a.localeCompare(b,'en');
   });
 }
 function characterDifficultyBadge(id){
@@ -1538,12 +1538,12 @@ function characterDifficultyBadge(id){
   if(!scores)return '';
   const total=characterDifficultyTotal(scores);
   const level=CHARACTER_DIFFICULTY_LEVELS.find(({max})=>total<=max);
-  return `<span class="character-difficulty" data-difficulty="${level.key}" title="難度 ${total}/12｜狀態管理 ${scores[0]}/4、操作判斷 ${scores[1]}/4、機制分支 ${scores[2]}/4">${level.label}</span>`;
+  return `<span class="character-difficulty" data-difficulty="${level.key}" title="操作難度 ${total}/12｜選牌與時機 ${scores[0]}/4、對手應對 ${scores[1]}/4、失誤代價 ${scores[2]}/4">${level.label}</span>`;
 }
 function characterChoiceName(id){
   return `<span class="draft-card-heading"><span class="draft-card-name">${esc(CHARS[id].n)}</span>${characterDifficultyBadge(id)}</span>`;
 }
-const characterDifficultyGuide=()=>`<details class="character-difficulty-guide"><summary>難度評分方式</summary><p>由低到高排列。狀態管理看要同時追蹤的資源與變身，操作判斷看選招、時機及目標，機制分支看例外與連動。每項1至4分，同分優先看操作，再看機制。</p><p>簡單 3–5分 · 普通 6–8分 · 困難 9–10分 · 極度困難 11–12分</p></details>`;
+const characterDifficultyGuide=()=>`<details class="character-difficulty-guide"><summary>操作難度評分方式</summary><p>依一般實戰由易到難排列。選牌與時機看何時出牌、何時開技。對手應對看需要多常根據敵方手牌與行動改變打法。失誤代價看出錯後能否補救。單純自動生效的效果不另外加分。</p><p>每項1至4分，同分依序看選牌與時機、對手應對。簡單 3–5分 · 普通 6–8分 · 困難 9–10分 · 極度困難 11–12分</p></details>`;
 function bossDraftUI(s){const D=room.draft,nm=room.seats.map(p=>esc(p.name)),step=D.step||0,cur=D.order[step],mine=s===cur,taken=D.picks.flat(),done=step>=D.order.length,opts=sortCharacterChoices(draftRoster(room).filter(c=>!room.cfg.factions||room.cfg.factions[CHARS[c].f]!==false)).map(c=>{const locked=taken.includes(c),ok=mine&&!done&&bossDraftCanPick(D,c,cur),status=locked?'已選':isPvz(c)?cur===1?'Boss後備植物（最多2名）':'挑戰者僅1槽':cur===1?'Boss可選':'挑戰者首發';return `<button class="draft-option ${locked?'picked':''}" ${ok?'':'disabled'} onclick="pickBossChar('${c}')" title="${esc(characterPickSummary(c))}"><div class="draft-art"><img loading="lazy" decoding="async" src="${charCardSrc(imgK(c),'left')}" data-k="${imgK(c)}" data-p="left" data-s="0" onerror="imgFb(this)"></div><div class="draft-card-info">${characterTitleUI(CHARS[c])}${characterChoiceName(c)}<div class="draft-card-tag"><span class="draft-badge">${esc(FAC[CHARS[c].f]||'其他')}陣營</span><span class="draft-badge">${status}</span></div><span class="draft-desc">${formatBattleSkillNumbers(characterPickSummary(c))}</span></div></button>`}).join(''),order=D.order.map((x,k)=>`<span class="chip ${k===step?'cmd':''}">${k+1}. ${nm[x]}</span>`).join('');return `<div class="box draft-box"><div class="draft-head"><div><div class="draft-title">Boss 挑戰賽選角</div><div class="mut">挑戰者（1槽）→ Boss（3槽）→ 挑戰者（1槽）→ Boss 選滿3槽</div><div class="draft-order">${order}</div></div><div class="draft-turn">${done?'選角完成，準備開戰':mine?'👉 輪到你選角':'等待 '+nm[cur]+' 選角'}</div></div><div class="draft-teams">${room.seats.map((p,i)=>`<section class="draft-team ${i===cur&&!done?'active':''}"><div class="draft-team-name"><span>${i===1?'Boss':'挑戰者'}：${esc(p.name)}${i===s?'（你）':''}</span><span class="mut">已選 ${bossDraftUsed(D,i)}/${i===1?3:1} 槽　${i===1?'PVZ '+D.picks[i].filter(isPvz).length+'/2':''}</span></div><div class="draft-team-slots">${D.picks[i].map(c=>`<div class="draft-pick"><img loading="lazy" decoding="async" src="${charCardSrc(imgK(c),'left')}" data-k="${imgK(c)}" data-p="left" data-s="0" onerror="imgFb(this)"><div class="draft-pick-name">${esc(CHARS[c].n)}<span class="draft-pick-role">${isPvz(c)?'後備植物':i===1?'Boss':'挑戰者'}</span></div></div>`).join('')||'<div class="draft-empty">尚未選擇角色</div>'}</div></section>`).join('')}</div><div class="draft-section-title"><span>選擇角色</span><span class="mut">挑戰者固定1槽；Boss可將植物作為後備，最多2名</span></div>${randomPickUI(s)}${characterDifficultyGuide()}<div class="draft-grid">${opts}</div></div>`}
 function pickBossChar(c){const D=room.draft,step=D.step||0,s=rd(),cur=D.order[step];if(s!==cur||!bossDraftCanPick(D,c,s))return;submitCharacterChoice(c,s)}
 function draftUI(s){if(room.cfg.boss)return bossDraftUI(s);const D=room.draft,nm=room.seats.map(p=>esc(p.name)),taken=D.picks.flat(),step=D.step||0,cur=D.order[step%D.order.length],done=D.picks.every((_,x)=>dfull(D,x)),mine=s===cur,available=c=>draftCharVisible(c,room)&&singleSlotDraftAllowed(room,c)&&!(room.bans||[]).includes(c)&&(!room.cfg.factions||room.cfg.factions[CHARS[c].f]!==false),charArt=c=>`<img loading="lazy" decoding="async" src="${charCardSrc(imgK(c),'left')}" data-k="${imgK(c)}" data-p="left" data-s="0" onerror="imgFb(this)" alt="${esc(CHARS[c].n)}">`;
