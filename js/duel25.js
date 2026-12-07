@@ -649,7 +649,7 @@ CHARS.lei={n:'雷橫',t:'',d:'【Limbus陣營】登場後的第一個回合開�
         return `獲得永久被動【心-雷橫】！已累積損失 ${lost} 點生命，立即獲得 ${Math.floor(lost/5)} 層強壯；此後每累積損失5點生命再獲得1層，回血不抵銷累積值，護盾損失不計！`;
       }}
   ]};
-CHARS.dihui={n:'地彗星',t:'',f:'bus',d:'【Limbus陣營】順行－憐憫：使用紅色牌（♥/♦）時獲得1層；逆行－憎惡：使用黑色牌（♠/♣）時獲得1層。可在回合中選擇下回合啟用順行或逆行效果；順行每層獲得1層虛弱及守護；逆行每層獲得1層易損及強壯。每次出戰回合開始自動觸發「已確定的對手」：順行與逆行合計每2層計1層，隨機標記對手手牌，標記數＝最大手牌數－此層數，至少標記1張。僅在該回合，對手使用未被標記的牌時，地彗星獲得1層「殘像糾纏」。每層殘像糾纏使地彗星每次造成傷害後追加真實追擊，傷害為該次實際造成傷害的20%×殘像糾纏層數，向下取整、至少1點；追擊傷害不受任何增傷或減傷影響。25絕技：【殘像暴走】（自身獲得3層殘像糾纏，敵人若未出標記牌則受到該牌點數×(20%×殘像糾纏層數)的固定傷害）、【心-地慧星】（獲得心-地慧星：順行與逆行不再有負面效果，順行不獲得虛弱，逆行不獲得易損）。',
+CHARS.dihui={n:'地彗星',t:'',f:'bus',d:'【Limbus陣營】順行－憐憫：使用紅色牌（♥/♦）時獲得1層；逆行－憎惡：使用黑色牌（♠/♣）時獲得1層。可在回合中選擇下回合啟用順行或逆行效果；順行每層獲得1層虛弱及守護；逆行每層獲得1層易損及強壯。順行與逆行合計每2層換算1層「已確定的對手」。出戰回合開始時，有至少1層才會隨機標記對手手牌，標記數＝最大手牌數－此層數，至少標記1張。僅在該回合，對手使用未被標記的牌時，地彗星獲得1層「殘像糾纏」。每層殘像糾纏使地彗星每次造成傷害後追加真實追擊，傷害為該次實際造成傷害的20%×殘像糾纏層數，向下取整、至少1點；追擊傷害不受任何增傷或減傷影響。25絕技：【殘像暴走】（自身獲得3層殘像糾纏，敵人若未出標記牌則受到該牌點數×(20%×殘像糾纏層數)的固定傷害）、【心-地慧星】（獲得心-地慧星：順行與逆行不再有負面效果，順行不獲得虛弱，逆行不獲得易損）。',
   d25Skills:[
     {id:1,name:'殘像暴走',type:'進攻型',desc:'自身獲得3層殘像糾纏，且敵人若未出標記牌則受到該牌點數×(20%×殘像糾纏層數)的固定傷害',
       instantFx:(r,i,o)=>{
@@ -4307,7 +4307,8 @@ function askUI(s){if(envSilent(room)||room.chars[s]!=='jia_qiu'||room.round<(roo
 function askJia(kind){if(isoPending()||valorantShopPending()||mirrorPending()||environmentTradePending())return;const s=rd();db.doc(`rooms/${code}/moves/q${room.round}_${s}`).set({kind})}
 function answerJia(){if(isoPending()||valorantShopPending()||mirrorPending())return;const s=rd(),v=document.getElementById('jiaAnswer')?.value;if(v!==undefined)db.doc(`rooms/${code}/moves/a${room.round}_${s}`).set({answer:String(v).trim()})}
 const dihuiEffectLayers=(r,n)=>r.cfg.warden?Math.floor(n/2):n;
-const dihuiMarkActive=(r,s)=>!!(s.dihuiMarkedRound===r.round&&s.markTarget!=null&&s.markedCards?.length);
+const dihuiOpponentStacks=s=>Math.floor(((s.shunxing||0)+(s.nixing||0))/2);
+const dihuiMarkActive=(r,s)=>!!(dihuiOpponentStacks(s)>0&&s.dihuiMarkedRound===r.round&&s.markTarget!=null&&s.markedCards?.length);
 function dihuiUI(s){if(envSilent(room)||room.chars[s]!=='dihui'||!room.pair.includes(s))return'';const v=room.st[s].dihuiNextRound===room.round+1?room.st[s].dihuiNext:null;return`<div class="row" style="justify-content:center"><span>選擇下回合效果：</span><button class="${v==='forward'?'sel':''}" title="下回合以順行層數給予守護及虛弱；持有心時免除虛弱。" onclick="chooseDihui('forward')">➡️ 順行－憐憫</button><button class="${v==='reverse'?'sel':''}" title="下回合以逆行層數給予強壯及易損；持有心時免除易損。" onclick="chooseDihui('reverse')">⬅️ 逆行－憎惡</button>${v?'<span class="mut">已設定</span>':''}</div>`}
 function chooseDihui(kind){if(isoPending()||valorantShopPending()||mirrorPending())return;const s=rd();db.doc(`rooms/${code}/moves/h${room.round}_${s}`).set({kind})}
 function canMosesBreath(r,i,kind){const B=MOSES_BREATHS[kind],s=r?.st?.[i];
@@ -4460,10 +4461,10 @@ function stTxt(i,member){if(!room.st)return'';if(envSilent(room)&&!member)return
   if(c==='dihui'){const fw=st.shunxing||0,rv=st.nixing||0,rule=room.cfg.warden?'按層數÷2（向下取整）':'按累積層數';o.push(tip('➡️',`順行－憐憫×${fw}`,`使用紅色牌時累積；可選擇於下回合${rule}獲得虛弱（持有心-地慧星則無）及守護。`)+'　'+tip('⬅️',`逆行－憎惡×${rv}`,`使用黑色牌時累積；可選擇於下回合${rule}獲得易損（持有心-地慧星則無）及強壯。`)+(st.dihuiNextRound===room.round+1&&st.dihuiNext?`　${tip('🔮',`下回合啟用${st.dihuiNext==='forward'?'順行':'逆行'}`,`下回合${st.dihuiNext==='forward'?'虛弱與守護':'易損與強壯'}各為${dihuiEffectLayers(room,st.dihuiNext==='forward'?fw:rv)}層（${room.cfg.warden?'層數÷2，向下取整':'每層換算1層'}）；持有心-地慧星時不獲得負面效果。`)}`:'')+'　'+tip('🌀',`殘像糾纏×${st.afterimage||0}`,'對手使用未被標記的手牌時累積；每次造成傷害後追加真實追擊。'));
     if(st.afterimageRampage)o.push(tip('🌀','殘像暴走','【25絕技被動】敵方若出未被標記的牌，直接受到該牌點數×(20%×殘像糾纏層數)的固定傷害。'));
     if(st.xinDihui)o.push(tip('🌌','心-地慧星','【25絕技被動】順行與逆行不再有負面效果（順行不獲得虛弱，逆行不獲得易損）。'));
-    if(!member&&dihuiMarkActive(room,st))o.push(tip('🎯',`本回合標記手牌 ${((st.markedCards)||[]).length} 張`,'每次出戰回合開始自動標記對手手牌。'))}
+    if(!member&&dihuiMarkActive(room,st))o.push(tip('🎯',`本回合標記手牌 ${((st.markedCards)||[]).length} 張`,'已確定的對手至少1層時，出戰回合開始自動標記對手手牌。'))}
   if(c==='ailan'&&st.superChase)o.push(tip('⚔','超追擊','【25絕技被動】夜錐追擊最終傷害固定5；不受增減傷影響，仍可被護盾、高堅果或大地之牆抵擋。'));
   if(st.superDeepTrauma)o.push(tip('🚫','超深度創傷（永久禁療）','本局永久無法回復生命，包含紅心、吸血與絕技；換人、復活或艾蘭離場皆不會解除。'));else if(st.deepTrauma)o.push(tip('🩸','深度創傷（治療×0.33）','獲得治療量乘以0.33，向上取整。'));else if(st.trauma>0)o.push(tip('🩸',`創傷×${st.trauma}（治療×0.66）${st.traumaPending?'→下回合轉為深度創傷':''}`,'獲得治療量乘以0.66，向上取整；創傷達2層後於下回合開始轉為深度創傷。'));
-  if(!member)room.seats.forEach((_,m)=>{if(room.chars[m]==='dihui'&&dihuiMarkActive(room,room.st[m])&&room.st[m].markTarget===i){const n=Math.floor(((room.st[m].shunxing||0)+(room.st[m].nixing||0))/2);o.push(tip('🎯',`被地彗星標記：已確定的對手×${n}`,'你本回合手牌正受到地彗星標記效果影響。'))}});
+  if(!member)room.seats.forEach((_,m)=>{if(room.chars[m]==='dihui'&&dihuiMarkActive(room,room.st[m])&&room.st[m].markTarget===i){const n=dihuiOpponentStacks(room.st[m]);o.push(tip('🎯',`被地彗星標記：已確定的對手×${n}`,'你本回合手牌正受到地彗星標記效果影響。'))}});
   if(c==='shi_faust')o.push(tip('🏹',st.bow?'拉弓中（非紅心點數-70%）':'未拉弓','拉弓期間非紅心牌點數降低70%，回合結束累積矢；放矢依層數施加易損、虛弱。')+'　'+tip('➶',`矢×${st.arrow||0}`,`拉弓期間每回合結束累積${st.fastBow?4:1}層，最多4層。`)+(st.fastBow?tip('⚡','高速矢裝填（每回合矢+4）','永久使拉弓每回合獲得4層矢，上限仍為4層。'):'')+(st.rarrow>0?tip('🔴',`紅矢×${st.rarrow}（下一張♠×3／♣×5）`,'下一張黑桃或梅花牌分別獲得3倍或5倍點數，每次發動消耗1層。'):''));
   {const ex2=[],fx=st.fx||[],dmS=fx.filter(x=>x.k==='dm').reduce((a,x)=>a+x.n,0),rdS=fx.filter(x=>x.k==='rd').reduce((a,x)=>a+x.n,0)+(st.asura>0?.5:0);
     if(st.burn)ex2.push(tip('🔥',`炎傷×${st.burn}`,'回合結束時受到等同層數的傷害，之後層數減1。'));if(st.sealT>0)ex2.push(tip('🚫',`技能封鎖（剩${st.sealT}回合）`,'期間無法使用主動技能，被動效果也會被封鎖。'));if(shinActive(st))ex2.push(tip('🌀',st.musouShin?'無想神氣合一（永久）':`神氣合一（剩${st.shin}回合）`,`${st.musouShin?'造成傷害倍率1.8':'造成傷害增加50%'}，受到傷害減少50%，並強化軌跡戰技。`));
@@ -6202,8 +6203,9 @@ function beginRoundState(rm){if(valorantShopPending(rm)||mirrorPending(rm))retur
     }
     s.dihuiMarkedRound=rm.round;
     const target=rm.cfg.warden?1:pair.find(x=>x!==t);
-    if(target!==undefined&&target!==t&&rm.hp[target]>0&&rm.hands[target]?.length){
-      const stacks=Math.floor((fw+rv)/2),hand=(rm.hands[target]||[]).slice(),maxCards=Math.max(1,rm.cfg.hand||hand.length||1);
+    const stacks=dihuiOpponentStacks(s);
+    if(stacks>0&&target!==undefined&&target!==t&&rm.hp[target]>0&&rm.hands[target]?.length){
+      const hand=rm.hands[target].slice(),maxCards=Math.max(1,rm.cfg.hand||hand.length||1);
       const markN=Math.min(hand.length,Math.max(1,maxCards-stacks));
       for(let q=hand.length-1;q>0;q--){const j=Math.floor(Math.random()*(q+1));[hand[q],hand[j]]=[hand[j],hand[q]]}
       s.markedCards=hand.slice(0,markN);s.markTarget=target;
@@ -7169,7 +7171,7 @@ const fxStart=damage.length,combatStart=combat.length,n=nut[t];const finish=()=>
     });
   });
   rm.pair.forEach(i=>{if(rm.chars[i]!=='dihui')return;const target=st[i].markTarget;
-    if(!dihuiMarkActive(rm,st[i])||!rm.pair.includes(target)||!mv[target])return;
+    if(!dihuiMarkActive(rm0,rm0.st[i])||!rm.pair.includes(target)||!mv[target])return;
     const rageChangedCard=umbRageCard(rm.chars[target],st[target],submittedMv[target])!==submittedMv[target];
     const markedCards=rageChangedCard?rm0.st[i].markedCards:st[i].markedCards;
     if(!(markedCards||[]).includes(rageChangedCard?submittedMv[target]:mv[target])){
