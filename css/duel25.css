@@ -676,9 +676,66 @@ details.box > summary + div { padding: 0 21px 21px; }
 .c.marked::after{content:'🎯';position:absolute;right:2px;top:1px;font-size:12px;line-height:1;text-shadow:none;filter:none}
 .chip.marked{position:relative;outline:2px solid #e9a94d;background:#fff0cc!important;color:#472e0e!important}
 .chip.marked::after{content:'🎯';font-size:10px;margin-left:3px}
-.c.dihui-marked,.combat-shell .c.dihui-marked{position:relative;border-color:#9c62d8!important;outline:2px dashed #bb8cff;outline-offset:2px}
-.chip.dihui-marked{border-bottom:2px dashed #aa72ef}
-.chip.dihui-marked::before{content:'彗';margin-right:3px;padding:1px 3px;border-radius:3px;background:#60368a;color:#fff;font-size:10px}
+.combat-shell .c.dihui-marked,.c.dihui-marked{
+  box-shadow:inset 0 0 0 1px #6852dc85,0 0 5px #3b21af5c;
+}
+.combat-shell button.c.dihui-marked,.c.dihui-marked,
+.combat-shell .fighter-cards .chip.dihui-marked,.chip.dihui-marked,.hidden-card-back.dihui-marked{
+  position:relative;isolation:isolate;border-color:#7760dc;color:#f2efff;background:#201644;
+}
+.combat-shell .c.dihui-marked.r,.c.dihui-marked.r,
+.combat-shell .fighter-cards .chip.dihui-marked.r,.chip.dihui-marked.r{color:#ffb6ac}
+.dihui-marked-face,.c.dihui-marked :is(.card-corner,.card-pip,.card-visibility),.hidden-card-back.dihui-marked::after{z-index:1}
+.dihui-marked-face{position:relative}
+.c.dihui-marked :is(.card-corner,.card-pip){text-shadow:0 1px 3px #140b30}
+.combat-shell button.c.dihui-marked .card-visibility{color:#d8caf7}
+.dihui-afterimage-mark{
+  position:absolute;inset:0;border-radius:inherit;overflow:hidden;pointer-events:none;
+  background:
+    repeating-linear-gradient(to bottom,#4321a51c 0 1px,transparent 1px 4px),
+    linear-gradient(90deg,#25116e4a,#4825b738 47%,#36178f42);
+  --dihui-pixel-shadow:#24116ccf;
+  --dihui-pixel-indigo:#4624d9eb;
+  --dihui-pixel-light:#7356edee;
+  --dihui-pixel-glint:#c5b3fff2;
+  --dihui-pixel-thread:#4b28cc66;
+}
+.dihui-afterimage-mark::before,.dihui-afterimage-mark::after{
+  content:"";position:absolute;inset:0;background-repeat:no-repeat;
+  animation:dihuiAfterimageSplit 1600ms step-end infinite;
+}
+.dihui-afterimage-mark::before{
+  background-image:
+    linear-gradient(90deg,var(--dihui-pixel-shadow) 24%,var(--dihui-pixel-indigo) 24% 80%,transparent 80% 91%,var(--dihui-pixel-light) 91%),
+    linear-gradient(90deg,var(--dihui-pixel-indigo) 46%,transparent 46% 55%,var(--dihui-pixel-shadow) 55% 88%,var(--dihui-pixel-light) 88%),
+    linear-gradient(90deg,var(--dihui-pixel-light) 32%,var(--dihui-pixel-shadow) 32% 74%,var(--dihui-pixel-indigo) 74%),
+    linear-gradient(90deg,var(--dihui-pixel-shadow) 15%,var(--dihui-pixel-indigo) 15% 68%,transparent 68% 83%,var(--dihui-pixel-light) 83% 95%,var(--dihui-pixel-indigo) 95%),
+    linear-gradient(90deg,var(--dihui-pixel-thread) 54%,transparent 54% 71%,var(--dihui-pixel-thread) 71%),
+    linear-gradient(90deg,var(--dihui-pixel-thread) 23%,transparent 23% 39%,var(--dihui-pixel-thread) 39%);
+  background-size:76% max(1px,3%),68% max(1px,3%),59% max(1px,2%),91% max(1px,4%),87% 1px,94% 1px;
+  background-position:4% 8%,100% 32%,0% 60%,64% 90%,9% 25%,96% 77%;
+}
+.dihui-afterimage-mark::after{
+  background-image:
+    linear-gradient(90deg,var(--dihui-pixel-indigo) 19%,transparent 19% 34%,var(--dihui-pixel-light) 34% 71%,var(--dihui-pixel-glint) 71% 89%,var(--dihui-pixel-shadow) 89%),
+    linear-gradient(90deg,var(--dihui-pixel-shadow) 12%,var(--dihui-pixel-light) 12% 29%,transparent 29% 42%,var(--dihui-pixel-indigo) 42%),
+    linear-gradient(90deg,var(--dihui-pixel-indigo) 33%,var(--dihui-pixel-glint) 33% 49%,var(--dihui-pixel-light) 49% 71%,transparent 71% 80%,var(--dihui-pixel-shadow) 80%),
+    linear-gradient(90deg,var(--dihui-pixel-light) 17%,transparent 17% 39%,var(--dihui-pixel-shadow) 39% 63%,var(--dihui-pixel-indigo) 63%),
+    linear-gradient(90deg,var(--dihui-pixel-thread) 14%,transparent 14% 24%,var(--dihui-pixel-thread) 24% 88%,transparent 88% 94%,var(--dihui-pixel-thread) 94%),
+    linear-gradient(90deg,var(--dihui-pixel-thread) 71%,transparent 71% 87%,var(--dihui-pixel-thread) 87%);
+  background-size:57% max(1px,2%),93% max(1px,3%),73% max(1px,2%),66% max(1px,2%),94% 1px,83% 1px;
+  background-position:83% 19%,17% 46%,100% 71%,0% 98%,88% 52%,5% 84%;
+  animation-delay:-640ms;animation-direction:reverse;
+}
+@keyframes dihuiAfterimageSplit{
+  0%,100%{transform:translate(-3%,0);opacity:.85}
+  15%,66%{transform:translate(11%,-3%);opacity:1}
+  27%,75%{transform:translate(-12%,2%);opacity:.72}
+  43%,90%{transform:translate(3%,1%);opacity:.9}
+}
+@media (prefers-reduced-motion:reduce){
+  .dihui-afterimage-mark::before,.dihui-afterimage-mark::after{animation:none}
+}
 
 /* 3v3 角色選角：大圖卡與清楚的隊伍摘要 */
 .draft-box{padding:clamp(14px,2.2vw,26px)}
