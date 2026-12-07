@@ -1223,7 +1223,7 @@ CHARS.card_ish={n:'以實瑪利',t:'定事務所',f:'bus',img:'card_ish',sfx:'ca
     {id:2,name:'雙色',type:'輔助型',desc:'每回合額外隨機一種與原組札不同的花色，兩種花色皆可獲得光；立即套用本回合',
       instantFx:(r,i,o)=>{r.st[i].dualColor=1;rollIshExtra(r.st[i],r.round);return `獲得永久被動【雙色】！本回合額外組札為${SU[r.st[i].ishExtra]}，之後每回合重新隨機！`;}}
   ]};
-CHARS.yisang={n:'李箱',t:'',f:'bus',img:'yisang',sfx:'yisang',d:'【Limbus陣營】被動【鏡世界觀測】：全局第3、6、9…回合出牌前，從4個不同的隨機場地事件中選擇1個，作為額外事件發動，與一般場地並存；李箱存活即可觸發，包含後備及旁觀，房主關閉一般場地事件也可使用。選擇期間所有玩家不可行動，倒數暫停；沉默或李箱技能封鎖時不觸發。25絕技：【強制平等】（全場所有存活角色含後備，血量設為發動時李箱的血量，可超過各自生命上限；再對全體存活敵人含後備造成基礎3點傷害）、【鏡子技術】（永久將被動改為鏡世界搜索，每三回合從完整可用事件清單自選）。',
+CHARS.yisang={n:'李箱',t:'',f:'bus',img:'yisang',sfx:'yisang',d:'【Limbus陣營】被動【鏡世界觀測】：全局第3、6、9…回合出牌前，從4個不同的隨機場地事件中選擇1個，作為額外事件發動，與一般場地並存；李箱必須存活且在場上才能觸發，旁觀回合也可使用，房主關閉一般場地事件也可使用。選擇期間所有玩家不可行動，倒數暫停；沉默或李箱技能封鎖時不觸發。25絕技：【強制平等】（全場所有存活角色含後備，血量設為發動時李箱的血量，可超過各自生命上限；再對全體存活敵人含後備造成基礎3點傷害）、【鏡子技術】（永久將被動改為鏡世界搜索，每三回合從完整可用事件清單自選）。',
   d25Skills:[
     {id:1,name:'強制平等',type:'進攻型',desc:'全場所有存活角色（含友軍及後備）血量設為李箱目前血量，允許超過生命上限；再對所有存活敵人含後備造成基礎3點傷害',
       instantFx:(r,i,o)=>{const target=r.hp[i],members=environmentMembers(r);members.forEach(m=>{recordHpLoss(m.c,m.st,m.hp,target);m.st.mirrorHp=1;setEnvironmentHp(r,m,target)});syncEnvironmentTeam(r);const next=resolve(r,{},null,null,null,{yisangUltimate:i}),result=next.instantResult;delete next.instantResult;Object.assign(r,next);return {...result,log:[`【強制平等】全場${members.length}名存活角色血量設為${target}，不改生命上限、不復活倒下角色。`,...result.log]};}},
@@ -4414,7 +4414,7 @@ function stTxt(i,member){if(!room.st)return'';if(envSilent(room)&&!member)return
   if(c==='lucio')o.push(tip('📚',`教材${st.lucioLesson||0}${st.lucioHeart?'（無上限）':'/3'}`,`有教材時，基礎點數不足5的牌轉為${st.lucioHeart?8:5}+教材層數；轉換後可拼點。`)+tip('⚔️',`搖搖欲墜的姿勢・強壯${st.lucioStrong||0}`, '雙方出黑牌且盧西奧點數至少5時拼點；拼點+目標原有高潮，當回合強壯為原有高潮÷2向上取整；本次新增不計加成。')+(st.lucioDespair?tip('🤝','絕望的決鬥','友軍含後備有瓦倫希娜：初始生命及上限×0.8、教材1、自己上場3回合的虛弱1；真正倒下後友軍瓦倫希娜獲得心-不光彩。'):''));
   if(st.duelClimax>0)o.push(tip('🔥',`決鬥高潮${st.duelClimax}/6`,'永久保留於此角色，換人不消失；盧西奧對你拼點時獲得點數與當回合強壯，解鹿對你造成4×此層數的基礎傷害。'));
   if(c==='val'&&st.valDishonor)o.push(tip('💔','心-不光彩','友軍盧西奧真正倒下後獲得的永久被動：強壯1。'));
-  if(c==='yisang')o.push(tip('🪞',st.mirrorSearch?'鏡世界搜索':'鏡世界觀測',`每三個全局回合出牌前${st.mirrorSearch?'從完整可用事件清單自選':'從4個不同的隨機場地事件中選1個'}；存活的後備及旁觀李箱也會觸發，選擇期間全員停止行動與倒數。`));
+  if(c==='yisang')o.push(tip('🪞',st.mirrorSearch?'鏡世界搜索':'鏡世界觀測',`每三個全局回合出牌前${st.mirrorSearch?'從完整可用事件清單自選':'從4個不同的隨機場地事件中選1個'}；李箱存活且在場上時才能觸發，旁觀回合也可使用，選擇期間全員停止行動與倒數。`));
   if(st.mirrorHp&&hp>characterMaxHp(room,i,c,st))o.push(tip('🪞','強制平等・超額生命','目前血量可超過生命上限；超額生命保留至受到傷害，普通治療不增加或削減超額生命。'));
   if(c==='leo'&&room.team)o.push(tip('👥',`存活分身×${room.team[i].filter((m,k)=>m.c==='leoc'&&(k===room.act[i]?room.hp[i]>0:!m.dead&&m.hp>0)).length}`,'分身各有5點生命，不具劍帝被動；可換上作戰。'));
   if(st.laDemande)o.push(tip('🔥','la demande（永久）','自身出戰且存活時，每回合結束對目前對戰的敵方角色追加基礎3點單方面追擊；並隨機附加1層虛弱或易損，每層各自持續3回合。'));
@@ -6154,7 +6154,7 @@ function testEnvironment(){if(!canTestEnvironment(room))return;
 const mirrorPending=(r=room)=>!!(r&&r.status==='playing'&&r.mirrorChoice&&r.mirrorChoice.round===r.round);
 const mirrorEventPool=r=>Object.keys(ENV_EVENTS).filter(id=>environmentEligible(r,id));
 function prepareMirror(r){if(r.cfg.warden||r.cfg.training&&trainingUltimateStage(r))return r;if(envSilent(r)||r.mirrorRound===r.round||(r.round-(r.roundBase||1)+1)%3!==0)return r;
-  const member=environmentMembers(r).find(m=>m.c==='yisang'&&!(m.st.sealT>0));if(!member)return r;
+  const member=environmentMembers(r).find(m=>m.k<0&&m.c==='yisang'&&!(m.st.sealT>0));if(!member)return r;
   const pool=mirrorEventPool(r),search=!!member.st.mirrorSearch,guided=trainingRoom(r);
   const options=guided?['quake','peace','mirrorResonance','assassin'].filter(id=>pool.includes(id)):search?pool:[];
   if(!search&&!guided){const left=[...pool];while(options.length<4&&left.length){const id=pickEnvironment(left);options.push(id);left.splice(left.indexOf(id),1)}}
