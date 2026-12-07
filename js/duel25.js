@@ -1507,14 +1507,14 @@ const characterPickSummary=c=>battleCharacterProfiles.get(c)?.summary||CHARS[c]?
 const CHARACTER_DIFFICULTY_SCORES={
   nut:[1,1,1],wood:[1,2,1],sunflower:[1,2,2],
   umb:[1,1,2],yoshi:[1,2,2],ailan:[2,1,2],verg:[2,1,2],
-  sad:[2,1,3],bamboo:[1,2,3],firefu:[2,2,2],lkd:[2,2,2],fsfu:[2,2,2],
-  fslu:[2,2,2],lei:[2,2,2],heathcliff:[2,2,3],tkt:[2,2,3],
+  sad:[2,1,3],bamboo:[1,2,3],firefu:[2,2,2],lkd:[1,2,2],fsfu:[2,1,2],
+  fslu:[1,2,2],lei:[2,1,2],heathcliff:[2,2,3],tkt:[2,1,2],
   card_ish:[2,2,3],yisang:[1,3,3],estelle:[2,3,2],rien:[2,3,3],
-  ring:[3,2,3],kira:[3,2,3],sinclair:[3,2,3],lucio:[2,3,3],
-  albina:[3,3,3],mat:[3,3,3],shi_faust:[3,3,3],spider:[3,3,3],
+  ring:[3,2,3],kira:[2,1,2],sinclair:[3,2,3],lucio:[2,3,3],
+  albina:[3,2,3],mat:[2,1,2],shi_faust:[2,3,3],spider:[3,2,3],
   dihui:[3,3,3],rufo:[3,3,3],rean:[3,3,3],san:[2,3,4],drunk:[3,3,4],
-  leo:[4,3,4],xichn:[4,3,4],ren:[3,4,4],
-  val:[4,4,4],sora:[4,4,4],teaflower:[4,4,4],jia_qiu:[4,4,4],moses:[4,4,4],iso:[4,4,4],
+  leo:[4,3,4],xichn:[3,2,3],ren:[3,4,4],
+  val:[3,4,3],sora:[3,3,4],teaflower:[4,4,4],jia_qiu:[4,4,4],moses:[3,3,4],iso:[4,4,4],
   leoc:[2,3,2],zilu:[2,3,3],warden:[4,4,4]
 };
 const CHARACTER_DIFFICULTY_LEVELS=[
