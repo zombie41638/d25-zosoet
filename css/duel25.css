@@ -982,6 +982,72 @@ details.box > summary + div { padding: 0 21px 21px; }
 /* 25絕技：共通柔和氣場與金色粒子向外擴散；重繪時接續動畫進度。 */
 /* 傷害數字獨立於重繪的戰場，連擊依序浮出。 */
 #damageFxLayer{position:fixed;inset:0;z-index:1200;pointer-events:none;overflow:hidden}
+.val-tie-flash{
+  position:absolute;max-width:calc(100vw - 20px);padding:.26em .75em .34em;
+  color:#fff3ce;background:linear-gradient(90deg,transparent,#34212aee 20%,#34212aee 80%,transparent);
+  white-space:nowrap;text-align:center;letter-spacing:.15em;
+  font:800 clamp(17px,2.8vw,34px)/1.2 "Noto Serif TC","PMingLiU",serif;
+  text-shadow:0 1px 3px #000,0 0 10px #f5bc7f86;
+  animation:valTieFlash var(--val-tie-duration) ease-out both;
+}
+.val-tie-flash::before,.val-tie-flash::after{
+  content:"";position:absolute;inset-inline:0;height:1px;
+  background:linear-gradient(90deg,transparent,#eeb773 23%,#fff2c7 60%,transparent);
+  box-shadow:0 0 8px #eca96b70;
+}
+.val-tie-flash::before{top:0}.val-tie-flash::after{bottom:0}
+@keyframes valTieFlash{
+  0%{opacity:0;transform:translate(-67%,-50%) scale(.92)}
+  17%{opacity:1;transform:translate(-50%,-50%) scale(1)}
+  66%{opacity:1;transform:translate(-47%,-50%) scale(1)}
+  100%{opacity:0;transform:translate(-35%,-50%) scale(1.02)}
+}
+@media(prefers-reduced-motion:reduce){
+  .val-tie-flash{animation-name:valTieFade}
+  @keyframes valTieFade{0%,100%{opacity:0;transform:translate(-50%,-50%)}17%,66%{opacity:1;transform:translate(-50%,-50%)}}
+}
+.val-dodge-effect{
+  position:absolute;width:0;height:0;pointer-events:none;
+  animation:valDodgeRise var(--val-dodge-duration) ease-out var(--val-dodge-delay) both;
+}
+.val-dodge-effect::before{
+  content:"";position:absolute;left:-3px;top:0;width:6px;height:48px;
+  background:linear-gradient(#fff4cc 0%,#d5ab623b 52%,transparent 100%);
+  filter:blur(2px);transform:translateY(12px);
+  animation:valDodgeTrail var(--val-dodge-duration) ease-out var(--val-dodge-delay) both;
+}
+.val-dodge-card{
+  position:absolute;left:0;top:0;width:clamp(30px,4vw,44px);aspect-ratio:5/7;
+  transform:translate(-50%,-50%) rotate(-12deg);
+  overflow:hidden;border:1px solid #fff6d7;border-radius:5px;
+  background:linear-gradient(150deg,#fff9e8,#e7d8b7 75%,#f7e5b6);
+  box-shadow:0 0 0 1px #b18a47,0 0 14px #ffe5a9b3,0 4px 8px #1119;
+  color:#8e252f;font:700 clamp(15px,1.8vw,20px)/1 Georgia,serif;
+}
+.val-dodge-card b{position:absolute;top:4px;left:4px;font:inherit}
+.val-dodge-card span{position:absolute;inset:0;display:grid;place-items:center;font-size:1.6em}
+.val-dodge-card::after{
+  content:"";position:absolute;inset:-40%;pointer-events:none;
+  background:linear-gradient(120deg,transparent 37%,#fffef1 50%,transparent 63%);
+  animation:valDodgeGlint var(--val-dodge-duration) ease-out var(--val-dodge-delay) both;
+}
+.val-dodge-effect.compact .val-dodge-card{width:26px;font-size:13px}
+@keyframes valDodgeRise{
+  0%{opacity:0;transform:translateY(0) scale(.65)}
+  18%{opacity:1;transform:translateY(calc(var(--val-rise) * -.23)) scale(1)}
+  54%{opacity:1;transform:translateY(calc(var(--val-rise) * -.66)) scale(.97)}
+  100%{opacity:0;transform:translateY(calc(-1 * var(--val-rise))) scale(.87)}
+}
+@keyframes valDodgeTrail{0%,100%{opacity:0}25%,56%{opacity:.9}}
+@keyframes valDodgeGlint{0%,20%{transform:translateX(-100%)}70%,100%{transform:translateX(100%)}}
+@media(prefers-reduced-motion:reduce){
+  .val-dodge-effect{animation-name:valDodgeFade}
+  .val-dodge-card::after,.val-dodge-effect::before{display:none}
+  @keyframes valDodgeFade{
+    0%,100%{opacity:0;transform:translateY(calc(var(--val-rise) * -.5))}
+    18%,72%{opacity:1;transform:translateY(calc(var(--val-rise) * -.5))}
+  }
+}
 .damage-pop{position:absolute;opacity:0;color:#ff806e;font:900 clamp(28px,3vw,44px)/1 system-ui,sans-serif;font-variant-numeric:tabular-nums;letter-spacing:-.04em;text-align:center;text-shadow:0 2px 0 #451711,0 3px 7px #000,0 0 14px #000;animation:damageFloat 1.1s cubic-bezier(.16,.7,.3,1) both;will-change:transform,opacity}
 .damage-pop.shield{color:#8fe0ff;text-shadow:0 2px 0 #143951,0 3px 7px #000,0 0 14px #000}
 .damage-pop small{display:block;margin-top:4px;font-size:11px;letter-spacing:.08em;font-weight:700}

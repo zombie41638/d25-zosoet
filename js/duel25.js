@@ -2470,13 +2470,19 @@ function playFirefuSkillSound(){
 }
 let configuredEffectSequence=0;
 function scheduleCombatFx(events,chars=room?.chars,quiet=false,state=room){
-  const counts={},returns={},out=[],executions=new Set(),matTimings=new Map();
+  const counts={},returns={},out=[],executions=new Set(),matTimings=new Map(),valTieSources=new Set();
   let matDelay=0;
   for(const e of events||[]){
+    if(e.kind==='valTie'){
+      valTieSources.add(e.source);
+      out.push({...e,fx:e.kind,delay:0});
+      continue;
+    }
+    const lead=valTieSources.has(e.source)?VAL_TIE_LEAD_MS:0;
     if(e.kind==='configuredEffect'){
       const profile=combatProfile(e,state);
       if(!quiet&&profile&&(profile.art||profile.motion==='keyframes'||profile.push!==100)){
-        out.push({...e,sceneId:e.sceneId??`configured-effect:${++configuredEffectSequence}`,profile,fx:'matScene',delay:(e.delay??0)+profile.artAt});
+        out.push({...e,sceneId:e.sceneId??`configured-effect:${++configuredEffectSequence}`,profile,fx:'matScene',delay:(e.delay??0)+profile.artAt+lead});
       }
       continue;
     }
@@ -2484,6 +2490,7 @@ function scheduleCombatFx(events,chars=room?.chars,quiet=false,state=room){
       if(!quiet)out.push({...e,fx:e.kind,delay:0});
       continue;
     }
+    if(e.kind==='valDodge'){out.push({...e,fx:e.kind,delay:140});continue}
     if(e.kind==='ringClosing'){
       if(!quiet)out.push({...e,fx:e.kind,delay:0});
       continue;
@@ -2523,11 +2530,14 @@ function scheduleCombatFx(events,chars=room?.chars,quiet=false,state=room){
     const key=e.seat+':'+e.member,nail=!!(state?.cfg.warden&&chars?.[e.source]==='warden'&&e.kind!=='block'&&e.amount>0),previous=out.at(-1);
     // 同一次命中的扣盾與溢出損血共用一根釘子，保留兩筆傷害浮字。
     if(nail&&previous?.fx==='wardenNail'&&previous.source===e.source&&previous.seat===e.seat&&previous.member===e.member&&previous.attackKind===e.attackKind&&previous.shield&&!e.shield&&Number.isInteger(e.damageIndex)&&e.damageIndex===previous.damageIndex+1){out.push({...e,delay:previous.delay,fx:'wardenNail',nailPart:true});continue}
-    const n=counts[key]||0;counts[key]=n+1;const delay=Math.max(Math.min(880,n*110),e.kind==='counter'?(returns[e.source+':'+e.seat]||0):0);if(e.kind==='block')returns[e.seat+':'+e.source]=delay+300;
+    const n=counts[key]||0;counts[key]=n+1;const delay=Math.max(lead+Math.min(880,n*110),e.kind==='counter'?(returns[e.source+':'+e.seat]||0):0);if(e.kind==='block')returns[e.seat+':'+e.source]=delay+300;
     out.push({...e,delay,...(nail?{fx:'wardenNail'}:{})});
   }
   return out;
 }
+const VAL_DODGE_CARD_MS=820;
+const VAL_TIE_LEAD_MS=620,VAL_TIE_FLASH_MS=770;
+const VAL_TIE_TITLE='加速的未來';
 const WARDEN_EXECUTION={igniteMs:650,fadeMs:500};
 const WARDEN_BEAM={travelMs:360,fadeMs:420};
 const wardenExecutionStep=count=>Math.max(16,Math.min(80,Math.floor(2400/Math.max(1,count||1))));
@@ -2544,6 +2554,33 @@ function syncCombatRecoil(){const now=Date.now();combatFx.recoils=combatFx.recoi
   });
   const quake=combatFx.recoils.find(e=>e.nail&&now<e.at+180),shell=quake&&document.getElementById('app').querySelector?.('.warden-shell');
   if(shell?.animate){const seen=shell._wardenQuakes||(shell._wardenQuakes=new Set());if(!seen.has(quake.at)){seen.add(quake.at);const elapsed=now-quake.at,animation=shell.animate([{translate:'0px 0px'},{translate:'2px 1px',offset:.2},{translate:'-2px -1px',offset:.4},{translate:'1px -1px',offset:.6},{translate:'-1px 0px',offset:.8},{translate:'0px 0px'}],{duration:180,delay:Math.max(0,-elapsed),easing:'ease-out'});if(elapsed>0)animation.currentTime=elapsed}}
+}
+function flushValDodgeCard(event,layer,target,rect){
+  const compact=!target.classList.contains('art-wrap');
+  const portrait=compact?null:matFighterArt(target,false,true);
+  const x=portrait?portrait.x+((portrait.body?.x??.5)-.5)*portrait.width:rect.left+rect.width*.5;
+  const y=portrait?portrait.y+portrait.height*.29:rect.top+rect.height*.75;
+  const rise=compact?56:Math.min(190,(portrait?.height??rect.height)*.64);
+  const effect=document.createElement('div');
+  effect.className='val-dodge-effect'+(compact?' compact':'');
+  effect.style.cssText=`left:${x}px;top:${y}px;--val-rise:${rise}px;--val-dodge-duration:${VAL_DODGE_CARD_MS}ms;--val-dodge-delay:${event.delay}ms`;
+  const card=document.createElement('div');
+  card.className='val-dodge-card';
+  const rank=document.createElement('b'),suit=document.createElement('span');
+  rank.textContent=NM(+event.card.slice(1));
+  suit.textContent=SU.D;
+  card.append(rank,suit);
+  effect.appendChild(card);
+  layer.appendChild(effect);
+  setTimeout(()=>effect.remove(),event.delay+VAL_DODGE_CARD_MS);
+}
+function flushValTie(event,layer,rect){
+  const label=document.createElement('div');
+  label.className='val-tie-flash';
+  label.textContent=VAL_TIE_TITLE;
+  label.style.cssText=`left:${rect.left+rect.width*.5}px;top:${rect.top+rect.height*.37}px;--val-tie-duration:${VAL_TIE_FLASH_MS}ms`;
+  layer.appendChild(label);
+  setTimeout(()=>label.remove(),VAL_TIE_FLASH_MS);
 }
 function flushCombatFx(){
   syncFirefuFlightArt();
@@ -2570,6 +2607,8 @@ function flushCombatFx(){
     if(e.fx!=='firefuFlight'&&(!rect?.width||!rect.height||rect.bottom<0||rect.top>innerHeight))return;
     if(!layer){layer=document.createElement('div');layer.id='combatFxLayer';layer.setAttribute('aria-hidden','true');document.body.appendChild(layer)}
     if(e.fx==='firefuFlight'){flushFirefuFlight(e,layer,source,target);return}
+    if(e.fx==='valDodge'){flushValDodgeCard(e,layer,target,rect);return}
+    if(e.fx==='valTie'){flushValTie(e,layer,rect);return}
     if(e.fx==='wardenBeam'){if(!e.executionPart)flushWardenBeam(e,layer,rect,sr,quiet);return}
     if(e.fx==='wardenExecution'){if(!e.executionPart)flushWardenExecution(e,layer,rect,target,quiet);return}
     if(e.fx==='wardenNail'){if(!e.nailPart)flushWardenNail(e,layer,rect,target,quiet);return}
@@ -4914,6 +4953,8 @@ function combatPlaybackDuration(result,state){
     if(event.fx==='matHit')return combatImpactDelay(event);
     if(event.fx==='rienReplica')return RIEN_REPLICA_ATTACK_MS+RIEN_REPLICA_ART_MS+950;
     if(event.fx==='ringClosing')return RING_CLOSING_SCENE.duration+950;
+    if(event.fx==='valDodge')return event.delay+VAL_DODGE_CARD_MS;
+    if(event.fx==='valTie')return event.delay+VAL_TIE_FLASH_MS;
     if(event.fx==='firefuFlight')return FIREFU_FLIGHT.end+FIREFU_FLIGHT.loadGrace;
     if(event.fx==='fsfuSnipe')return 2750+750;
     if(event.fx==='fsluUltimate')return FSLU_ULTIMATE.duration+750;
@@ -5020,6 +5061,12 @@ function playFx(L){
     });
   }
   startWardenBeamCues(combat,L);holdWardenNailHp(combat);
+  const valTies=new Set(combat.filter(e=>e.fx==='valTie').map(e=>e.source));
+  const valTieHits=combat.filter(e=>valTies.has(e.source)&&e.amount>0&&!e.shield&&(!room.team||room.act[e.seat]===e.member));
+  for(const hit of valTieHits){
+    const hp=hpAnim[hit.seat];
+    if(hp?.c===room.chars[hit.seat])hp.waitUntil=Math.max(hp.waitUntil||0,Date.now()+combatDamageDelay(hit));
+  }
   combatFx.pending.push(...combat);healingFx.pending.push(...healing);
   const strikeAt=Date.now()+FIREFU_FLIGHT.impact;
   if(!quiet)for(const hit of L.damage||[]){
@@ -5033,7 +5080,11 @@ function playFx(L){
     if(soundOverrides.attacks.has(i)||soundOverrides.skills.has(i))return;
     const k=(L.chars&&L.chars[i])||(room.chars&&room.chars[i]);
     if(i===1&&room?.cfg.warden&&combat.some(e=>e.attackKind==='wardenExecution')||cues.some(e=>e.seat===i&&(e.replaceAttack||k==='sad'&&e.file!==sadSoundFile(2))))return;
-    attackSfx(k||'default',L.weapons?L.weapons[i]:room.st?.[i]?.gun,L.firefuSounds?.[i]);
+    const audio=()=>attackSfx(k||'default',L.weapons?L.weapons[i]:room.st?.[i]?.gun,L.firefuSounds?.[i]);
+    if(valTies.has(i)){
+      const activeCode=code,roundBase=room?.roundBase;
+      setTimeout(()=>{if(code===activeCode&&room?.roundBase===roundBase)audio()},VAL_TIE_LEAD_MS);
+    }else audio();
   });
   cues.forEach(e=>{
     if(soundOverrides.skills.has(e.seat)&&!formSoundFiles.has(e.file))return;
@@ -6524,6 +6575,7 @@ function resolveBattle(rm0,mv,gs,sk,swaps,extra){if(wardenEndingPending(rm0))ret
     if(!best||+best.card.slice(1)<blackRank)return false;
     if(best.id)(valDodgeSun[i]||(valDodgeSun[i]=[])).push(best.id);else(valDodgeCards[i]||(valDodgeCards[i]=[])).push(best.card);
     valEvasions[key]=best;s0.eye-=2;if(member===undefined)valDodged[i]=(valDodged[i]||0)+1;
+    combat.push({kind:'valDodge',seat:i,member:member??rm.act?.[i]??-1,card:best.card});
     log.push(`${name} 以預知眼消耗2層及${cs(best.card)}（原始點數${+best.card.slice(1)} ≥ ${blackRank}），閃避這次黑牌傷害；本回合持續以該方塊判定閃避（預知眼剩${s0.eye}層）`);
     if(!s0.eye&&!s0.xinVal){s0.heat=3;log.push(`${name} 預知眼耗盡，進入過熱（3場戰鬥：傷害-2）`)}
     return true;
@@ -7268,7 +7320,13 @@ const fxStart=damage.length,combatStart=combat.length,n=nut[t];const finish=()=>
     // 先保存舊層數，再施加高潮；本次新增不影響拼點或本回合強壯。
     L.forEach(p=>bonus[p.i]=st[p.o].duelClimax||0);
     L.forEach(p=>{st[p.o].duelClimax=Math.min(6,(st[p.o].duelClimax||0)+1);log.push(`${nm(p.i)} 觸發拼點，${nm(p.o)} 決鬥高潮+1（${st[p.o].duelClimax}/6；本次拼點加成使用原有${bonus[p.i]}層）`)});
-    const score=p=>p.r+(bonus[p.i]||0),win=score(starter)>=score(q)?starter:q,lose=win===starter?q:starter;lose.v=true;
+    const score=p=>p.r+(bonus[p.i]||0),starterScore=score(starter),opponentScore=score(q);
+    const win=starterScore>=opponentScore?starter:q,lose=win===starter?q:starter;lose.v=true;
+    if(win===V&&starterScore===opponentScore){
+      const member=rm.act?.[V.i]??-1;
+      combat.push({kind:'valTie',source:V.i,sourceMember:member,seat:V.i,member});
+      log.push(`${nm(V.i)} 發動【${VAL_TIE_TITLE}】，同點拼點判定為瓦倫希娜獲勝。`);
+    }
     log.push(`⚔ ${V?'預知眼':'搖搖欲墜的姿勢'}拼點：${nm(starter.i)} ${starter.r}+${bonus[starter.i]||0}=${score(starter)} vs ${nm(q.i)} ${q.r}+${bonus[q.i]||0}=${score(q)} → ${nm(win.i)} 獲勝，${nm(lose.i)} 的攻擊無效`);
     if(win===V){V.winClash=true;addSan(V.i,15);st[V.i].eye--;st[V.i].sw=(st[V.i].sw||0)+1;log.push(`${nm(V.i)} 拼點成功：預知眼-1，獲得巴勒莫劍術（點數+${st[V.i].sw}）`)}
     if(L.includes(win)){win.winClash=true;addSan(win.i,15);if(st[win.o].duelClimax>0){addLucioLesson(st[win.i]);log.push(`${nm(win.i)} 拼點勝利，獲得教材（${st[win.i].lucioLesson}${st[win.i].lucioHeart?'，無上限':'/3'}）`)}}
