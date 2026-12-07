@@ -53,7 +53,7 @@ const TRAINING_DRILLS={
   ],
   lei:[['打完虎標彈並換彈','開場會配給虎標彈。用出牌介面選擇耗彈量，普通彈用盡後再一次消耗5枚猛虎標彈。','S8','H4',{result:'發動特殊攻擊【快刀亂麻】'}]],
   dihui:[
-    ['累積順行－憐憫','打出紅牌，累積順行。','H4','S6',{goal:'shunxing'}],
+    ['累積順行－憐憫','對手的手牌每回合會自動被標記。打出紅牌，累積順行。','H4','S6',{goal:'shunxing'}],
     ['啟用順行並累積逆行','選擇啟用順行，再打出黑牌累積逆行。','S7','H4',{goal:'dihuiForward'}],
     ['啟用逆行與殘像追擊','選擇啟用逆行。對手用未標記的牌後，再打出黑牌觀察殘像追擊。','S6','H5',{rounds:2,goal:'dihuiAfterimage'}]
   ],
@@ -345,11 +345,15 @@ function stageTrainingRound(r){
     }
   }
   if(trainingPractice.id==='dihui'&&next.st[player].markTarget===opponent){
-    const state=next.st[player],marks=state.markedCards;
+    const state=next.st[player],hand=next.hands[opponent];
+    let marks=state.markedCards.map(c=>hand[r.hands[opponent].indexOf(c)]??c);
     // 用可預期的一張未標記牌呈現殘像糾纏，保留正常的標記張數。
-    if(marks.length<next.hands[opponent].length&&marks.includes(pair[1])){
-      const unmarked=next.hands[opponent].find(c=>!marks.includes(c));
-      const st={...state,markedCards:marks.map(c=>c===pair[1]?unmarked:c)};
+    if(marks.length<hand.length&&marks.includes(pair[1])){
+      const unmarked=hand.find(c=>!marks.includes(c));
+      marks=marks.map(c=>c===pair[1]?unmarked:c);
+    }
+    if(marks.some((c,k)=>c!==state.markedCards[k])){
+      const st={...state,markedCards:marks};
       next.st=next.st.map((s,i)=>i===player?st:s);
       next.team=next.team.map((members,i)=>i===player?members.map((m,k)=>k===next.act[i]?{...m,st:{...st}}:m):members);
     }
