@@ -334,7 +334,7 @@ function playAlbinaImmersion(){
   db.doc(`rooms/${code}/moves/s${room.round}_${i}`).set({s:1,albinaImmersion:target});
 }
 CHARS.albina={n:'阿爾比娜',t:'環指子輩・環指人體派學徒',f:'bus',d25Bgm:'ring',
-  d:'【活體材料】每次對敵方造成傷害或以牌命中（即使傷害為0），使該目標最大生命減少1，取得1層材料。成功斷補改為減少3並取得3層。最大生命最低1，材料上限6，每3層給予1強壯。【保護與抑制用甲冑】開場〔鐵處女〕提供守護5與虛弱5。材料首次達5層時永久解除甲冑並獲得〔作品名-法西婭〕與〔創作沉浸〕。法西婭讓黑桃也能斷補。【創作沉浸】每隔2回合可消耗1層材料，使存活的環指人體派友軍（含後備）材料上限＋2、材料＋1；對自身改為上限＋3、材料＋2。【以人體奏響的旋律】同隊卡利斯托可互收溢出材料。若隊友能活著承受致死一擊，便可轉移給隊友，含後備。追傷由原目標承受。',
+  d:'【活體材料】每次對敵方造成傷害或以牌命中（即使傷害為0），使該目標最大生命減少1，取得1層材料。成功斷補改為減少3並取得3層。最大生命最低1，材料上限6，每3層給予1強壯。【保護與抑制用甲冑】開場〔鐵處女〕提供強壯3與守護3。材料首次達5層時永久解除甲冑並獲得〔作品名-法西婭〕與〔創作沉浸〕。法西婭讓黑桃也能斷補。【創作沉浸】每隔2回合可消耗1層材料，使存活的環指人體派友軍（含後備）材料上限＋2、材料＋1；對自身改為上限＋3、材料＋2。【以人體奏響的旋律】同隊卡利斯托可互收溢出材料。若隊友能活著承受致死一擊，便可轉移給隊友，含後備。追傷由原目標承受。',
   d25Skills:[
     {id:1,name:ALBINA_RELEASE,type:'輔助型',desc:'對目前對手使用。對手最大生命×0.33，自身最大生命×1.33，不獲得活體材料。',can:(r,i)=>albinaOpponent(r,i)!==undefined,instantFx:albinaRelease},
     {id:2,name:ALBINA_INSPIRATION,type:'輔助型',desc:'目前對手獲得等同已扣除最大生命的永久易損。',can:(r,i)=>albinaOpponent(r,i)!==undefined,instantFx:albinaInspiration}
@@ -4477,7 +4477,7 @@ function stTxt(i,member){if(!room.st)return'';if(envSilent(room)&&!member)return
     if(ringMelodyPartners(room,i,c).length)o.push(tip('♫',ringMelodyName,'與搭檔互收溢出材料。若搭檔能存活，可替彼此承受致死傷害，含後備。追傷由原目標承受。'));
   }
   if(c==='albina'){
-    if(!albinaFascia(st))o.push(tip('🛡','鐵處女','守護5、虛弱5。材料首次達5層後永久解除。'));
+    if(!albinaFascia(st))o.push(tip('🛡','鐵處女','強壯3、守護3。材料首次達5層後永久解除。'));
     else{
       o.push(tip('✦','作品名-法西婭','黑桃也能斷補。斷補成功使目標最大生命減少3，獲得3層活體材料。'));
       const left=Math.max(0,(st.albinaImmersionReady||0)-room.round);
@@ -6303,7 +6303,7 @@ function calcBuffs(c,s0){const o={strong:0,weak:0,vuln:0,guard:0};if(!s0)return 
   if(c==='kira')o.strong+=Math.min(2,s0.kiraHeat||0);
   if(c==='xichn'){const a=xichnStages(s0),power=a[0]-3,def=a[2]-3;o.strong+=Math.max(0,power);o.weak+=Math.max(0,-power);o.guard+=Math.max(0,def);o.vuln+=Math.max(0,-def)}
   if(RING_MATERIAL_CAPS[c])o.strong+=Math.floor(livingMaterials(c,s0)/3);
-  if(c==='albina'&&!albinaFascia(s0)){o.guard+=5;o.weak+=5}
+  if(c==='albina'&&!albinaFascia(s0)){o.strong+=3;o.guard+=3}
   if(c==='lei'&&s0.xinLei)o.strong+=Math.floor((s0.leiHpLost||0)/5);
   if(c==='sinclair')o.strong+=Math.floor((s0.endlessHunger||0)/20);
   if(c==='rufo')o.strong+=s0.rufoWolf||0;
