@@ -4307,7 +4307,7 @@ function askUI(s){if(envSilent(room)||room.chars[s]!=='jia_qiu'||room.round<(roo
 function askJia(kind){if(isoPending()||valorantShopPending()||mirrorPending()||environmentTradePending())return;const s=rd();db.doc(`rooms/${code}/moves/q${room.round}_${s}`).set({kind})}
 function answerJia(){if(isoPending()||valorantShopPending()||mirrorPending())return;const s=rd(),v=document.getElementById('jiaAnswer')?.value;if(v!==undefined)db.doc(`rooms/${code}/moves/a${room.round}_${s}`).set({answer:String(v).trim()})}
 const dihuiEffectLayers=(r,n)=>r.cfg.warden?Math.floor(n/2):n;
-function dihuiUI(s){if(envSilent(room)||room.chars[s]!=='dihui'||!room.pair.includes(s))return'';const v=room.st[s].dihuiNext;return`<div class="row" style="justify-content:center"><span>選擇下回合效果：</span><button class="${v==='forward'?'sel':''}" title="下回合以順行層數給予守護及虛弱；持有心時免除虛弱。" onclick="chooseDihui('forward')">➡️ 順行－憐憫</button><button class="${v==='reverse'?'sel':''}" title="下回合以逆行層數給予強壯及易損；持有心時免除易損。" onclick="chooseDihui('reverse')">⬅️ 逆行－憎惡</button>${v?'<span class="mut">已設定</span>':''}</div>`}
+function dihuiUI(s){if(envSilent(room)||room.chars[s]!=='dihui'||!room.pair.includes(s))return'';const v=room.st[s].dihuiNextRound===room.round+1?room.st[s].dihuiNext:null;return`<div class="row" style="justify-content:center"><span>選擇下回合效果：</span><button class="${v==='forward'?'sel':''}" title="下回合以順行層數給予守護及虛弱；持有心時免除虛弱。" onclick="chooseDihui('forward')">➡️ 順行－憐憫</button><button class="${v==='reverse'?'sel':''}" title="下回合以逆行層數給予強壯及易損；持有心時免除易損。" onclick="chooseDihui('reverse')">⬅️ 逆行－憎惡</button>${v?'<span class="mut">已設定</span>':''}</div>`}
 function chooseDihui(kind){if(isoPending()||valorantShopPending()||mirrorPending())return;const s=rd();db.doc(`rooms/${code}/moves/h${room.round}_${s}`).set({kind})}
 function canMosesBreath(r,i,kind){const B=MOSES_BREATHS[kind],s=r?.st?.[i];
   if(!Object.hasOwn(MOSES_BREATHS,kind)||!B||!s||r.status!=='playing'||r.phase!=='play'||r.chars[i]!=='moses'||!r.pair.includes(i)||r.pair.some(j=>r.hp[j]<=0)||r.hp[i]<=0||s.sealT>0||s.stun>0||s.san<=-45||envSilent(r)||mirrorPending(r)||environmentTradePending(r)||d25DrawPending(r)||!timeActionOpen(r,i))return false;
@@ -4456,13 +4456,13 @@ function stTxt(i,member){if(!room.st)return'';if(envSilent(room)&&!member)return
   if(c==='spider')o.push(tip('👁',`赤曈${st.spiderEye||0}`,`黑牌成功按最終點數獲得，失敗一半；獲取倍率×${st.spiderGain||1}。每5層使本張黑牌點數+1。`)+tip('💀',`懺悔${st.spiderPenitence||0}`,'紅牌成功按最終點數獲得，失敗一半；每5層立即獲得1點護盾。')+tip('🕷',`蛛•頭 ${st.spiderEyeSpent||0}／骷•頭 ${st.spiderPenitenceSpent||0}`,'各自累計消耗每滿15層額外獲得5層對應資源，受獲取倍率影響；各滿15層後永久切換對應立繪。'));
   if(c==='lkd')o.push(tip('👊',`反擊累積${st.lkdCounters||0}/2・理髮卷${st.lkdHaircuts||0}次`,'每反擊成功兩次獲得一次理髮卷資格，立即造成10點固定傷害。')+tip('🛡','全體集合','開局有其他友方中指時自身獲得5盾；每名其他中指提供玩家1次免費換牌，整隊共用。')+tip('↩','償還','受到黑牌單方面傷害時，對攻擊者造成基礎2點傷害，受威力與復仇增傷及防護影響。'));
   if(c==='sad'){o.push(tip('💧',`淚鋒×${st.sadTears||0}/3`,'每打出一張方塊就累積1層，不要求反擊成功；1層解除本被動的虛弱，2層強壯1，3層消耗後回到虛弱1並準備下一張牌+6；免空防禁止。')+'　'+tip('♦',`已出反擊牌 ${st.sadCounters||0}張`,'本局羅佳已出的方塊張數，換人保留，淚鋒消耗不會重置；阿卡納裂淚穿刺用此數量加上對手手牌方塊張數，再乘3。'));if(st.sadNext)o.push(tip('⚔','下一張牌+6','下一張牌點數+6，攻擊或反擊命中使對方理智-20；沒有可變理智則追加3點固定傷害。出牌即消耗，未命中不保留。'));if(st.sadPride)o.push(tip('🗡','磨滅的自尊','淚鋒上限固定3層且不再消耗；達3層後每張牌點數+6並附帶命中效果。反擊點數×1.5，向下取整。'))}
-  if(c==='dihui'){const fw=st.shunxing||0,rv=st.nixing||0,tot=fw+rv,rule=room.cfg.warden?'按層數÷2（向下取整）':'按累積層數';o.push(tip('➡️',`順行－憐憫×${fw}`,`使用紅色牌時累積；可選擇於下回合${rule}獲得虛弱（持有心-地慧星則無）及守護。`)+'　'+tip('⬅️',`逆行－憎惡×${rv}`,`使用黑色牌時累積；可選擇於下回合${rule}獲得易損（持有心-地慧星則無）及強壯。`)+(st.dihuiNext?`　${tip('🔮',`下回合啟用${st.dihuiNext==='forward'?'順行':'逆行'}`,`下回合${st.dihuiNext==='forward'?'虛弱與守護':'易損與強壯'}各為${dihuiEffectLayers(room,st.dihuiNext==='forward'?fw:rv)}層（${room.cfg.warden?'層數÷2，向下取整':'每層換算1層'}）；持有心-地慧星時不獲得負面效果。`)}`:'')+'　'+tip('🎯',`已確定的對手×${Math.floor(tot/2)}`,'每2層順逆行總和增加1層，會標記對手手牌。')+'　'+tip('🌀',`殘像糾纏×${st.afterimage||0}`,'對手使用未被標記的手牌時累積；每次造成傷害後追加真實追擊。'));
+  if(c==='dihui'){const fw=st.shunxing||0,rv=st.nixing||0,tot=fw+rv,rule=room.cfg.warden?'按層數÷2（向下取整）':'按累積層數';o.push(tip('➡️',`順行－憐憫×${fw}`,`使用紅色牌時累積；可選擇於下回合${rule}獲得虛弱（持有心-地慧星則無）及守護。`)+'　'+tip('⬅️',`逆行－憎惡×${rv}`,`使用黑色牌時累積；可選擇於下回合${rule}獲得易損（持有心-地慧星則無）及強壯。`)+(st.dihuiNextRound===room.round+1&&st.dihuiNext?`　${tip('🔮',`下回合啟用${st.dihuiNext==='forward'?'順行':'逆行'}`,`下回合${st.dihuiNext==='forward'?'虛弱與守護':'易損與強壯'}各為${dihuiEffectLayers(room,st.dihuiNext==='forward'?fw:rv)}層（${room.cfg.warden?'層數÷2，向下取整':'每層換算1層'}）；持有心-地慧星時不獲得負面效果。`)}`:'')+'　'+tip('🎯',`已確定的對手×${Math.floor(tot/2)}`,'每2層順逆行總和增加1層。啟用順行或逆行的回合才會標記對手手牌。')+'　'+tip('🌀',`殘像糾纏×${st.afterimage||0}`,'對手使用未被標記的手牌時累積；每次造成傷害後追加真實追擊。'));
     if(st.afterimageRampage)o.push(tip('🌀','殘像暴走','【25絕技被動】敵方若出未被標記的牌，直接受到該牌點數×(20%×殘像糾纏層數)的固定傷害。'));
     if(st.xinDihui)o.push(tip('🌌','心-地慧星','【25絕技被動】順行與逆行不再有負面效果（順行不獲得虛弱，逆行不獲得易損）。'));
-    if(st.markTarget!==null&&st.markTarget!==undefined)o.push(tip('🎯',`本回合標記手牌 ${((st.markedCards)||[]).length} 張`,'被標記的牌會顯示標記提示。'))}
+    if(st.dihuiMarkedRound===room.round&&st.markTarget!=null)o.push(tip('🎯',`本回合標記手牌 ${((st.markedCards)||[]).length} 張`,'被標記的牌會顯示標記提示。'))}
   if(c==='ailan'&&st.superChase)o.push(tip('⚔','超追擊','【25絕技被動】夜錐追擊最終傷害固定5；不受增減傷影響，仍可被護盾、高堅果或大地之牆抵擋。'));
   if(st.superDeepTrauma)o.push(tip('🚫','超深度創傷（永久禁療）','本局永久無法回復生命，包含紅心、吸血與絕技；換人、復活或艾蘭離場皆不會解除。'));else if(st.deepTrauma)o.push(tip('🩸','深度創傷（治療×0.33）','獲得治療量乘以0.33，向上取整。'));else if(st.trauma>0)o.push(tip('🩸',`創傷×${st.trauma}（治療×0.66）${st.traumaPending?'→下回合轉為深度創傷':''}`,'獲得治療量乘以0.66，向上取整；創傷達2層後於下回合開始轉為深度創傷。'));
-  if(!member)room.seats.forEach((_,m)=>{if(room.chars[m]==='dihui'&&room.st[m].markTarget===i){const n=Math.floor(((room.st[m].shunxing||0)+(room.st[m].nixing||0))/2);o.push(tip('🎯',`被地彗星標記：已確定的對手×${n}`,'你本回合手牌正受到地彗星標記效果影響。'))}});
+  if(!member)room.seats.forEach((_,m)=>{if(room.chars[m]==='dihui'&&room.st[m].dihuiMarkedRound===room.round&&room.st[m].markTarget===i){const n=Math.floor(((room.st[m].shunxing||0)+(room.st[m].nixing||0))/2);o.push(tip('🎯',`被地彗星標記：已確定的對手×${n}`,'你本回合手牌正受到地彗星標記效果影響。'))}});
   if(c==='shi_faust')o.push(tip('🏹',st.bow?'拉弓中（非紅心點數-70%）':'未拉弓','拉弓期間非紅心牌點數降低70%，回合結束累積矢；放矢依層數施加易損、虛弱。')+'　'+tip('➶',`矢×${st.arrow||0}`,`拉弓期間每回合結束累積${st.fastBow?4:1}層，最多4層。`)+(st.fastBow?tip('⚡','高速矢裝填（每回合矢+4）','永久使拉弓每回合獲得4層矢，上限仍為4層。'):'')+(st.rarrow>0?tip('🔴',`紅矢×${st.rarrow}（下一張♠×3／♣×5）`,'下一張黑桃或梅花牌分別獲得3倍或5倍點數，每次發動消耗1層。'):''));
   {const ex2=[],fx=st.fx||[],dmS=fx.filter(x=>x.k==='dm').reduce((a,x)=>a+x.n,0),rdS=fx.filter(x=>x.k==='rd').reduce((a,x)=>a+x.n,0)+(st.asura>0?.5:0);
     if(st.burn)ex2.push(tip('🔥',`炎傷×${st.burn}`,'回合結束時受到等同層數的傷害，之後層數減1。'));if(st.sealT>0)ex2.push(tip('🚫',`技能封鎖（剩${st.sealT}回合）`,'期間無法使用主動技能，被動效果也會被封鎖。'));if(shinActive(st))ex2.push(tip('🌀',st.musouShin?'無想神氣合一（永久）':`神氣合一（剩${st.shin}回合）`,`${st.musouShin?'造成傷害倍率1.8':'造成傷害增加50%'}，受到傷害減少50%，並強化軌跡戰技。`));
@@ -6184,27 +6184,30 @@ function beginRoundState(rm){if(valorantShopPending(rm)||mirrorPending(rm))retur
   }
   if(rm.chars&&rm.chars.includes('dihui')){st=st.map(x=>({...x}));pair.forEach(t=>{
     if(rm.chars[t]!=='dihui')return;
+    if(st[t].dihuiMarkedRound===rm.round)return;
     st[t].dihuiBuff=null;st[t].markedCards=[];st[t].markTarget=null;
-    const kind=st[t].dihuiNext;st[t].dihuiNext=null;
-    if(rm.hp[t]<=0||(st[t].sealT||0)>0||!kind)return;
+    const {dihuiNext:kind,dihuiNextRound:scheduled}=st[t];
+    if(scheduled>rm.round)return;
+    st[t].dihuiNext=null;delete st[t].dihuiNextRound;
+    if(scheduled!==rm.round||rm.hp[t]<=0||(st[t].sealT||0)>0||(kind!=='forward'&&kind!=='reverse'))return;
     const fw=st[t].shunxing||0,rv=st[t].nixing||0;
-    const layers=kind==='forward'?fw:rv,gain=dihuiEffectLayers(rm,layers);
-    if(layers>0){
-      if(st[t].xinDihui){
-        st[t].dihuiBuff=kind==='forward'?{guard:gain}:{strong:gain};
-      }else{
-        st[t].dihuiBuff=kind==='forward'?{weak:gain,guard:gain}:{vuln:gain,strong:gain};
-      }
+    const gain=dihuiEffectLayers(rm,kind==='forward'?fw:rv);
+    if(gain<=0)return;
+    if(st[t].xinDihui){
+      st[t].dihuiBuff=kind==='forward'?{guard:gain}:{strong:gain};
+    }else{
+      st[t].dihuiBuff=kind==='forward'?{weak:gain,guard:gain}:{vuln:gain,strong:gain};
     }
+    st[t].dihuiMarkedRound=rm.round;
     const target=rm.cfg.warden?1:pair.find(x=>x!==t);
-    if(target!==undefined&&rm.hp[target]>0){
+    if(target!==undefined&&target!==t&&rm.hp[target]>0&&rm.hands[target]?.length){
       const stacks=Math.floor((fw+rv)/2),hand=(rm.hands[target]||[]).slice(),maxCards=Math.max(1,rm.cfg.hand||hand.length||1);
       const markN=Math.min(hand.length,Math.max(1,maxCards-stacks));
       for(let q=hand.length-1;q>0;q--){const j=Math.floor(Math.random()*(q+1));[hand[q],hand[j]]=[hand[j],hand[q]]}
-      st[t].markedCards=hand.slice(0,markN);st[t].markTarget=target;st[t].dihuiMarkedRound=rm.round;
+      st[t].markedCards=hand.slice(0,markN);st[t].markTarget=target;
       dhLog.push(`地彗星的「已確定的對手」×${stacks}：標記 ${rm.seats[target].name} 手牌 ${markN} 張`);
     }
-    if(layers>0)dhLog.push(`地彗星啟用${kind==='forward'?'順行－憐憫':'逆行－憎惡'}${st[t].xinDihui?'（心-地慧星無負面）':''}，獲得 ${gain} 層${kind==='forward'?(st[t].xinDihui?'守護':'虛弱及守護'):(st[t].xinDihui?'強壯':'易損及強壯')}`);
+    dhLog.push(`地彗星啟用${kind==='forward'?'順行－憐憫':'逆行－憎惡'}${st[t].xinDihui?'（心-地慧星無負面）':''}，獲得 ${gain} 層${kind==='forward'?(st[t].xinDihui?'守護':'虛弱及守護'):(st[t].xinDihui?'強壯':'易損及強壯')}`);
   })}
   if(team)rm.seats.forEach((_,i)=>{if(rm.chars[i]==='moses')team[i][rm.act[i]].st=JSON.parse(JSON.stringify(st[i]))});
   return beginLucioTurn(beginFirefuTurn({...rm,...(team?{team}:{}),st,sLog:dhLog.length?[...(rm.sLog||[]),...dhLog]:rm.sLog,phase:'play',pair,spin,pend:[],deadline:!environmentTradePending(rm)&&rm.cfg.time?Date.now()+rm.cfg.time*1000:0}))}
@@ -7165,7 +7168,7 @@ const fxStart=damage.length,combatStart=combat.length,n=nut[t];const finish=()=>
     });
   });
   rm.pair.forEach(i=>{if(rm.chars[i]!=='dihui')return;const target=st[i].markTarget;
-    if(target===undefined||target===null||!rm.pair.includes(target)||!mv[target])return;
+    if(st[i].dihuiMarkedRound!==rm.round||!rm.pair.includes(target)||!mv[target])return;
     const rageChangedCard=umbRageCard(rm.chars[target],st[target],submittedMv[target])!==submittedMv[target];
     const markedCards=rageChangedCard?rm0.st[i].markedCards:st[i].markedCards;
     if(!(markedCards||[]).includes(rageChangedCard?submittedMv[target]:mv[target])){
@@ -7729,6 +7732,7 @@ function enter(c,snapshot=null){
   render()}
 function tick(){ // 房主負責結算、輪盤與逾時
   if(combatActionLocked()||!room||room.cfg.tutorial||room.cfg.effectPreview||trainingPracticeFinished()||(!test&&(room.hostId?room.hostId!==uid:rd()!==0)))return;
+  if(busy==='dihui'+room.round)return;
   if(room.phase==='play'&&(trainingFeedback()||trainingContinuation()))return;
   if(room.cfg.training){
     const prepared=trainingPreparedState(room);
@@ -7796,7 +7800,7 @@ function tick(){ // 房主負責結算、輪盤與逾時
     }
 
     const askSeat=room.pair.find(i=>moves['q'+room.round+'_'+i]);if(askSeat!==undefined){const q=moves['q'+room.round+'_'+askSeat],target=battleOpponent(room,askSeat),s0=room.st[askSeat],targetKey=target===undefined?'':room.round+'_'+target,targetMove=targetKey&&moves[targetKey];if(room.chars[askSeat]==='jia_qiu'&&q&&target!==undefined&&room.round>=(s0.askReadyRound||0)&&!(s0.sealT>0)&&!(s0.stun>0)&&room.hp[askSeat]>0&&!moves[room.round+'_'+askSeat]&&(!targetMove||targetMove.card||targetMove.hidden)&&(q.kind==='max'||'SCHD'.includes(q.kind))){const st=JSON.parse(JSON.stringify(room.st)),team=room.team?JSON.parse(JSON.stringify(room.team)):null;st[askSeat].askLastRound=room.round;st[askSeat].askReadyRound=room.round+askGap(st[askSeat]);if(team)team[askSeat][room.act[askSeat]].st=JSON.parse(JSON.stringify(st[askSeat]));const askText=q.kind==='max'?'最大點數是多少':`${SU[q.kind]}有幾張`;const nx={...room,phase:'answer',question:{by:askSeat,target,kind:q.kind,suit:q.kind==='max'?null:q.kind},st,team,deadline:room.cfg.time?Date.now()+room.cfg.time*1000:0,sLog:[...(room.sLog||[]),`${room.seats[askSeat].name} 發動賈丘【問】：你的${askText}？${targetMove?'；對方已出的牌退回手牌':''}`]};recordInstantCombatEffect(nx,room.instantFx?.id,askSeat,target,'ask');busy='ask'+room.round;const writes=[db.doc(`rooms/${code}/moves/q${room.round}_${askSeat}`).set(null)];if(targetMove){delete hostPrivateMoves[targetKey];writes.push(db.doc(`rooms/${code}/moves/${targetKey}`).set(null))}Promise.all(writes).then(()=>save(nx)).then(()=>{busy='';setTimeout(tick,0)}).catch(()=>{busy=''});return}else{db.doc(`rooms/${code}/moves/q${room.round}_${askSeat}`).set(null)}}
-    const dhSeat=room.pair.find(i=>moves['h'+room.round+'_'+i]);if(dhSeat!==undefined){const dhBusy='dihui'+room.round;if(busy===dhBusy)return;const action=moves['h'+room.round+'_'+dhSeat];if(room.chars[dhSeat]==='dihui'&&action&&['forward','reverse'].includes(action.kind)){const st=JSON.parse(JSON.stringify(room.st)),team=room.team?JSON.parse(JSON.stringify(room.team)):null;st[dhSeat].dihuiNext=action.kind;if(team)team[dhSeat][room.act[dhSeat]].st=JSON.parse(JSON.stringify(st[dhSeat]));const direction=action.kind==='forward'?'順行－憐憫':'逆行－憎惡';busy=dhBusy;db.doc(`rooms/${code}/moves/h${room.round}_${dhSeat}`).set(null).then(()=>{
+    const dhSeat=room.pair.find(i=>moves['h'+room.round+'_'+i]);if(dhSeat!==undefined){const dhBusy='dihui'+room.round;const action=moves['h'+room.round+'_'+dhSeat];if(room.chars[dhSeat]==='dihui'&&action&&['forward','reverse'].includes(action.kind)){const st=JSON.parse(JSON.stringify(room.st)),team=room.team?JSON.parse(JSON.stringify(room.team)):null;st[dhSeat].dihuiNext=action.kind;st[dhSeat].dihuiNextRound=room.round+1;if(team)team[dhSeat][room.act[dhSeat]].st=JSON.parse(JSON.stringify(st[dhSeat]));const direction=action.kind==='forward'?'順行－憐憫':'逆行－憎惡';busy=dhBusy;db.doc(`rooms/${code}/moves/h${room.round}_${dhSeat}`).set(null).then(()=>{
       const next={...room,st,team,sLog:[...(room.sLog||[]),`${room.seats[dhSeat].name} 選擇下回合啟用地彗星【${direction}】`]};
       recordInstantCombatEffect(next,room.instantFx?.id,dhSeat,battleOpponent(room,dhSeat),action.kind);
       return save(next);
@@ -8228,11 +8232,11 @@ function tutorialActionUI(){
 }
 
 /* ---------- 畫面 ---------- */
-const markedFor=(owner,c)=>!envSilent(room)&&owner!==undefined&&!!(room&&room.st&&room.chars&&room.chars.some((ch,i)=>ch==='dihui'&&room.st[i].markTarget===owner&&(room.st[i].markedCards||[]).includes(c)));
+const markedFor=(owner,c)=>!envSilent(room)&&owner!==undefined&&!!(room&&room.st&&room.chars&&room.chars.some((ch,i)=>ch==='dihui'&&room.st[i].dihuiMarkedRound===room.round&&room.st[i].markTarget===owner&&(room.st[i].markedCards||[]).includes(c)));
 const dihuiAfterimageMark='<span class="dihui-afterimage-mark" aria-hidden="true"></span>';
 function dihuiHiddenMarks(owner,viewer){
   const state=room.st[viewer];
-  return room.chars[viewer]==='dihui'&&!envSilent(room)&&state?.markTarget===owner?new Set(state.markedCards||[]):null;
+  return room.chars[viewer]==='dihui'&&!envSilent(room)&&state?.dihuiMarkedRound===room.round&&state.markTarget===owner?new Set(state.markedCards||[]):null;
 }
 function hiddenHandUI(owner,viewer){
   const cards=subtractCards(room.hands[owner]||[],room.up[owner]||[]);
