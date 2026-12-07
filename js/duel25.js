@@ -280,9 +280,9 @@ function albinaInspiration(r,i){
   const target=albinaOpponent(r,i);
   if(target===undefined)return;
   const state=r.st[target],n=Math.max(0,state.mdec||0);
-  if(n>0)state.fx.push({k:'v',n,t:1,source:'albinaInspiration'});
+  if(n>0)state.fx.push({k:'v',n,permanent:true,source:'albinaInspiration'});
   syncEnvironmentTeam(r);
-  return `${r.seats[target].name} 獲得 ${n} 層易損（1個參戰回合）`;
+  return `${r.seats[target].name} 獲得 ${n} 層永久易損`;
 }
 function albinaImmersionTargets(r,i){
   const s=r?.st?.[i];
@@ -337,7 +337,7 @@ CHARS.albina={n:'阿爾比娜',t:'環指子輩・環指人體派學徒',f:'bus',
   d:'【活體材料】每次對敵方造成傷害或以牌命中（即使傷害為0），使該目標最大生命減少1，取得1層材料。成功斷補改為減少3並取得3層。最大生命最低1，材料上限6，每3層給予1強壯。【保護與抑制用甲冑】開場〔鐵處女〕提供守護5與虛弱5。材料首次達5層時永久解除甲冑並獲得〔作品名-法西婭〕與〔創作沉浸〕。法西婭讓黑桃也能斷補。【創作沉浸】每隔2回合可消耗1層材料，使存活的環指人體派友軍（含後備）材料上限＋2、材料＋1；對自身改為上限＋3、材料＋2。【以人體奏響的旋律】同隊卡利斯托可互收溢出材料。若隊友能活著承受致死一擊，便可轉移給隊友，含後備。追傷由原目標承受。',
   d25Skills:[
     {id:1,name:ALBINA_RELEASE,type:'輔助型',desc:'對目前對手使用。對手最大生命×0.33，自身最大生命×1.33，不獲得活體材料。',can:(r,i)=>albinaOpponent(r,i)!==undefined,instantFx:albinaRelease},
-    {id:2,name:ALBINA_INSPIRATION,type:'輔助型',desc:'目前對手獲得等同已扣除最大生命的易損，持續1個參戰回合。',can:(r,i)=>albinaOpponent(r,i)!==undefined,instantFx:albinaInspiration}
+    {id:2,name:ALBINA_INSPIRATION,type:'輔助型',desc:'目前對手獲得等同已扣除最大生命的永久易損。',can:(r,i)=>albinaOpponent(r,i)!==undefined,instantFx:albinaInspiration}
   ]};
 const SANCHO_PORTRAIT_FEAST=5;
 CHARS.san={n:'桑丘',t:'',d:'最大生命上限為設定基礎生命值的1.2倍，開場當前生命值仍為設定值。攻擊（含反擊）附帶傷害30%（向上取整，至少1）的吸血；任何回血都會獲得等量血宴。血宴≥5可發動【血宴強化】：不足10層為一階（消耗5層），10層以上自動為二階（消耗10層），發動回合不累積血宴。目前持有5層以上血宴時，切換常駐立繪。一階：♠吸血雙倍；♣被阻止的回復量改為回復自己；♥治療量×1.5，若被梅花斷補則改為回復原治療量×0.4（向上取整）；♦獲得5點護盾（到自己下一個回合結束）。二階：♠吸血3倍；♣傷害不減半，並同樣吸走被阻止的回復；♥治療量×1.5，梅花斷補不會阻止治療且以原點數計算；♦護盾額外多撐2場自己的戰鬥，並獲得3場戰鬥的硬血盾（等效2層守護：受到傷害-2，最低0）。25絕技：【La Sangre】（對當前敵人造成自身血宴層數×1.5的固定傷害，三人戰時隨機選擇敵人）、【滿足壓抑許久的飢餓吧】（獲得10層血宴，且接下來獲得的血宴×1.5倍）。',
