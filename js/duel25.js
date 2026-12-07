@@ -693,7 +693,7 @@ const testDummyAt=(r,i)=>soloTestRoom(r)&&r.chars?.[i]===TEST_DUMMY;
 const draftCharVisible=(c,r)=>!!CHARS[c]&&(!CHARS[c].hidden||c===TEST_DUMMY&&soloTestRoom(r));
 const draftRoster=r=>{const ids=Object.keys(CHARS).filter(c=>draftCharVisible(c,r));return soloTestRoom(r)?[TEST_DUMMY,...ids.filter(c=>c!==TEST_DUMMY)]:ids};
 const FSFU_SNIPE_BASE_DAMAGE=15;
-CHARS.fsfu={n:'西斯克里夫',t:'句點事務所',f:'bus',sfx:'fsfu1',d:'【彈藥・邏輯工作室】初始0發，上限5發，每發提供1層強壯。每次攻擊命中獲得1發。【高速粉碎彈】滿5發時可用，每局限一次。本次出牌點數＋10，彈藥歸零，使用後獲得2層虛弱，隊伍額外可換人一次。若隊伍有句點事務所鴻璐，可預先啟動【我來掩護】，抵擋一次對他的致命傷害並換上西斯克里夫。',
+CHARS.fsfu={n:'西斯克利夫',t:'句點事務所',f:'bus',sfx:'fsfu1',d:'【彈藥・邏輯工作室】初始0發，上限5發，每發提供1層強壯。每次攻擊命中獲得1發。【高速粉碎彈】滿5發時可用，每局限一次。本次出牌點數＋10，彈藥歸零，使用後獲得2層虛弱，隊伍額外可換人一次。若隊伍有句點事務所鴻璐，可預先啟動【我來掩護】，抵擋一次對他的致命傷害並換上西斯克利夫。',
   d25Skills:[
     {id:1,name:'狙殺',type:'進攻型',desc:`選擇一名存活敵方角色，造成基礎${FSFU_SNIPE_BASE_DAMAGE}點傷害。每發剩餘彈藥的強壯額外增加1點傷害。`,can:(r,i)=>fsfuSnipeTargets(r,i).length>0,instantFx:(r,i,target)=>{
       const next=resolve(r,{},null,null,null,{fsfuSnipe:{source:i,target}}),result=next.instantResult;
@@ -726,7 +726,7 @@ const isBulletPersona=c=>['fslu','fsfu','lei'].includes(c);
 const isBlackCard=card=>card[0]==='S'||card[0]==='C';
 const FSLU_SPECIAL_SOUND='assets/audio/sfx/characters/attack_fslu2.mp3';
 CHARS.fslu={n:'鴻璐',t:'句點事務所',f:'bus',sfx:'fslu1',
-  d:'【戰術性射擊支援】隊伍有句點事務所西斯克里夫時，鴻璐獲得1層強壯。【集中精神】初始6發彈藥，出牌時可選擇消耗，每發使該牌點數＋1。【影之彼端】彈藥耗盡才可使用，每局限兩次，裝填6發並在當回合獲得2層虛弱，換彈時場上會顯示提示。【聯合・標記目標】鴻璐傷及存活敵人時，同隊存活的句點事務所西斯克里夫追擊1點固定傷害，包含後備。',
+  d:'【戰術性射擊支援】隊伍有句點事務所西斯克利夫時，鴻璐獲得1層強壯。【集中精神】初始6發彈藥，出牌時可選擇消耗，每發使該牌點數＋1。【影之彼端】彈藥耗盡才可使用，每局限兩次，裝填6發並在當回合獲得2層虛弱，換彈時場上會顯示提示。【聯合・標記目標】鴻璐傷及存活敵人時，同隊存活的句點事務所西斯克利夫追擊1點固定傷害，包含後備。',
   ss:{n:'影之彼端',desc:'彈藥耗盡時裝填6發，本回合虛弱2。每局限兩次。',cost:0,repeat:true,can:(r,i)=>r.phase==='play'&&r.pair.includes(i)&&r.hp[i]>0&&!moves[r.round+'_'+i]&&fsluReloadsUsed(r.st[i])<FSLU_RELOAD_MAX&&fsluAmmo(r.st[i])===0,
     fx:(r,i)=>{
       const st=r.st[i];
@@ -4403,7 +4403,7 @@ function stTxt(i,member){if(!room.st)return'';if(envSilent(room)&&!member)return
   if(c==='fslu'){
     const reloads=fsluReloadsUsed(st);
     o.push(tip('🎯',`彈藥 ${fsluAmmo(st)}`,'集中精神：每消耗1發，出牌點數＋1。'));
-    if(st.fsluSupport)o.push(tip('🤝','戰術性射擊支援','與句點事務所西斯克里夫同隊，強壯＋1。'));
+    if(st.fsluSupport)o.push(tip('🤝','戰術性射擊支援','與句點事務所西斯克利夫同隊，強壯＋1。'));
     if(st.fsluReloadRound===room.round)o.push(tip('🔄',`換彈完成 ${reloads}/${FSLU_RELOAD_MAX}`,'影之彼端裝填6發，本回合虛弱＋2。'));
     else if(fsluAmmo(st)===0&&reloads<FSLU_RELOAD_MAX)o.push(tip('🔄','影之彼端已就緒',`裝填6發，本回合虛弱＋2。剩餘${FSLU_RELOAD_MAX-reloads}次。`));
   }
@@ -6657,7 +6657,7 @@ function resolveBattle(rm0,mv,gs,sk,swaps,extra){if(wardenEndingPending(rm0))ret
     const dealt=member<0
       ?arr[target]>0&&takeBody(arr,target,1,ally.seat,undefined,'fixed',undefined,ally,true)
       :(rres[target]?.[member]??tcl[target][member].hp)>0&&hitRes(target,member,1,undefined,'標記目標',undefined,ally.seat,'fixed',arr,undefined,ally,true);
-    if(dealt>0)log.push(`【聯合・標記目標】${nm(ally.seat)} 的句點事務所西斯克里夫追擊1點固定傷害（實際${dealt}）`);
+    if(dealt>0)log.push(`【聯合・標記目標】${nm(ally.seat)} 的句點事務所西斯克利夫追擊1點固定傷害（實際${dealt}）`);
   };
   let fsluOverflow=0;
   const recordFsluOverflow=amount=>{fsluOverflow+=amount};
