@@ -209,3 +209,17 @@
 }
 .limbus-sanity-guide ul{margin:0;padding-inline-start:1.25em;font-size:13px}
 .limbus-sanity-guide li+li{margin-top:4px}
+
+.xichn-skill-details{margin-top:8px}
+.xichn-skill-table{width:100%;border-collapse:collapse;font-size:inherit}
+.xichn-skill-table caption{text-align:left;padding:6px 0;font-weight:700}
+.xichn-skill-table :is(th,td){padding:6px;border-bottom:1px solid #7a8b8159;text-align:left;vertical-align:top}
+.xichn-skill-table tbody th{white-space:nowrap}
+.xichn-skill-table .xichn-rule-red{color:#b54745}
+.battle-guide-content .xichn-skill-table .xichn-rule-red{color:#ffa7a0}
+.xichn-skill-details p{margin:8px 0 0}
+@media(max-width:440px){
+  .xichn-skill-table :is(th,td){padding:5px 3px;overflow-wrap:anywhere}
+  .xichn-skill-table tbody th{white-space:normal;min-width:2.3em}
+}
+.xichn-rule-advance{display:block;margin-top:3px;font-size:.925em;font-weight:600}

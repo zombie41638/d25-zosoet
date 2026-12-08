@@ -547,13 +547,13 @@ const RULE_CHARACTERS=[
     skills: [
       ["余桓", "有可上場的存活後備時，若非斬殺傷害將惜春打到低於最大生命50%，留在50%（進位）並隨機免費換上後備。每局1次，剩餘連擊打接替者。"],
       ["始動", "玩家參戰回合結束時，後備惜春得〔待〕1層，上限5。登場用完所有待，單方面對當前對手造成等同層數的固定傷害（最多3點，不受威力增減）。5層改打全體敵人（含後備），單敵翻倍。"],
-      ["切磋琢春", "開局虛弱3、易損3、自身紅心治療−5、生命上限為基礎生命×0.7。黑牌整次實傷＞5，虛弱3／2／1→無→強壯1／2／3。紅心實際回血，自身紅心治療−5／−3／−1→無→＋1／＋3／＋5。反擊整次實傷＞5，易損3／2／1→無→守護1／2／3。斷補成功，生命倍率0.7／0.8／0.9／1／1.1／1.2／1.3（含Boss基礎倍率，進位並補上限差額）。四路獨立，同路每回合他人達成最多升1階，自己達成共升2階，取其一。後備可學。封鎖或沉默暫停，保留成長與待。"]
+      ["切磋琢春", "惜春會在戰鬥中持續觀摩切磋而成長。"]
     ],
     terms: [
       ["待", "惜春在後備時累積的資源，上限5層，登場時由始動消耗。"]
     ],
     ultimates: [
-      ["醉睡浪浪春", "對目前對手造成基礎15點傷害並施加1回合麻痺；參戰後扣回合，旁觀及後備不扣。"],
+      ["醉睡浪浪春", "對全體存活敵人（含後備）造成5點基礎傷害兩次，單敵每擊翻倍。每名敵方玩家永久失去1個暗牌槽，最低0。"],
       ["智 勇 仁", "切磋琢春四條路線各前進3階；生命上限增加時同步增加目前生命差額。"]
     ]
   },
@@ -685,6 +685,23 @@ function formatCharacterRule(text,profile,escape){
     from=end;
   }
   return html+formatNumbers(text.slice(from));
+}
+
+function characterSkillDescription(profile,name,text,escape){
+  const formatted=formatCharacterRule(text,profile,escape);
+  if(profile.id!=='xichn'||name!=='切磋琢春')return formatted;
+  const rows=[
+    ['♠','黑桃','命中並造成超過5點傷害','0.5','虛弱3／2／1 → 無 → 強壯1／2／3'],
+    ['♥','紅心','成功恢復生命','0.5','生命上限為基礎生命的70%／80%／90%／100%／110%／120%／130%'],
+    ['♦','方塊','成功反擊並造成超過5點傷害','0.5','易損3／2／1 → 無 → 守護1／2／3'],
+    ['♣','梅花','成功斷補','1','所有回復量 −3／−2／−1 → 無 → ＋1／＋2／＋3']
+  ];
+  const rules='四路各自從第0階起步，最高第6階。在場時同路同回合取較高的升階幅度。後備的半階累積滿1階後，才會套用下一階效果。生命上限向上取整，提升時同步補足差額。技能封鎖與沉默期間暫停成長。';
+  return `${formatted}<div class="xichn-skill-details"><table class="xichn-skill-table">
+    <caption>切磋琢春升階表</caption>
+    <thead><tr><th scope="col">花色</th><th scope="col">升階條件</th><th scope="col">第0至6階效果</th></tr></thead>
+    <tbody>${rows.map(([symbol,suit,condition,reserve,effects],i)=>`<tr><th scope="row"><span class="${i===1||i===2?'xichn-rule-red':''}" aria-hidden="true">${symbol}</span> ${escape(suit)}</th><td>${formatCharacterRule(condition,profile,escape)}<small class="xichn-rule-advance">${formatCharacterRule(`自身升2階 · 觀摩升1階 · 後備升${reserve}階`,profile,escape)}</small></td><td>${formatCharacterRule(effects,profile,escape)}</td></tr>`).join('')}</tbody>
+    </table><p>${formatCharacterRule(rules,profile,escape)}</p></div>`;
 }
 
 function characterRuleGlossary(profile,escape){

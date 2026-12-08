@@ -613,7 +613,7 @@ function syncDrunkHands(r){if(!r.hands)return r;r.drunkSlots={...(r.drunkSlots||
     else if(drunkActive(r,i)&&drunkStacks(r.st[i])>=2){const shuffled=hidden.slice();for(let n=shuffled.length-1;n>0;n--){const j=Math.floor(Math.random()*(n+1));[shuffled[n],shuffled[j]]=[shuffled[j],shuffled[n]]}r.up[i].push(...shuffled.slice(0,short))}
     else r.pend.push(i);
   });return r}
-function removeDrunkDarkSlot(r,i,log){const hidden=subtractCards(r.hands[i]||[],r.up[i]||[]);if(!hidden.length){log.push(`${r.seats[i].name} 沒有可刪除的暗牌槽`);return}r.hands={...r.hands,[i]:removeCardOnce(r.hands[i],rnd(hidden))};log.push(`${r.seats[i].name} 永久失去1個暗牌槽`)}
+function removeDarkSlot(r,i,log,keepOpenSlots=true){const hidden=subtractCards(r.hands[i]||[],r.up[i]||[]);if(!hidden.length||keepOpenSlots&&r.hands[i].length<=(r.oc?.[i]||0)){log.push(`${r.seats[i].name} 沒有可刪除的暗牌槽`);return}r.hands={...r.hands,[i]:removeCardOnce(r.hands[i],rnd(hidden))};log.push(`${r.seats[i].name} 永久失去1個暗牌槽`)}
 function runDrunkInstant(r,i){const next=resolve(r,{},null,null,null,{drunkSlash:i}),result=next.instantResult;delete next.instantResult;Object.assign(r,next);return result}
 CHARS.warden={n:'看守',t:'',f:'bus',hidden:true,v3only:true,img:'warden',d:'所有階段受到斬殺時，改為承受基礎設定生命×1.2的固定傷害，護盾與大地之牆仍生效；第一階段挑戰者理智不低於-30，二階段起恢復一般-45下限；挑戰者可不限次數換人，每階段開始各增加2次免費換牌，可累積並隨隊伍保留。第一階段【神之代理人】：理智不低於0，初始持有3層不穩定展現；每回合隨機賦予一名挑戰者搏動或停止。可消耗10／20／30層保存，使本回合兩張牌各+1／2／3點。【神聖刑罰燭台】：不穩定展現消失後生成兩隻燭台；全滅後空過3回合再生成。燭台每兩回合降低挑戰者手牌點數，並準備懲罰。懲罰使出牌化為不可被方塊阻擋的15點固定特殊攻擊。【完美保存】：出牌原始點數累積保存（上限100），累計每消耗30層增加1層完美保存（上限10），每兩層輪流增加1強壯、1守護，每回合重新獲得；2層強壯1、6層強壯2守護1、10層強壯3守護2。進入第二階段只保留保存、完美保存與理智，清除燭台，理智至少30。第二階段【審判之日】：理智不低於30，分別為不同挑戰者施加搏動／停止；保存10／20／30層加兩張牌點數，50層暫停下兩回合施加。保存消耗等量累積漆黑之神的聲音，到100轉為100層權能、獲得1層西西弗刑的看守及死刑預告。權能回合末-10，受傷量×2扣層，每20層回合初獲得1強壯，耗盡轉回聲音；西西弗每層提供1守護。死刑預告下一回合依5～20的指定數字±2，合計兩名挑戰者原牌，達標各獲得基礎生命×1.2護盾，再各承受基礎生命×1固定傷害，所有敵方牌效無效。告解工具依失敗／成功／成功且原牌10以上施加1／2／3層告解證據，上限9、最後花色覆蓋種類並累加層數；存活挑戰者與後備每層證據令牧師傷害+1%，向下取整，死刑除外。黑桃定罪：3／6層虛弱1／3，9層禁方塊且受傷雙倍；梅花審判：回合初floor(層數/2)固定傷害，9層10點；方塊刑罰：回合末降等量理智，9層回合初設為-45；紅心贖罪：超過4層回合初全部手牌-1，9層-5，最低A。後備回合末減1、上場紅心成功減2；9層不能減層，須上場觸發後清零。'};
 CHARS.nut={n:'高堅果',t:'',f:'pvz',v3only:true,d:'【PVZ陣營】3v3專用角色，不可出陣，只能永久待在後備。血量上限及基礎血量為設定值×1.2。此角色存活時，我方任何角色受到傷害時，傷害（已計算完易損、守護、護盾等後的最終傷害）將轉移到高堅果身上（包括斬殺）；高堅果倒下後不再保護。'};
@@ -1097,19 +1097,50 @@ function applyRenActive(r,i,key,choice){
   log.push(`${name} 發動【${c4?REN_C4:REN_SLASH}】，消耗${cost}層月下青刀，對 ${r.seats[target].name} 施加〔${renMarkName(mark)}〕`);
   return log;
 }
-CHARS.xichn={n:'賈惜春',t:'',f:'bus',img:'xichun',sfx:'xichun',d25Bgm:'drunk',d:'【Limbus陣營】【余桓】有存活且可上場的後備時，受到非斬殺傷害後生命低於目前最大生命50%，本次生命固定為50%（向上取整），立即隨機換上後備，不耗換人次數，每場一次；連擊後續打到接替角色。【始動】3v3中，玩家參與戰鬥的回合結束時，後備惜春獲得1層待，上限5。登場消耗全部待，對目前對手發動一次min(待,3)點固定傷害單方面攻擊，不受威力增減影響；5層改攻擊全體敵人含後備，只剩一名敵人時沿用群攻翻倍。【切磋琢春】初始虛弱3、易損3、自身紅心治療衰減5，生命上限為基礎血量0.7倍。場上黑牌整次實際傷害總和>5、紅心成功回血、成功反擊整次傷害>5、成功斷補，分別推進威力、紅心治療、防護、生命路線。防護效果依序為易損3＞易損2＞易損1＞無效果＞守護1＞守護2＞守護3。每條路線每回合他人達成最多1階，自己達成共2階，後備也能成長；各路最高6階。生命倍率依序0.7／0.8／0.9／1／1.1／1.2／1.3，向上取整，增加上限時同步增加目前生命差額。25絕技：【醉睡浪浪春】（對目前對手造成基礎15點傷害，施加1回合麻痺）、【智 勇 仁】（四條成長路線各前進3階）。',
+CHARS.xichn={n:'賈惜春',t:'',f:'bus',img:'xichun',sfx:'xichun',d25Bgm:'drunk',d:'【Limbus陣營】【余桓】有存活且可上場的後備時，受到非斬殺傷害後生命低於目前最大生命50%，本次生命固定為50%（向上取整），立即隨機換上後備，不耗換人次數，每場一次；連擊後續打到接替角色。【始動】3v3中，玩家參與戰鬥的回合結束時，後備惜春獲得1層待，上限5。登場消耗全部待，對目前對手發動一次min(待,3)點固定傷害單方面攻擊，不受威力增減影響；5層改攻擊全體敵人含後備，只剩一名敵人時沿用群攻翻倍。【切磋琢春】惜春會在戰鬥中持續觀摩切磋而成長。25絕技：【醉睡浪浪春】（對全體存活敵人含後備造成5點基礎傷害兩次，單敵每擊翻倍。每名敵方玩家永久失去1個暗牌槽，最低0）、【智 勇 仁】（四條成長路線各前進3階）。',
   d25Skills:[
-    {id:1,name:'醉睡浪浪春',type:'進攻型',desc:'對目前對手造成基礎15點傷害並施加1回合麻痺',instantFx:(r,i)=>{const next=resolve(r,{},null,null,null,{xichnUltimate:i}),result=next.instantResult;delete next.instantResult;Object.assign(r,next);return result;}},
+    {id:1,name:'醉睡浪浪春',type:'進攻型',desc:'對全體存活敵人（含後備）造成5點基礎傷害兩次，單敵每擊翻倍。每名敵方玩家永久失去1個暗牌槽，最低0。',instantFx:(r,i)=>{const next=resolve(r,{},null,null,null,{xichnUltimate:i}),result=next.instantResult;delete next.instantResult;Object.assign(r,next);return result;}},
     {id:2,name:'智 勇 仁',type:'輔助型',desc:'切磋琢春四條路線各前進3階；生命上限提升時同步增加目前生命差額',instantFx:(r,i)=>{const log=[];xichnAdvance(r,i,r.act?.[i]??-1,[3,3,3,3],log);syncEnvironmentTeam(r);return {log};}}
   ]};
-const XICHN_ROUTES=['威力','紅心治療','防護','生命'];
+const XICHN_ROUTES=['威力','生命上限','防護','回復量'];
 const xichnStages=s=>(s.xichnStages||[0,0,0,0]).map(n=>Math.min(6,Math.max(0,n||0)));
-const xichnHealBonus=s=>[-5,-3,-1,0,1,3,5][xichnStages(s)[1]];
-const xichnHeartGain=(c,s,n)=>c==='xichn'&&!(s.sealT>0)&&n>0?Math.max(0,n+xichnHealBonus(s)):n;
+const xichnHealBonus=s=>xichnStages(s)[3]-3;
+const xichnHealingAmount=(c,s,n)=>c==='xichn'&&s&&!(s.sealT>0)&&!healingBlocked(s)&&n>0?Math.max(0,n+xichnHealBonus(s)):n;
 function armXichn(r){if(!r?.st)return r;r.st.forEach((s,i)=>{s.xichnCanExit=r.chars[i]==='xichn'&&!!r.team&&r.team[i].some((m,k)=>k!==r.act[i]&&!m.dead&&m.hp>0&&canDeploy(m.c));if(r.team)r.team[i].forEach((m,k)=>m.st.xichnCanExit=k===r.act[i]&&s.xichnCanExit)});return r}
 function initXichn(r){const apply=(i,c,s,hp)=>{if(c!=='xichn'||s.xichnInit)return hp;s.xichnInit=1;s.xichnStages=[0,0,0,0];return characterMaxHp(r,i,c,s)};if(r.team)r.team.forEach((t,i)=>t.forEach(m=>m.hp=apply(i,m.c,m.st,m.hp)));r.seats.forEach((_,i)=>{if(r.team){const m=r.team[i][r.act[i]];r.hp[i]=m.hp;r.st[i]=JSON.parse(JSON.stringify(m.st))}else r.hp[i]=apply(i,r.chars[i],r.st[i],r.hp[i])});return armXichn(r)}
 function xichnAdvance(r,i,k,steps,log){const active=k<0||k===r.act?.[i],m=active?null:r.team[i][k],s=active?r.st[i]:m.st,c=active?r.chars[i]:m.c;if(c!=='xichn')return;const beforeMax=characterMaxHp(r,i,c,s),before=xichnStages(s);s.xichnStages=before.map((n,j)=>Math.min(6,n+(steps[j]||0)));const delta=characterMaxHp(r,i,c,s)-beforeMax;if(delta>0){if(active)r.hp[i]+=delta;else m.hp+=delta}const changed=s.xichnStages.map((n,j)=>n>before[j]?`${XICHN_ROUTES[j]}${before[j]}→${n}`:'').filter(Boolean);if(changed.length)log.push(`${r.seats[i].name} 的賈惜春【切磋琢春】：${changed.join('、')}${delta>0?`，最大及目前生命+${delta}`:''}`)}
-function learnXichn(r,events,log,blocked=[]){if(envSilent(r)||!events.length)return;const members=environmentMembers(r).filter(m=>m.c==='xichn'&&!(m.st.sealT>0)&&!blocked.includes(`${m.i}:${m.k<0?r.act?.[m.i]??-1:m.k}`));members.forEach(m=>{const quota=m.st.xichnGrowth||{};events.forEach(e=>{const old=quota[e.route]?.round===r.round?quota[e.route].earned:0,wanted=e.seat===m.i&&e.member===(m.k<0?r.act?.[m.i]??-1:m.k)?2:1;if(wanted<=old)return;const steps=[0,0,0,0];steps[e.route]=wanted-old;xichnAdvance(r,m.i,m.k,steps,log);quota[e.route]={round:r.round,earned:wanted}});m.st.xichnGrowth=quota})}
+function learnXichn(r,events,log,blocked=[]){
+  if(envSilent(r)||!events.length)return;
+  for(const m of environmentMembers(r)){
+    const member=m.k<0?r.act?.[m.i]??-1:m.k;
+    if(m.c!=='xichn'||m.st.sealT>0||blocked.includes(`${m.i}:${member}`))continue;
+    const quota=m.st.xichnGrowth||{},pending=m.st.xichnReserveProgress||[0,0,0,0];
+    const stages=xichnStages(m.st);
+    for(const {route,seat,member:source} of events){
+      if(stages[route]>=6)continue;
+      const previous=quota[route]?.round===r.round?quota[route]:null;
+      const steps=[0,0,0,0];
+      if(m.k>=0&&route!==3){
+        const key=`${seat}:${source}`,seen=previous?.seen||[];
+        if(seen.includes(key))continue;
+        quota[route]={round:r.round,earned:1,seen:[...seen,key]};
+        if(++pending[route]<2)continue;
+        pending[route]=0;
+        steps[route]=1;
+      }else{
+        const wanted=seat===m.i&&source===member?2:1;
+        if(wanted<=(previous?.earned||0))continue;
+        steps[route]=wanted-(previous?.earned||0);
+        quota[route]={round:r.round,earned:wanted};
+      }
+      xichnAdvance(r,m.i,m.k,steps,log);
+      stages[route]=xichnStages(m.st)[route];
+      if(stages[route]===6)pending[route]=0;
+    }
+    m.st.xichnGrowth=quota;
+    m.st.xichnReserveProgress=pending;
+  }
+}
 function waitXichn(r,pair,round,log,blocked=[]){if(!r.team||envSilent(r))return;r.team.forEach((t,i)=>{if(!pair.includes(i))return;t.forEach((m,k)=>{if(k===r.act[i]||m.c!=='xichn'||m.dead||m.hp<=0||m.st.sealT>0||m.st.xichnWaitRound===round||blocked.includes(`${i}:${k}`))return;m.st.xichnWaitRound=round;m.st.xichnWait=Math.min(5,(m.st.xichnWait||0)+1);log.push(`${r.seats[i].name} 的後備賈惜春獲得1層〔待〕（${m.st.xichnWait}/5）`)})})}
 // 所有換人共用登場結算；使用即時傷害流程，不額外推進回合。
 function enterXichn(before,state,options){if(!state.team||before.d25Batch||options.silent)return state;let next={...before,...state};const arrivals=next.seats.map((_,i)=>i).filter(i=>next.act[i]!==before.act[i]&&next.chars[i]==='xichn'&&next.hp[i]>0&&next.st[i].xichnWait>0&&!(next.st[i].sealT>0)&&!envSilent(next));for(const i of arrivals){if(next.chars[i]!=='xichn'||next.hp[i]<=0)continue;const out=resolve(next,{},null,null,null,{xichnEntry:i}),fx=out.instantResult;delete out.instantResult;next=out;const offset=options.damage?.length||0;if(fx?.soundCues&&options.hits?.includes(i))fx.soundCues.forEach(e=>e.replaceAttack=false);if(fx?.combat)fx.combat.forEach(e=>{if(Number.isInteger(e.damageIndex))e.damageIndex+=offset});options.log.push(...(fx?.log||[]));for(const key of ['damage','combat','healing','hits','soundCues'])if(options[key])options[key].push(...(fx?.[key]||[]))}next.hp.forEach((v,i)=>options.hp[i]=v);next.st.forEach((v,i)=>options.st[i]=v);next.cp.forEach((v,i)=>options.cp[i]=v);return {team:next.team,act:next.act,swapsLeft:next.swapsLeft,chars:next.chars,hp:options.hp,st:options.st,cp:options.cp}}
@@ -2249,6 +2280,63 @@ function cancelSw(i){if(canCancel(i))db.doc(`rooms/${code}/moves/w${room.round}_
 function resv(i,pos){if(!room.team||room.cfg.training&&room.team[i].length===1)return'';const pend=pendSw(i),left=room.swapsLeft[i];
   const swaps=unlimitedWardenSwaps(room,i)?'∞':left>2?left+'次':left+'/2';
   return`<div class="resv ${pos}">${room.team[i].map((m,k)=>k===room.act[i]?'':`<div data-damage-target="${i}:${k}" class="rchip ${m.dead?'dead':''} ${m.c==='nut'?'nutc':''} ${pend&&pend.to===k?'pend':''}" title="${esc(CHARS[m.c].n)}${m.dead?'（已倒下）':'｜HP '+m.hp+(m.c==='nut'?' / '+nutMax():'')}${m.c==='jia_qiu'?'｜'+(m.st.notExpecting?'不再期待（強壯+20）'+(m.st.timeUpTurns>0?'｜剩'+m.st.timeUpTurns+'回合':''):'期待×'+(m.st.expectation||0))+(m.st.egoStanding?'｜綻放EGO：而立（強壯+1、指定單方面攻擊+2）':'')+(m.st.shield?'｜護盾×'+m.st.shield:''):''}${m.c==='xichn'?'｜待×'+(m.st.xichnWait||0)+'｜切磋琢春 '+xichnStages(m.st).join('／')+'｜余桓'+(m.st.xichnYuhuanUsed?'已使用':'可用'):''}${(m.st.rupture||0)?'｜破裂×'+m.st.rupture:''}${m.c==='zilu'&&(m.st.ziluStrong||0)?'｜強壯×'+m.st.ziluStrong:''}${pend&&pend.to===k&&canCancel(i)?'｜可取消換人':''}" role="button" tabindex="0" aria-haspopup="dialog" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();showReserveStatus(${i},${k})}" ${canSw(i,k)?`draggable="true" ondragstart="event.dataTransfer.setData('text/plain','${k}')"`:''} onclick="showReserveStatus(${i},${k})"><img loading="lazy" decoding="async" src="${charCardSrc(imgK(m.c,m.st,m.hp),pos)}" data-k="${imgK(m.c,m.st,m.hp)}" data-p="${pos}" data-s="0" onerror="imgFb(this)"><span>${CHARS[m.c].n}${m.c==='nut'&&!m.dead?'<br>❤'+Math.max(0,m.hp)+'/'+nutMax():''}</span>${environmentTargetFxUI(i,k)}</div>`).join('')}<div class="reserve-swaps"><span>換人</span><strong>${swaps}</strong></div></div>`}
+function xichnGrowthMember(r,i){
+  if(r?.chars?.[i]==='xichn')return {st:r.st[i],reserve:false};
+  const member=r?.team?.[i]?.find(m=>m.c==='xichn');
+  return member?{st:member.st,reserve:true}:null;
+}
+function xichnGrowthBadge(i){
+  if(!xichnGrowthMember(room,i))return '';
+  const title=`${esc(room.seats[i].name)}的切磋琢春`;
+  return `<button type="button" class="xichn-scroll-badge" data-xichn-scroll="${i}" aria-label="${title}" aria-haspopup="dialog" onclick="showXichnGrowth(${i})"><span class="xichn-scroll-roll" aria-hidden="true"></span></button>`;
+}
+function xichnGrowthScroll(st,reserve=false){
+  const stages=xichnStages(st),recovery=xichnHealBonus(st);
+  const values=[
+    stages[0]<3?`虛弱${3-stages[0]}`:stages[0]>3?`強壯${stages[0]-3}`:'威力無增減',
+    `最大生命×${((70+stages[1]*10)/100).toFixed(1)}`,
+    stages[2]<3?`易損${3-stages[2]}`:stages[2]>3?`守護${stages[2]-3}`:'防護無增減',
+    `回復${recovery>0?'＋':recovery<0?'−':''}${Math.abs(recovery)}`
+  ];
+  const suits=[['♠','黑桃','黑桃命中＞5'],['♥','紅心','紅心成功回血'],['♦','方塊','方塊反擊＞5'],['♣','梅花','梅花成功斷補']];
+  const numerals=['初','一','二','三','四','五','六'];
+  return `<ul class="xichn-scroll-routes">
+    ${suits.map(([suit,suitName,condition],i)=>{
+      const stage=stages[i],half=reserve&&i!==3&&stage<6&&st.xichnReserveProgress?.[i]===1;
+      const progress=stage+(half?0.5:0),progressText=`第${stage}階${half?'，已積半階':''}`;
+      return `<li class="xichn-scroll-row">
+        <span class="xichn-scroll-suit" role="img" aria-label="${suitName}"><b aria-hidden="true">${suit}</b></span>
+        <span class="xichn-scroll-value"><strong>${values[i]}</strong><small>${condition}</small></span>
+        <span class="xichn-scroll-track" role="progressbar" aria-label="${suitName}升階進度" aria-valuemin="0" aria-valuemax="6" aria-valuenow="${progress}" aria-valuetext="${progressText}" style="--progress:${progress}"><span class="xichn-scroll-fill"></span>${numerals.map((n,k)=>`<span class="xichn-scroll-node ${k===stage?'current':k<stage?'passed':''}"><i></i><b>${n}</b></span>`).join('')}</span>
+      </li>`;
+    }).join('')}
+  </ul>`;
+}
+function syncXichnGrowthDialog(){
+  const panel=document.getElementById('xichn-scroll-dialog');
+  if(!panel?.open)return;
+  const i=Number(panel.dataset.seat);
+  const member=code===panel.dataset.room&&String(room?.roundBase)===panel.dataset.roundBase?xichnGrowthMember(room,i):null;
+  if(!member){panel.close();return}
+  const body=panel.querySelector('.xichn-scroll-body');
+  const content=xichnGrowthScroll(member.st,member.reserve);
+  if(content!==panel.growthContent){body.innerHTML=content;panel.growthContent=content}
+}
+function showXichnGrowth(i){
+  if(!xichnGrowthMember(room,i)||document.getElementById('xichn-scroll-dialog'))return;
+  const panel=document.createElement('dialog');
+  panel.id='xichn-scroll-dialog';
+  panel.className='xichn-scroll-dialog';
+  panel.setAttribute('aria-labelledby','xichn-scroll-title');
+  Object.assign(panel.dataset,{room:code,roundBase:room.roundBase,seat:i});
+  panel.innerHTML=`<section class="xichn-scroll-paper"><span class="xichn-scroll-trim" aria-hidden="true"></span><header><h2 id="xichn-scroll-title">切磋琢春</h2><button type="button" class="xichn-scroll-close" autofocus>收卷</button></header><div class="xichn-scroll-body"></div><span class="xichn-scroll-trim" aria-hidden="true"></span></section>`;
+  panel.querySelector('.xichn-scroll-close').addEventListener('click',()=>panel.close());
+  panel.addEventListener('click',e=>{if(e.target===panel)panel.close()});
+  panel.addEventListener('close',()=>panel.remove(),{once:true});
+  document.body.appendChild(panel);
+  panel.showModal();
+  syncXichnGrowthDialog();
+}
 function reserveStatusContent(i,k){
   const m=room?.team?.[i]?.[k];
   if(!m||room.act[i]===k)return '';
@@ -2370,8 +2458,8 @@ function estimateCard(c,h,up=sel===c?!!selUp:room?.up?.[rd()]?.includes(c)){if(h
   if(C[0]==='sinclair'&&skOn&&((S[0].endlessHunger||0)>=40)&&!S[0].laCastrationUsed)return nm+'【La Castration】單方面群體攻擊，預計造成'+envAttack(room,15)+'點傷害';
   if(suit==='S')return nm+(C[0]==='albina'&&albinaFascia(S[0])?'【法西婭：黑桃可斷補】':'')+(lp&&lp.quick?'【快刀亂麻】':'')+'：預計造成最終傷害 '+finText(r,rk,lp&&lp.quick?(halved()?.6:1.2):0,'spade')+' 點（已計算易損、守護、減傷、護盾）'+(C[1]==='heathcliff'&&S[1].shieldSuit==='S'?'（希斯克利夫♠盾減半）':'')+(hungerBonus?`（迫切的飢餓：點數 +${hungerBonus}）`: '')+(lp&&lp.quick?(room.cfg.boss&&s===1?'，並群體攻擊兩位挑戰者':halved()?'，並群體攻擊敵方後備':''):'')+note;
   if(suit==='C')return nm+'：預計造成最終傷害 '+finText(C[0]==='ring'&&ringTibia(S[0])?r:r/2,rk)+' 點（已計算易損、守護、減傷、護盾），並使其本回合治療無效'+(C[1]==='heathcliff'&&S[1].shieldSuit==='C'?'（希斯克利夫♣盾仍可恢復一半治療量）':'')+note;
-if(suit==='H'&&envActive(room,'emergency'))return nm+'：預計獲得 '+envHeal(room,healingGain(S[0],xichnHeartGain(C[0],S[0],r)))+' 點護盾（急救運轉；可被梅花斷補）'+lucioConversionNote;
-if(suit==='H'){const traumaMul=healingFactor(S[0]),raw=envHeal(room,Math.ceil(xichnHeartGain(C[0],S[0],r)*traumaMul)),heartShield=C[1]==='heathcliff'&&S[1].shieldSuit==='H',heal=tidyHp(healedHp(room.hp[s],maxHp(s),heartShield?Math.ceil(raw/2):raw,C[0],S[0])-room.hp[s]);return nm+'：預計回復 '+heal+' 點血量'+(C[0]==='tkt'?'（只補當前血條；原本滿條時改為補回1條、該條1血）':'')+(traumaMul<1?healingNote(S[0])+`（原始 ${r}）`:'')+(heartShield?'（希斯克利夫♥盾減半）':'')+(envActive(room,'allIn')&&+c.slice(1)>=10?'（孤注一擲：回合結束失去5血）':'')+(envActive(room,'kindness')&&heal>0?'（善意：敵方同步回復一半，遵守治療限制）':'')+lucioConversionNote+spiderNote}
+if(suit==='H'&&envActive(room,'emergency'))return nm+'：預計獲得 '+xichnHealingAmount(C[0],S[0],envHeal(room,healingGain(S[0],r)))+' 點護盾（急救運轉；可被梅花斷補）'+lucioConversionNote;
+if(suit==='H'){const traumaMul=healingFactor(S[0]),raw=envHeal(room,Math.ceil(r*traumaMul)),heartShield=C[1]==='heathcliff'&&S[1].shieldSuit==='H',heal=tidyHp(healedHp(room.hp[s],maxHp(s),heartShield?Math.ceil(raw/2):raw,C[0],S[0])-room.hp[s]);return nm+'：預計回復 '+heal+' 點血量'+(C[0]==='tkt'?'（只補當前血條；原本滿條時改為補回1條、該條1血）':'')+(traumaMul<1?healingNote(S[0])+`（原始 ${r}）`:'')+(heartShield?'（希斯克利夫♥盾減半）':'')+(envActive(room,'allIn')&&+c.slice(1)>=10?'（孤注一擲：回合結束失去5血）':'')+(envActive(room,'kindness')&&heal>0?'（善意：敵方同步回復一半，遵守治療限制）':'')+lucioConversionNote+spiderNote}
   return nm+'：免疫攻擊；若被攻擊，反擊最終傷害 '+finText(r,false)+' 點'+note}
 // 每次結算只記錄視覺事件，與血量、命中及回合規則分開。
 function addDamageFx(list,rm,seat,amount,member,shield=false){
@@ -4549,14 +4637,14 @@ function stTxt(i,member){if(!room.st)return'';if(envSilent(room)&&!member)return
   }
   if(drunkAwake(st,c))o.push(tip('✨',st.drunkPermanentAwake?'永久覺醒':'覺醒','額外強壯1、守護1，可以看見全場暗牌。爛醉時自己的暗牌仍會隱藏。'));
   if(st.drunkLegacyBonus)o.push(tip('🍶','青出於藍','暗牌槽＋2，打出暗牌時最終點數＋10。'));
-  if(c==='xichn'){const a=xichnStages(st);o.push(tip('🌱',`切磋琢春 ${a.join('／')}`,`威力、紅心治療、防護、生命路線階段，上限各6；自身紅心治療${xichnHealBonus(st)>=0?'+':''}${xichnHealBonus(st)}，生命倍率${(70+10*a[3])/100}。`));o.push(tip('⌛',`待×${st.xichnWait||0}`, '後備且玩家參戰的回合結束累積，登場消耗；一次固定傷害最多3點，不受威力增減影響，5層對群，單一敵人翻倍。'));o.push(tip('🌿',`余桓${st.xichnYuhuanUsed?'已使用':'可用'}`, '有可上場後備時，非斬殺傷害將生命降至50%以下則保留50%並隨機免費換人，每場一次。'))}
+  if(c==='xichn'){o.push(tip('⌛',`待×${st.xichnWait||0}`, '後備且玩家參戰的回合結束累積，登場消耗；一次固定傷害最多3點，不受威力增減影響，5層對群，單一敵人翻倍。'));o.push(tip('🌿',`余桓${st.xichnYuhuanUsed?'已使用':'可用'}`, '有可上場後備時，非斬殺傷害將生命降至50%以下則保留50%並隨機免費換人，每場一次。'))}
   if(c==='yoshi'){
     if(st.ketsuen)o.push(tip('🩸','血缘【けつえん】','獲得被動【血缘】：天殺不再消除自身手牌與卡牌槽。'));
     if(st.yoshiCd>0)o.push(tip('⏳','天殺冷卻','天殺冷卻中，下回合方可使用。'));
   }
   Object.entries(st.fingerRevenge||{}).forEach(([side])=>{const n=revengeStacks(room,+side,st);if(n)o.push(tip('🎯',`復仇對象×${n}`,`受到玩家${+side+1}方中指成員的非固定傷害時，額外增加${n}點傷害。`))});
   return o.length?`<div class="mut">${o.join('　')}</div>`:''}
-const characterMaxHp=(r,i,c,s0)=>r.silentMax?r.silentMax[i]:Math.max(1,((c===TEST_DUMMY&&soloTestRoom(r))?100:c==='leoc'?5:c==='warden'?Math.ceil(r.cfg.hp*(s0?.wardenFactor||WARDEN_STAGES[Math.min(3,Math.max(1,s0?.wardenStage||1))].factor)):(c==='xichn'?Math.ceil(r.cfg.hp*(70+10*xichnStages(s0||{})[3])/100*(bossHealthFactor(r.cfg,i))):Math.round(r.cfg.hp*(c==='san'||c==='nut'?1.2:1)*(bossHealthFactor(r.cfg,i))*(c==='lucio'&&s0?.lucioDespair?0.8:1))))-((s0&&s0.mdec)||0)+(c==='ring'&&s0?.ringAesthetic?ringMaterials(s0):0)+(c==='albina'?(s0?.albinaMaxBonus||0):0));
+const characterMaxHp=(r,i,c,s0)=>r.silentMax?r.silentMax[i]:Math.max(1,((c===TEST_DUMMY&&soloTestRoom(r))?100:c==='leoc'?5:c==='warden'?Math.ceil(r.cfg.hp*(s0?.wardenFactor||WARDEN_STAGES[Math.min(3,Math.max(1,s0?.wardenStage||1))].factor)):(c==='xichn'?Math.ceil(r.cfg.hp*(70+10*xichnStages(s0||{})[1])/100*(bossHealthFactor(r.cfg,i))):Math.round(r.cfg.hp*(c==='san'||c==='nut'?1.2:1)*(bossHealthFactor(r.cfg,i))*(c==='lucio'&&s0?.lucioDespair?0.8:1))))-((s0&&s0.mdec)||0)+(c==='ring'&&s0?.ringAesthetic?ringMaterials(s0):0)+(c==='albina'?(s0?.albinaMaxBonus||0):0));
 const maxHp=i=>characterMaxHp(room,i,room.chars&&room.chars[i],room.st&&room.st[i]);
 const AUDIO_VOLUME_KEY='d25-audio-volumes';
 const DEFAULT_AUDIO_VOLUME=65;
@@ -5692,12 +5780,13 @@ function combatStatusUI(i,member){
     const detailName=iconKey?`<strong class="status-detail-name">${esc(name)}</strong>`:'';
     return `<details class="status-item ${style||''}${iconClass}" data-effect-kind="${kind}"${room.cfg.training?` data-training-status="${esc(name)}"`:''}>${summary}<div class="status-description">${detailName}${battleEffectText(detail,value=>value)}</div></details>`;
   });
-  return `<div class="status-items" aria-label="狀態與被動">${statuses.join('')||'<span class="status-empty">狀態正常</span>'}</div>`;
+  const scroll=member||!room.pair?.includes(i)?xichnGrowthBadge(i):'';
+  return `<div class="status-items" aria-label="狀態與被動">${scroll}${statuses.join('')||(!scroll?'<span class="status-empty">狀態正常</span>':'')}</div>`;
 }
 function healthBarUI(i,animated=false){const hp=Math.max(0,room.hp[i]),limit=maxHp(i),tkt=room.chars[i]==='tkt',unit=tkt?tktHealth(hp,limit,room.st[i]).unit:0;return`<div class="bar ${tkt?'tkt-bar':''}"><i ${animated?`data-bar="${i}"`:''} style="width:${Math.min(100,hp/limit*100)}%"></i>${tkt?[1,2,3,4].filter(n=>n*unit<limit).map(n=>`<span class="tkt-divider" style="left:${Math.floor(n*unit+1e-9)/limit*100}%" aria-hidden="true"></span>`).join(''):''}</div>`}
 function wardenFighter(i,pos,fallen=false){
   const viewer=rd(),k=room.chars[i],C=CHARS[k],name=k==='warden'?WARDEN_STAGES[wardenStage(room)].n:C.n,hp=Math.max(0,room.hp[i]),maximum=maxHp(i),shield=wardenShownShield(i),noise=i===1&&wardenEndingPending(room),art=i===1&&k==='warden'&&(wardenEndingCorpse(room)||fallen&&wardenStage(room)===2)?WARDEN_FINAL.dead:charArtSrc(imgK(k,room.st[i],hp),pos);
-  return `<section class="fighter warden-fighter ${i===1?'warden-keeper':'warden-ally'} ${fallen||!wardenSeatAlive(room,i)?'dead':''} ${i===viewer?'mine':'enemy'}" data-warden-seat="${i}"><div class="warden-public"><span>${esc(room.seats[i].name)}${i===viewer?'（你）':''}</span><div>${visibleHandUI(i)}${hiddenHandUI(i,{markedOnly:true})}</div></div><div data-damage-target="${i}:${room.act[i]}" class="art-wrap v3 ${pos}" ondragover="event.preventDefault()" ondrop="dropWardenAction(event,${i})">${i===1?wardenCandlesUI():resv(i,pos)}<div class="portrait-frame"><img class="fighter-art ${pos}${room.st[i].wardenPulse?' warden-pulse-aura':''}${room.st[i].wardenStop||room.st[i].wardenCompleteStop?' warden-stop-aura':''}${room.st[i].wardenRapidPulse?' warden-rapid-pulse-aura':''}" alt="${esc(name)}" ${canCancel(i)?`onclick="cancelSw(${i})" title="點擊取消換人"`:''} data-k="${imgK(k,room.st[i],hp)}" data-p="${pos}" data-s="0" data-portrait-src="${art}" onerror="imgFb(this)"></div>${room.st[i].wardenCompleteStop?'<span class="warden-complete-stop-noise" aria-hidden="true"></span>':''}${wardenBoonsUI(i)}</div><div class="fighter-info"><div class="fighter-identity"><div><div class="fighter-name-with-sanity"><span class="fighter-name">${esc(name)}</span>${sanityBadgeUI(i)}</div></div><strong class="fighter-hp${noise?' warden-ending-hp-noise':''}" ${noise?'aria-label="生命訊號受干擾"':`data-hptext="${i}"`}>${noise?'??? / ???':hp+' / '+maximum}</strong></div>${noise?'<div class="bar warden-ending-hp-noise" aria-label="生命訊號受干擾"></div>':healthBarUI(i,true)}${shield?`<div class="shield-readout" role="group" aria-label="護盾" data-beam-shield="${i}"><strong>${shield}</strong></div>`:''}${cpBar(i)}${timeClockUI(i)}${combatStatusUI(i)}${i===1?'':teamInfo(i)}</div></section>`;
+  return `<section class="fighter warden-fighter ${i===1?'warden-keeper':'warden-ally'} ${fallen||!wardenSeatAlive(room,i)?'dead':''} ${i===viewer?'mine':'enemy'}" data-warden-seat="${i}"><div class="warden-public"><span>${esc(room.seats[i].name)}${i===viewer?'（你）':''}</span><div>${visibleHandUI(i)}${hiddenHandUI(i,{markedOnly:true})}</div></div><div data-damage-target="${i}:${room.act[i]}" class="art-wrap v3 ${pos}" ondragover="event.preventDefault()" ondrop="dropWardenAction(event,${i})">${i===1?wardenCandlesUI():resv(i,pos)}<div class="portrait-frame">${xichnGrowthBadge(i)}<img class="fighter-art ${pos}${room.st[i].wardenPulse?' warden-pulse-aura':''}${room.st[i].wardenStop||room.st[i].wardenCompleteStop?' warden-stop-aura':''}${room.st[i].wardenRapidPulse?' warden-rapid-pulse-aura':''}" alt="${esc(name)}" ${canCancel(i)?`onclick="cancelSw(${i})" title="點擊取消換人"`:''} data-k="${imgK(k,room.st[i],hp)}" data-p="${pos}" data-s="0" data-portrait-src="${art}" onerror="imgFb(this)"></div>${room.st[i].wardenCompleteStop?'<span class="warden-complete-stop-noise" aria-hidden="true"></span>':''}${wardenBoonsUI(i)}</div><div class="fighter-info"><div class="fighter-identity"><div><div class="fighter-name-with-sanity"><span class="fighter-name">${esc(name)}</span>${sanityBadgeUI(i)}</div></div><strong class="fighter-hp${noise?' warden-ending-hp-noise':''}" ${noise?'aria-label="生命訊號受干擾"':`data-hptext="${i}"`}>${noise?'??? / ???':hp+' / '+maximum}</strong></div>${noise?'<div class="bar warden-ending-hp-noise" aria-label="生命訊號受干擾"></div>':healthBarUI(i,true)}${shield?`<div class="shield-readout" role="group" aria-label="護盾" data-beam-shield="${i}"><strong>${shield}</strong></div>`:''}${cpBar(i)}${timeClockUI(i)}${combatStatusUI(i)}${i===1?'':teamInfo(i)}</div></section>`;
 }
 function wardenArena(act,fakeVictory=false){
   const L=room.last,viewer=rd(),phase=fakeVictory||room.status==='over'?'對戰結束':wardenEndingPending()?'最終交鋒':room.phase==='reveal'?'公開暗牌':room.phase==='answer'?'問答中':'出牌階段';
@@ -5736,7 +5825,7 @@ const phase=trainingEnded?'訓練結束':room.status!=='playing'?(room.cfg.tutor
     const k=room.chars[i],C=CHARS[k],hp=Math.max(0,room.hp[i]),maximum=maxHp(i),shield=room.st[i].shield||0;
     const publicCards=visibleHandUI(i),cardBacks=hiddenHandUI(i);
     const role=room.cfg.boss?bossRole(room.cfg,i):i===viewer?'你':'對手';
-    return`<section class="fighter ${hp<=0?'dead':''} ${i===viewer?'mine':'enemy'}"><div class="fighter-label"><span class="fighter-seat">玩家 ${String(i+1).padStart(2,'0')}</span><span class="fighter-player-name">${esc(room.seats[i].name)}</span><span class="fighter-role">${role}</span></div><div data-damage-target="${i}:${room.team?room.act[i]:-1}" class="art-wrap ${room.team?'v3':''} ${pos}" ondragover="event.preventDefault()" ondrop="dropSw(event,${i})">${resv(i,pos)}<div class="portrait-frame"><img class="fighter-art ${pos}" alt="${esc(C?C.n:'木人樁')}" ${canCancel(i)?`onclick="cancelSw(${i})" title="點擊取消換人"`:''} data-k="${imgK(k,room.st[i],hp)}" data-p="${pos}" data-s="0" data-portrait-src="${charArtSrc(imgK(k,room.st[i],hp),pos)}" onerror="imgFb(this)"></div>${d25AuraUI(i)}${environmentTargetFxUI(i,room.team?room.act[i]:-1)}</div><div class="fighter-info"><div class="fighter-identity"><div><div class="fighter-name-with-sanity"><div class="fighter-name">${C?esc(C.n):'決鬥者'}</div>${sanityBadgeUI(i)}</div><span class="fighter-owner">${esc(room.seats[i].name)}${i===viewer?'（你）':''}</span></div><span class="fighter-faction">${C?FAC[C.f]:''}</span></div><div class="vital-row" role="group" aria-label="生命"><div class="fighter-hp" data-hptext="${i}">${hp} / ${maximum}</div></div>${healthBarUI(i,true)}${timeClockUI(i)}${shield?`<div class="shield-readout" role="group" aria-label="護盾"><strong>${shield}</strong><div class="shield-meter"><i style="width:${Math.min(100,shield/maximum*100)}%"></i></div></div>`:''}${cpBar(i)}${combatStatusUI(i)}${teamInfo(i)}<div class="fighter-cards" aria-label="手牌概況">${publicCards}${cardBacks}</div></div></section>`;
+    return`<section class="fighter ${hp<=0?'dead':''} ${i===viewer?'mine':'enemy'}"><div class="fighter-label"><span class="fighter-seat">玩家 ${String(i+1).padStart(2,'0')}</span><span class="fighter-player-name">${esc(room.seats[i].name)}</span><span class="fighter-role">${role}</span></div><div data-damage-target="${i}:${room.team?room.act[i]:-1}" class="art-wrap ${room.team?'v3':''} ${pos}" ondragover="event.preventDefault()" ondrop="dropSw(event,${i})">${resv(i,pos)}<div class="portrait-frame">${xichnGrowthBadge(i)}<img class="fighter-art ${pos}" alt="${esc(C?C.n:'木人樁')}" ${canCancel(i)?`onclick="cancelSw(${i})" title="點擊取消換人"`:''} data-k="${imgK(k,room.st[i],hp)}" data-p="${pos}" data-s="0" data-portrait-src="${charArtSrc(imgK(k,room.st[i],hp),pos)}" onerror="imgFb(this)"></div>${d25AuraUI(i)}${environmentTargetFxUI(i,room.team?room.act[i]:-1)}</div><div class="fighter-info"><div class="fighter-identity"><div><div class="fighter-name-with-sanity"><div class="fighter-name">${C?esc(C.n):'決鬥者'}</div>${sanityBadgeUI(i)}</div><span class="fighter-owner">${esc(room.seats[i].name)}${i===viewer?'（你）':''}</span></div><span class="fighter-faction">${C?FAC[C.f]:''}</span></div><div class="vital-row" role="group" aria-label="生命"><div class="fighter-hp" data-hptext="${i}">${hp} / ${maximum}</div></div>${healthBarUI(i,true)}${timeClockUI(i)}${shield?`<div class="shield-readout" role="group" aria-label="護盾"><strong>${shield}</strong><div class="shield-meter"><i style="width:${Math.min(100,shield/maximum*100)}%"></i></div></div>`:''}${cpBar(i)}${combatStatusUI(i)}${teamInfo(i)}<div class="fighter-cards" aria-label="手牌概況">${publicCards}${cardBacks}</div></div></section>`;
   };
   const clashNote=trainingEnded?'':room.status!=='playing'?(room.cfg.tutorial?'練習結束':'勝負已定'):
     room.phase==='answer'?'等待回答，完成後繼續出牌':room.phase==='reveal'?'選擇保持暗牌的卡片，其餘公開':'';
@@ -5983,6 +6072,7 @@ function damagedHp(current,limit,amount,c,s0,log=[],name='時間殺人魔',prepa
 // 強制平等只改目前生命；普通回血不能把超額生命截回上限。
 function healedHp(current,limit,amount,c,s0,log=[],name='時間殺人魔'){
   if(s0?.wardenStage<3&&s0.wardenBroken)return 0;
+  amount=xichnHealingAmount(c,s0,amount);
   if(c==='yisang'&&s0?.nineTea&&!(s0.sealT>0)&&!healingBlocked(s0)&&current>0&&amount>0)amount+=2;
   if(current>0&&amount>0&&s0?.fx?.some(f=>f.k==='aid'&&f.source==='environment')){const gain=addShield(s0,amount,true);s0.envAidGained=(s0.envAidGained||0)+gain;log.push(`🚑【急救運轉】${name} 的治療改為${gain}點護盾`);return current}
   let cap=limit,restore=false;
@@ -6943,19 +7033,39 @@ const fxStart=damage.length,combatStart=combat.length,n=nut[t];const finish=()=>
     hitAllCandles(a,v,'drunkSlash');guard();
     log.push(`${nm(a)} 發動【真•真鎮終斬】（小酌×2群體傷害），不消耗小酌。`);
     const state=settleResolved({instant:true}),next={...rm0,...state,hands:{...rm0.hands},up:{...rm0.up}};
-    Object.assign(next,syncDrunkHands(next));targets.forEach(es=>removeDrunkDarkSlot(next,es,log));settleInstantBattle(next,log,true);
+    Object.assign(next,syncDrunkHands(next));targets.forEach(es=>removeDarkSlot(next,es,log,false));settleInstantBattle(next,log,true);
     return {...next,instantResult:{log,hits:[...new Set(hits)],damage,combat,healing,soundCues,charactersSettled:true}};
   }
   if(Array.isArray(extra?.wardenEvidenceTick)){extra.wardenEvidenceTick.forEach(({seat,amount})=>{if(hp[seat]>0)takeBody(hp,seat,amount,undefined,undefined,'fixed')});guard();const state=settleResolved({instant:true}),next={...rm0,...state};settleInstantBattle(next,log,true);return {...next,instantResult:{log,hits:[...new Set(hits)],damage,combat,healing,soundCues,charactersSettled:true}}}
   if(Number.isInteger(extra?.xichnEntry)||Number.isInteger(extra?.xichnUltimate)){
     const entry=Number.isInteger(extra.xichnEntry),a=entry?extra.xichnEntry:extra.xichnUltimate,target=rm.pair.find(j=>j!==a&&enemies(a).includes(j)&&hp[j]>0)??enemies(a).find(j=>hp[j]>0);
     if(rm.chars[a]!=='xichn'||hp[a]<=0)return {...rm0,instantResult:{log:[],damage:[],combat:[],healing:[],hits:[]}};
-    const waits=st[a].xichnWait||0,group=entry&&waits>=5,base=entry?Math.min(3,waits):15,b=calcBuffs('xichn',st[a]);if(entry)st[a].xichnWait=0;
-    const raw=base*(group&&!enemyGroup(a)?2:1),v=entry?raw:base>0?dm(a,Math.max(0,Math.floor(raw*prevMult('xichn',st[a],'S')+1e-9)+b.strong-b.weak)):0;
-    const targets=group?enemies(a):target===undefined?[]:[target];targets.forEach(es=>{if(hp[es]>0)(group?takeBody:take)(hp,es,v,a,undefined,entry?'fixed':'ultimate');if(group&&tcl)tcl[es].forEach((m,k)=>hitRes(es,k,v,undefined,'始動',undefined,a,'fixed'));if(!entry&&hp[es]>0)st[es].paralysis=Math.max(st[es].paralysis||0,1)});if(group)hitAllCandles(a,v,'fixed');
+    const waits=st[a].xichnWait||0,group=!entry||waits>=5,name=entry?'始動':'醉睡浪浪春',kind=entry?'fixed':'ultimate';
+    const targets=group?enemies(a):target===undefined?[]:[target];
+    const enemyCount=entry?0:environmentMembers({...rm0,hp,st,team:tcl}).filter(m=>targets.includes(m.i)).length+enemyCandles(a).length;
+    const base=entry?Math.min(3,waits)*(group&&!enemyGroup(a)?2:1):5*(enemyCount===1?2:1);
+    const hitsPerTarget=entry?1:2,b=calcBuffs('xichn',st[a]);
+    if(entry)st[a].xichnWait=0;
+    log.push(`${nm(a)} 發動【${name}】${entry?`，消耗${waits}層待，一次固定${base}點${group?'群體':''}單方面攻擊`:`，以基礎${base}點傷害連擊全體敵人2次`}。`);
+    for(let hit=0;hit<hitsPerTarget&&hp[a]>0;hit++){
+      const v=entry?base:dm(a,Math.max(0,Math.floor(base*prevMult('xichn',st[a],'S')+1e-9)+b.strong-b.weak));
+      for(const es of targets){
+        if(hp[es]>0)(group?takeBody:take)(hp,es,v,a,undefined,kind);
+        if(group&&tcl)tcl[es].forEach((_,k)=>{
+          if(k!==xichnPrimary[es])hitRes(es,k,v,undefined,name,undefined,a,kind);
+        });
+      }
+      if(group)hitAllCandles(a,v,kind);
+      guard();
+    }
     if(hits.includes(a))soundCues.push({seat:a,file:'assets/audio/sfx/characters/attack_xichun.mp3',replaceAttack:true});
-    log.push(`${nm(a)} 發動【${entry?'始動':'醉睡浪浪春'}】${entry?`，消耗${waits}層待，一次固定${raw}點${group?'群體':''}單方面攻擊`:'，目前對手受到基礎15點傷害並獲得1回合麻痺'}。`);
-    guard();const state=settleResolved({instant:true}),next={...rm0,...state};settleInstantBattle(next,log,true);return {...next,instantResult:{log,hits:[...new Set(hits)],damage,combat,healing,soundCues,charactersSettled:true}};
+    const state=settleResolved({instant:true}),next={...rm0,...state};
+    if(!entry){
+      Object.assign(next,syncDrunkHands(next));
+      targets.forEach(es=>removeDarkSlot(next,es,log));
+    }
+    settleInstantBattle(next,log,true);
+    return {...next,instantResult:{log,hits:[...new Set(hits)],damage,combat,healing,soundCues,charactersSettled:true}};
   }
   if(['kiraDad','kiraViolet','kiraSacrifice'].some(key=>Number.isInteger(extra?.[key]))){
     const key=['kiraDad','kiraViolet','kiraSacrifice'].find(key=>Number.isInteger(extra?.[key])),a=extra[key],empty=message=>({...rm0,instantResult:{log:[message],hits:[],damage:[],combat:[],healing:[],soundCues:[]}});
@@ -7442,7 +7552,7 @@ const fxStart=damage.length,combatStart=combat.length,n=nut[t];const finish=()=>
         for(let hit=0;hit<count&&(hit===0||d[a.i]>0&&d[a.o]>0);hit++){let b0=dmg({...a,r:gunRank(a)});const hv=rk&&(rm.cfg.boss&&a.i===1||enemyGroup(a.i));if(hv)b0/=2;const v=isoAdapt?0:envBlackDamage(rm,blackDm(a.i,b0),a.s),dodgeBefore=valDodged[a.o]||0,kind=a.s==='S'?'spade':'club',dealt=cardAttack(a.i,kind,()=>take(d,a.o,v,a.i,lfm,kind,playedBlackRank(a.i))),dodged=(valDodged[a.o]||0)>dodgeBefore;if(dealt>0){hits.push(a.i);effd[a.i]=1;if(rm.chars[a.i]==='rufo'&&a.s==='S')rufoTaskEvents[a.i].S=true}if(v>0&&!dodged)got[a.o]=a.i;if(rm.chars[a.i]==='san'&&!dodged)ls(a,v,d);if(a.s==='S'&&dealt>0)d25Success[a.i]=true;log.push(`${nm(a.i)} 的${SU[a.s]}${count>1?'第'+(hit+1)+'次觸發':''}對 ${nm(a.o)} 造成 ${dealt} 點傷害${dodged?'（預知眼閃避）':''}`);if(lh)groupRes(a,v,.6,d);if(lk)log.push(`快刀亂麻（${lh?'群體・最終傷害×0.6':'單體・效果翻倍，最終傷害×1.2'}）`);if(rk){log.push(`六連疾風${hv?'（群體・傷害減半）':'（單體・傷害不減半）'}`);if(hv)groupRes(a,v,undefined,d)}if(count>1)guard0(d)}
         if(gun===VALORANT_GUNS.guardian&&a.s==='C'&&cblk[a.i]&&d[a.o]>0){const dealt=take(d,a.o,envBlackDamage(rm,dm(a.i,5),'C'),a.i,undefined,'club',playedBlackRank(a.i),true);if(dealt>0){effd[a.i]=1;got[a.o]=a.i}log.push(`${nm(a.i)} 的捍衛者斷補成功，追加5點傷害（實際${dealt}）`)}
         if(rk&&tg.s==='D'&&!tg.corrodeDiamond)reflect()
-      }const events=combat.slice(growthStart),black=events.filter(e=>e.source===a.i&&['spade','club'].includes(e.attackKind)).reduce((n,e)=>n+e.amount,0),counter=events.filter(e=>e.source===a.o&&e.attackKind==='counter').reduce((n,e)=>n+e.amount,0);if(black>5)xichnLearning.push({route:0,seat:a.i,member:rm.act?.[a.i]??-1});if(counter>5)xichnLearning.push({route:2,seat:a.o,member:rm.act?.[a.o]??-1})});
+      }const events=combat.slice(growthStart),spadeDamage=events.filter(e=>e.source===a.i&&e.attackKind==='spade').reduce((n,e)=>n+e.amount,0),counter=events.filter(e=>e.source===a.o&&e.attackKind==='counter').reduce((n,e)=>n+e.amount,0);if(spadeDamage>5)xichnLearning.push({route:0,seat:a.i,member:rm.act?.[a.i]??-1});if(counter>5)xichnLearning.push({route:2,seat:a.o,member:rm.act?.[a.o]??-1})});
     d.forEach((v,i)=>hp[i]=v);guard()};
   const sp=ps.filter(p=>p.s==='S');
   [...new Set(sp.map(p=>p.r))].sort((a,b)=>a-b).forEach(r=>group(sp.filter(p=>p.r===r),a=>Math.max(0,a.r-hd(a))));
@@ -7451,7 +7561,7 @@ const fxStart=damage.length,combatStart=combat.length,n=nut[t];const finish=()=>
   ps.forEach(p=>{if(p.s!=='H')return;const target=p.healTarget===undefined?p.i:p.healTarget;if(!heal[p.healKey??target])return;
     if(hp[target]<=0){log.push(`${nm(target)} 已倒下，治療無效`);return}
     const count=gunCount(p);for(let hit=0;hit<count&&hp[target]>0;hit++){
-    let v=isA(p)?Math.max(0,hp[p.o]):gunRank(p);if(target===p.i)v=xichnHeartGain(rm.chars[p.i],st[p.i],v);const mul=healingFactor(st[target]);if(mul<1)v=Math.ceil(v*mul);const heartShield=rm.chars[target]==='heathcliff'&&st[target].shieldSuit==='H'&&hp[target]>0;if(heartShield)v=Math.ceil(v/2);v=envHeal(rm,v);const b=hp[target];hp[target]=healedHp(b,mx(target),v,rm.chars[target],st[target],log,nm(target));recordHeartHeal(target,hp[target]-b,p.i);if(target===p.i&&rm.chars[p.i]==='rufo'&&hp[target]>b)rufoTaskEvents[p.i].H=true;effd[p.i]=1;if(target===p.i&&rm.chars[p.i]==='san'&&!lock[p.i]){const add=st[p.i].feastBoost?Math.round((hp[target]-b)*1.5):(hp[target]-b);st[p.i].feast+=add}log.push(`${nm(p.i)} 的♥${p.corrodeHeart?'侵蝕治療敵方':'治療'} ${nm(target)} +${hp[target]-b}${healingNote(st[target])}${heartShield?'（希斯克利夫♥盾減半）':''}${isA(p)?'（♥A：對手剩餘血量）':''}${count>1?'（第'+(hit+1)+'次觸發）':''}`)}});
+    let v=isA(p)?Math.max(0,hp[p.o]):gunRank(p);const mul=healingFactor(st[target]);if(mul<1)v=Math.ceil(v*mul);const heartShield=rm.chars[target]==='heathcliff'&&st[target].shieldSuit==='H'&&hp[target]>0;if(heartShield)v=Math.ceil(v/2);v=envHeal(rm,v);const b=hp[target];hp[target]=healedHp(b,mx(target),v,rm.chars[target],st[target],log,nm(target));recordHeartHeal(target,hp[target]-b,p.i);if(target===p.i&&rm.chars[p.i]==='rufo'&&hp[target]>b)rufoTaskEvents[p.i].H=true;effd[p.i]=1;if(target===p.i&&rm.chars[p.i]==='san'&&!lock[p.i]){const add=st[p.i].feastBoost?Math.round((hp[target]-b)*1.5):(hp[target]-b);st[p.i].feast+=add}log.push(`${nm(p.i)} 的♥${p.corrodeHeart?'侵蝕治療敵方':'治療'} ${nm(target)} +${hp[target]-b}${healingNote(st[target])}${heartShield?'（希斯克利夫♥盾減半）':''}${isA(p)?'（♥A：對手剩餘血量）':''}${count>1?'（第'+(hit+1)+'次觸發）':''}`)}});
   }
   rm.pair.forEach(i=>{if(st[i].crimsonBreathRound===rm.round)st[i].crimsonBreathRound=0});
   if(!envActive(rm,'cheer')&&gs&&gs.guess>=0&&hp[gs.seat]>0){const g=gs.seat,[x,y]=rm.pair;
@@ -7459,7 +7569,7 @@ const fxStart=damage.length,combatStart=combat.length,n=nut[t];const finish=()=>
     if(!xRank||!yRank)log.push(`旁觀者 ${nm(g)} 本回合未結算猜牌，雙方須各打出一張有點數的牌`);
     else if(xRank===yRank){const before=hp[g];hp[g]=damagedHp(before,mx(g),5,rm.chars[g],st[g],log,nm(g));addDamageFx(damage,rm0,g,recordHpLoss(rm0.chars[g],st[g],before,hp[g]));log.push(`旁觀者 ${nm(g)} 猜了，但雙方牌面點數相同，自損 5 點`)}
     else if(gs.guess===big){
-      if(gs.reward==='heal'){const v=envHeal(rm,Math.ceil(healingFactor(st[g]))),before=hp[g];hp[g]=healedHp(hp[g],mx(g),v,rm.chars[g],st[g],log,nm(g));recordHeal(g,hp[g]-before);log.push(`旁觀者 ${nm(g)} 猜中，回復 ${v} 血${healingNote(st[g])}`)}
+      if(gs.reward==='heal'){const v=envHeal(rm,Math.ceil(healingFactor(st[g]))),before=hp[g];hp[g]=healedHp(hp[g],mx(g),v,rm.chars[g],st[g],log,nm(g));recordHeal(g,hp[g]-before);log.push(`旁觀者 ${nm(g)} 猜中，回復 ${tidyHp(hp[g]-before)} 血${healingNote(st[g])}`)}
       else if(hp[big]>0){
         const dealt=take(hp,big,dm(g,1),g,undefined,'spectatorGuess');
         if(dealt>0)hits.push(g);
@@ -7650,7 +7760,7 @@ const fxStart=damage.length,combatStart=combat.length,n=nut[t];const finish=()=>
   ps.forEach(p=>{if(p.corrosion){st[p.i].san=0;log.push(`${nm(p.i)} 的侵蝕回合結束，下回合理智重置為0`)}});
   if(ps.length===2&&ps.every(p=>!p.none&&!p.v&&'SC'.includes(p.s)))ps.forEach(p=>{if(rm.chars[p.i]==='iso'&&hp[p.i]>0&&st[p.i].isoDualRefresh){st[p.i].isoDual=1;st[p.i].isoDualRefresh=0;log.push(`${nm(p.i)} 的【雙源】於雙方互攻後刷新，本次技能的刷新已使用`)}});
   if(!extra?.wardenLeg){st.forEach(s=>{s.isoCut=0;s.isoAdapt=0});if(tcl)tcl.forEach(t=>t.forEach(m=>{m.st.isoCut=0;m.st.isoAdapt=0}))}
-  Object.keys(cblk).forEach(i=>{if(cblk[i])xichnLearning.push({route:3,seat:+i,member:rm.act?.[i]??-1})});
+  Object.keys(cblk).forEach(i=>{if(cblk[i]&&P[i]?.s==='C')xichnLearning.push({route:3,seat:+i,member:rm.act?.[i]??-1})});
   if(wardenPriest(rm0)&&extra?.wardenLeg){const target=rm.pair.find(i=>i!==1),card=submittedMv[1];if(target!==undefined&&card&&!P[1]?.none){const success=!!effd[1],count=success?(+card.slice(1)>=10?3:2):1;addWardenEvidence(stAt(target,xichnExits[target]?.to??-1),card[0],count,log,nm(target))}if(target!==undefined&&submittedMv[target]?.[0]==='H'&&effd[target]){const lost=reduceWardenEvidence(st[target],2);if(lost)log.push(`${nm(target)} 紅心成功，告解證據-${lost}（剩${wardenEvidence(st[target]).n}層）`)}}
   if(wardenFinalPriest(rm0)&&extra?.wardenLeg){const target=rm.pair.find(i=>i!==1),card=submittedMv[1];if(target!==undefined&&card&&!P[1]?.none&&hp[target]>0){const view={...rm0,hp,st,team:tcl},state=stAt(target,xichnExits[target]?.to??-1);applyWardenMaintenance(view,state,'SC'.includes(card[0])?'Exception':'Breakpoint',wardenMaintenanceCardLayers(card,!!effd[1])+wardenMaintenanceBonus(view),log,nm(target))}if(target!==undefined&&submittedMv[target]?.[0]==='H'&&effd[target])reduceWardenMaintenance(st[target],2)}
   recordValorantIncome(rm,valorantEconomy,P,cblk,cntd,refl,effd,log);
@@ -8497,7 +8607,7 @@ function battleGuideList(title,entries,profile,tone){
   const toneAttr=tone?` data-guide-tone="${tone}"`:'';
   const headingClass=ultimate?' class="profile-ultimate-title" aria-label="25絕技"':tone?' class="character-rule-heading"':'';
   const guideBody=tone==='term'?characterRuleGlossary(profile,esc):`<ul>${entries.map(([name,description])=>
-    `<li><strong>${ultimate?formatBattleSkillNumbers(name):formatCharacterRule(name,profile,esc)}</strong><p>${formatCharacterRule(description,profile,esc)}</p></li>`).join('')}</ul>`;
+    `<li><strong>${ultimate?formatBattleSkillNumbers(name):formatCharacterRule(name,profile,esc)}</strong>${!ultimate&&profile.id==='xichn'&&name==='切磋琢春'?'<div class="battle-guide-skill-text">'+characterSkillDescription(profile,name,description,esc)+'</div>':'<p>'+formatCharacterRule(description,profile,esc)+'</p>'}</li>`).join('')}</ul>`;
   return `<section class="battle-guide-group${panelClass}"${toneAttr}><h3${headingClass}>${characterRuleTitle(title,tone)}</h3>${guideBody}</section>`;
 }
 function battleCharacterGuideUI(characterId,openGuides){
@@ -8538,7 +8648,7 @@ function renderBattleApp(app,html){
   }
   previous.forEach(node=>node.remove());
 }
-function render(){document.body?.classList.toggle('training-active',!!(trainingRoom()&&!trainingPractice.ended&&!trainingPractice.completed||room?.cfg.tutorial));syncCombatActionLock();syncTrainingSpotlight();document.getElementById('forceNextRound').hidden=!canForceNextRound();document.getElementById('resetTestBattleButton').hidden=!canResetTestBattle(room)||combatActionLocked();syncReserveStatus();syncWardenRewrite();scheduleWardenJoint();syncWardenAudio();try{syncBgm()}catch(e){}
+function render(){document.body?.classList.toggle('training-active',!!(trainingRoom()&&!trainingPractice.ended&&!trainingPractice.completed||room?.cfg.tutorial));syncCombatActionLock();syncTrainingSpotlight();document.getElementById('forceNextRound').hidden=!canForceNextRound();document.getElementById('resetTestBattleButton').hidden=!canResetTestBattle(room)||combatActionLocked();syncReserveStatus();syncXichnGrowthDialog();syncWardenRewrite();scheduleWardenJoint();syncWardenAudio();try{syncBgm()}catch(e){}
   preloadBattleArt(room);
   syncWardenFinalFx();
   if(room?.cfg.warden){if(wardenIntroPending())preloadWardenStage(1);else if(room.st)preloadWardenStage(Math.min(3,wardenStage(room)+1))}

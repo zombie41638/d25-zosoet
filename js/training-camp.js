@@ -77,10 +77,10 @@ const TRAINING_DRILLS={
     ['劍痕命中','繼續累積月下青刀，再放置下1回合的劍痕。這次木人樁優先用紅心，觀察傷害與永久易損。','S8','H4',{rounds:2,goal:'bladeScar'}]
   ],
   xichn:[
-    ['以黑牌鍛鍊威力','黑牌造成超過5點傷害時，威力路線成長。','S11','H4',{goal:'xichnPower'}],
-    ['回血改善治療','承受攻擊再用紅心回血，降低自己的治療衰減。','H10','S8',{goal:'xichnHeal'}],
+    ['以黑桃鍛鍊威力','黑桃命中並造成超過5點傷害時，威力路線成長。','S11','H4',{goal:'xichnPower'}],
+    ['回血提升生命上限','用紅心成功回血，提高目前與最大生命。','H10','S8',{goal:'xichnHealth'}],
     ['反擊改善防護','用方塊成功反擊並造成超過5點傷害，降低自己的易損。','D10','S8',{goal:'xichnGuard'}],
-    ['斷補提升生命','用梅花斷補，提高目前與最大生命。','C6','H4',{goal:'xichnHealth'}]
+    ['斷補改善回復','用梅花成功斷補，提高所有來源的回復量。','C6','H4',{goal:'xichnHeal'}]
   ],
   sinclair:[['用血換點與累積飢餓','先用黑桃觀察血量換成點數，再打紅心回復生命以持續累積飢餓。觀察 20 層的高貴品格，達 40 層後勾選 La Castration。','S8','H4',{exchanges:[['S8','H4'],['H10','H5'],['H11','H6'],['H12','H7'],['H13','H8'],['H9','H3'],['H10','H5'],['H11','H6'],['H12','H7'],['H13','H8'],['H9','H3'],['D6','S5']],goal:'laCastrationUsed'}]],
   jia_qiu:[['問與不再期待','先問木人樁手牌。每次答錯都會降低期待，觀察期待歸零後的變化。','S8','H4',{wrongAnswer:true,goal:'notExpecting'}]],
@@ -425,7 +425,7 @@ function trainingGoalReached(r){
   if(goal==='teaBan')return r.teaClubBan?.[battleOpponent(r,player)]===r.last?.round&&r.last?.round>=startedRound;
   if(goal==='dihuiForward')return st.nixing>0&&!!st.dihuiBuff?.guard;
   if(goal==='dihuiAfterimage')return log.some(line=>line.includes('殘像糾纏追擊'))&&st.afterimage>0;
-  const route=['xichnPower','xichnHeal','xichnGuard','xichnHealth'].indexOf(goal);
+  const route=['xichnPower','xichnHealth','xichnGuard','xichnHeal'].indexOf(goal);
   if(route>=0)return st.xichnStages[route]>0;
   return !goal||!!st[goal];
 }
@@ -697,7 +697,7 @@ const TRAINING_SOLO_SUMMARIES={
   albina:'攻擊命中可收集活體材料，斷補可取得更多。材料足夠後就能解除鐵處女。',
   ring:'命中敵人會削減最大生命，同時降低眺望。眺望歸零後就能發動閉館。',
   fslu:'打牌時可以用彈藥提高點數。子彈用完後，可以用影之彼端再裝填。',
-  xichn:'用黑牌、紅心、反擊和斷補分別練習四條成長路線，提升攻擊、治療、防護和生命。',
+  xichn:'用黑桃、紅心、方塊和梅花分別練習威力、生命上限、防護與回復量。',
   sinclair:'用生命換取出牌點數，同時累積無盡飢餓。飢餓達標後能發動 La Castration。',
   yisang:'每隔幾回合可以選擇一種環境，疊加到目前的場地。',
   jia_qiu:'出牌前可以詢問對手的手牌。對手答錯會降低期待，期待歸零後賈丘會變強。'

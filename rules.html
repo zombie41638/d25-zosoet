@@ -82,7 +82,7 @@ h1{font-size:32px;line-height:1.35;margin:0 0 10px;letter-spacing:.03em}h2{font-
   .character-profile-art{height:94px}
 }
 </style>
-<link rel="stylesheet" href="css/character-guides.css?v=13">
+<link rel="stylesheet" href="css/character-guides.css?v=xichun-scroll">
 </head>
 <body>
 <div class="shell">
@@ -94,7 +94,7 @@ h1{font-size:32px;line-height:1.35;margin:0 0 10px;letter-spacing:.03em}h2{font-
     <main id="content"></main>
   </div>
 </div>
-<script src="js/character-rules.js?v=drunk-blue-legacy"></script>
+<script src="js/character-rules.js?v=xichun-growth-release"></script>
 <script>
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const card=(title,text,label='')=>`<article class="card">${label?`<span class="label">${esc(label)}</span>`:''}<h3>${title}</h3><p>${text}</p></article>`;
@@ -185,7 +185,7 @@ status:()=>intro('狀態與名詞','查閱出牌、傷害與行動相關的效�
 function characterProfileCard(character){
   const {id,f,n,tag,art,summary,skills,terms,ultimates}=character;
   const definitions=(entries,tone)=>`<dl>${entries.map(([name,description])=>
-    `<dt>${tone==='ultimate'?formatCharacterRuleNumbers(name,esc):formatCharacterRule(name,character,esc)}</dt><dd>${formatCharacterRule(description,character,esc)}</dd>`).join('')}</dl>`;
+    `<dt>${tone==='ultimate'?formatCharacterRuleNumbers(name,esc):formatCharacterRule(name,character,esc)}</dt><dd>${tone==='skill'?characterSkillDescription(character,name,description,esc):formatCharacterRule(description,character,esc)}</dd>`).join('')}</dl>`;
   return `<article class="card character character-profile" data-character="${esc(id)}" data-faction="${esc(f)}">
     <div class="character-profile-head">
       <div class="character-profile-art"><img src="${esc(art)}" alt="" loading="lazy" decoding="async"></div>
@@ -197,7 +197,7 @@ function characterProfileCard(character){
     </div>
     <details class="character-details">
       <summary>詳細技能</summary>
-      <section class="profile-section"><h4>技能</h4>${definitions(skills)}</section>
+      <section class="profile-section"><h4>技能</h4>${definitions(skills,'skill')}</section>
       ${terms.length?`<section class="profile-section character-rule-panel" data-guide-tone="term"><h4 class="character-rule-heading">專有名詞</h4>${characterRuleGlossary(character,esc)}</section>`:''}
       ${ultimates.length?`<section class="profile-section profile-ultimate character-rule-panel" data-guide-tone="ultimate"><h4 class="profile-ultimate-title" aria-label="25絕技">${characterRuleTitle('25絕技','ultimate')}</h4>${definitions(ultimates,'ultimate')}</section>`:''}
     </details>
