@@ -1116,9 +1116,9 @@ function learnXichn(r,events,log,blocked=[]){
     if(m.c!=='xichn'||m.st.sealT>0||blocked.includes(`${m.i}:${member}`))continue;
     const quota=m.st.xichnGrowth||{},pending=m.st.xichnReserveProgress||[0,0,0,0];
     const stages=xichnStages(m.st);
-    for(const {route,seat,member:source} of events){
-      const reserve=m.k>=0;
-      if(stages[route]>=6||(!reserve&&(seat!==m.i||source!==member)))continue;
+    const reserve=m.k>=0;
+    for(const {route,seat,member:source,selfOnly} of events){
+      if(stages[route]>=6||(reserve?selfOnly:seat!==m.i||source!==member))continue;
       const previous=quota[route]?.round===r.round?quota[route]:null;
       const steps=[0,0,0,0];
       if(reserve&&route!==3){
@@ -2299,7 +2299,7 @@ function xichnGrowthScroll(st,reserve=false){
     stages[2]<3?`易損${3-stages[2]}`:stages[2]>3?`守護${stages[2]-3}`:'防護無增減',
     `回復${recovery>0?'＋':recovery<0?'−':''}${Math.abs(recovery)}`
   ];
-  const suits=[['♠','黑桃','黑桃命中＞5'],['♥','紅心','紅心成功回血'],['♦','方塊','方塊反擊＞5'],['♣','梅花','梅花成功斷補']];
+  const suits=[['♠','黑桃','黑桃攻擊成功'],['♥','紅心','紅心成功回血'],['♦','方塊','方塊反擊成功'],['♣','梅花','梅花成功斷補']];
   const numerals=['初','一','二','三','四','五','六'];
   return `<ul class="xichn-scroll-routes">
     ${suits.map(([suit,suitName,condition],i)=>{
@@ -7553,7 +7553,17 @@ const fxStart=damage.length,combatStart=combat.length,n=nut[t];const finish=()=>
         for(let hit=0;hit<count&&(hit===0||d[a.i]>0&&d[a.o]>0);hit++){let b0=dmg({...a,r:gunRank(a)});const hv=rk&&(rm.cfg.boss&&a.i===1||enemyGroup(a.i));if(hv)b0/=2;const v=isoAdapt?0:envBlackDamage(rm,blackDm(a.i,b0),a.s),dodgeBefore=valDodged[a.o]||0,kind=a.s==='S'?'spade':'club',dealt=cardAttack(a.i,kind,()=>take(d,a.o,v,a.i,lfm,kind,playedBlackRank(a.i))),dodged=(valDodged[a.o]||0)>dodgeBefore;if(dealt>0){hits.push(a.i);effd[a.i]=1;if(rm.chars[a.i]==='rufo'&&a.s==='S')rufoTaskEvents[a.i].S=true}if(v>0&&!dodged)got[a.o]=a.i;if(rm.chars[a.i]==='san'&&!dodged)ls(a,v,d);if(a.s==='S'&&dealt>0)d25Success[a.i]=true;log.push(`${nm(a.i)} 的${SU[a.s]}${count>1?'第'+(hit+1)+'次觸發':''}對 ${nm(a.o)} 造成 ${dealt} 點傷害${dodged?'（預知眼閃避）':''}`);if(lh)groupRes(a,v,.6,d);if(lk)log.push(`快刀亂麻（${lh?'群體・最終傷害×0.6':'單體・效果翻倍，最終傷害×1.2'}）`);if(rk){log.push(`六連疾風${hv?'（群體・傷害減半）':'（單體・傷害不減半）'}`);if(hv)groupRes(a,v,undefined,d)}if(count>1)guard0(d)}
         if(gun===VALORANT_GUNS.guardian&&a.s==='C'&&cblk[a.i]&&d[a.o]>0){const dealt=take(d,a.o,envBlackDamage(rm,dm(a.i,5),'C'),a.i,undefined,'club',playedBlackRank(a.i),true);if(dealt>0){effd[a.i]=1;got[a.o]=a.i}log.push(`${nm(a.i)} 的捍衛者斷補成功，追加5點傷害（實際${dealt}）`)}
         if(rk&&tg.s==='D'&&!tg.corrodeDiamond)reflect()
-      }const events=combat.slice(growthStart),spadeDamage=events.filter(e=>e.source===a.i&&e.attackKind==='spade').reduce((n,e)=>n+e.amount,0),counter=events.filter(e=>e.source===a.o&&e.attackKind==='counter').reduce((n,e)=>n+e.amount,0);if(spadeDamage>5)xichnLearning.push({route:0,seat:a.i,member:rm.act?.[a.i]??-1});if(counter>5)xichnLearning.push({route:2,seat:a.o,member:rm.act?.[a.o]??-1})});
+      }
+      const events=combat.slice(growthStart);
+      const spadeDamage=events.filter(e=>e.source===a.i&&e.attackKind==='spade').reduce((n,e)=>n+e.amount,0);
+      const counterDamage=events.filter(e=>e.source===a.o&&e.attackKind==='counter').reduce((n,e)=>n+e.amount,0);
+      if(spadeDamage>5||(rm.chars[a.i]==='xichn'&&a.s==='S'&&d25Success[a.i])){
+        xichnLearning.push({route:0,seat:a.i,member:rm.act?.[a.i]??-1,selfOnly:spadeDamage<=5});
+      }
+      if(counterDamage>5||(rm.chars[a.o]==='xichn'&&cntd[a.o])){
+        xichnLearning.push({route:2,seat:a.o,member:rm.act?.[a.o]??-1,selfOnly:counterDamage<=5});
+      }
+    });
     d.forEach((v,i)=>hp[i]=v);guard()};
   const sp=ps.filter(p=>p.s==='S');
   [...new Set(sp.map(p=>p.r))].sort((a,b)=>a-b).forEach(r=>group(sp.filter(p=>p.r===r),a=>Math.max(0,a.r-hd(a))));

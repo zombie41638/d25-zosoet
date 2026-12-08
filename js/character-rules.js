@@ -693,16 +693,16 @@ function characterSkillDescription(profile,name,text,escape){
   const formatted=formatCharacterRule(text,profile,escape);
   if(profile.id!=='xichn'||name!=='切磋琢春')return formatted;
   const rows=[
-    ['♠','黑桃','命中並造成超過5點傷害','0.5','虛弱3／2／1 → 無 → 強壯1／2／3'],
+    ['♠','黑桃','黑桃攻擊成功','0.5','虛弱3／2／1 → 無 → 強壯1／2／3'],
     ['♥','紅心','成功恢復生命','0.5','生命上限為基礎生命的70%／80%／90%／100%／110%／120%／130%'],
-    ['♦','方塊','成功反擊並造成超過5點傷害','0.5','易損3／2／1 → 無 → 守護1／2／3'],
+    ['♦','方塊','方塊反擊成功','0.5','易損3／2／1 → 無 → 守護1／2／3'],
     ['♣','梅花','成功斷補','1','所有回復量 −3／−2／−1 → 無 → ＋1／＋2／＋3']
   ];
   const rules='四路各自從第0階起步，最高第6階。惜春自身每路每回合最多升2階。後備觀摩的半階累積滿1階後，才會套用下一階效果。生命上限向上取整，提升時同步補足差額。技能封鎖與沉默期間暫停成長。';
   return `${formatted}<div class="xichn-skill-details"><table class="xichn-skill-table">
     <caption>切磋琢春升階表</caption>
     <thead><tr><th scope="col">花色</th><th scope="col">升階條件</th><th scope="col">第0至6階效果</th></tr></thead>
-    <tbody>${rows.map(([symbol,suit,condition,reserve,effects],i)=>`<tr><th scope="row"><span class="${i===1||i===2?'xichn-rule-red':''}" aria-hidden="true">${symbol}</span> ${escape(suit)}</th><td>${formatCharacterRule(condition,profile,escape)}<small class="xichn-rule-advance">${formatCharacterRule(`自身升2階 · 後備觀摩升${reserve}階`,profile,escape)}</small></td><td>${formatCharacterRule(effects,profile,escape)}</td></tr>`).join('')}</tbody>
+    <tbody>${rows.map(([symbol,suit,condition,reserve,effects],i)=>`<tr><th scope="row"><span class="${i===1||i===2?'xichn-rule-red':''}" aria-hidden="true">${symbol}</span> ${escape(suit)}</th><td>${formatCharacterRule(condition,profile,escape)}<small class="xichn-rule-advance">${formatCharacterRule(`自身升2階 · 後備觀摩升${reserve}階${i===0||i===2?'（傷害須超過5點）':''}`,profile,escape)}</small></td><td>${formatCharacterRule(effects,profile,escape)}</td></tr>`).join('')}</tbody>
     </table><p>${formatCharacterRule(rules,profile,escape)}</p></div>`;
 }
 

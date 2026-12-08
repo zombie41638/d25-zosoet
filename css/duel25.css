@@ -2684,7 +2684,7 @@ img[data-p="left"]:is([src$="_right-shared.webp"],[src$="_right-shared-card.webp
 
 @font-face{
   font-family:"Xichun Scroll Kai";
-  src:url("../assets/fonts/xichun-scroll-kai.woff?v=lacquer") format("woff");
+  src:url("../assets/fonts/xichun-scroll-kai.woff?v=success-labels") format("woff");
   font-style:normal;font-weight:400;font-display:swap;
 }
 :is(.xichn-scroll-badge,.xichn-scroll-dialog){
