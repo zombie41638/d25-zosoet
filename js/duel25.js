@@ -421,13 +421,13 @@ const kiraMatMember=(r,i)=>environmentMembers(r).find(m=>m.i===i&&m.c==='mat');
 const fingerRevengeTotal=r=>environmentMembers(r).reduce((n,m)=>n+Object.entries(m.st.fingerRevenge||{}).reduce((a,[side,v])=>a+Math.min(v,middleFingerCount(r,+side)*2),0),0);
 const kiraSoundFile=n=>`assets/audio/sfx/characters/attack_kira${n}.mp3.MP3`;
 const kiraArt=s=>(s?.kiraHeat||0)>=2?'kira3':'kira1';
-const TEA_SPRING_DESC='出牌前發動，冷卻1次自身參戰。對手開花未滿3層時，保留標記並封鎖本回合的梅花。達3層後消耗全部開花，依標記牌的原始牌面計算：3層取最低點數＋2、4層取最高點數＋4，5層以上取最高＋最低點數＋6，並給予1層〔盛放〕，使對手空過本回合。引爆的固定傷害按梅花規則減半。持有馥郁芬芳時，改用所有標記牌點數總和後減半。';
-CHARS.teaflower={n:'冬柏',t:'',f:'bus',img:'teaflower',sfx:'teaflower',d:`【綻放E.G.O::山茶花】可將本次出牌轉為同點數梅花，冷卻1次自身參戰。梅花命中（即使傷害為0）或成功反擊敵方梅花時，隨機將對手1張未標記的梅花牌標記為〔開花〕。梅花J、Q、K命中時改標記2張。若無可標記的梅花，隨機將一張未標記的牌染成梅花並標記。每張牌限一次，每名對手最多5層。對手打出標記牌並造成傷害時，移除該標記、對手減少1層開花，冬柏獲得1層〔落英繽紛〕（上限6，每2層獲得1虛弱）。標記牌打出但未造成傷害，或因換牌離手時，標記轉到另一張未標記的牌。對手每2層開花獲得1虛弱。【春風爛漫】${TEA_SPRING_DESC}【九人會】開局同隊李箱（鏡世界觀測）取得〔九人會-冬柏〕，所有正常治療額外回復2血。25絕技：【盛開的內心】（任何傷害皆可標記。標記牌失敗消耗另受該牌牌面點數傷害，此追加傷害不再疊開花）、【馥郁芬芳】（引爆改用所有標記牌的點數總和後減半，其他效果照常）。`,
+const TEA_SPRING_DESC='出牌前發動，冷卻1次自身參戰。對手開花未滿3層時，封鎖他本回合的梅花並保留開花。至少3層時引爆全部開花，按標記牌牌面造成固定傷害。3層為（最低點數＋2）÷2，4層為（最高點數＋4）÷2，5層為（最高＋最低點數＋6）÷2，並使對手〔盛放〕、空過本回合。';
+CHARS.teaflower={n:'冬柏',t:'',f:'bus',img:'teaflower',sfx:'teaflower',d:'【Limbus陣營】用梅花命中或反擊敵方梅花累積開花。春風爛漫可封鎖梅花或引爆開花。',
   ss:{n:'春風爛漫',desc:TEA_SPRING_DESC,cost:0,repeat:true,can:teaSpringAvailable,
     fx:(r,i)=>{const next=resolve(r,{},null,null,null,{teaflowerSpring:i}),result=next.instantResult;delete next.instantResult;Object.assign(r,next);r.instantFx={id:(r.instantFx?.id||0)+1,seat:i,chars:[...r.chars],...result};return result.log.join('；');}},
   d25Skills:[
-    {id:1,name:'盛開的內心',type:'輔助型',desc:'任何傷害都能新增1層開花；標記牌未造成傷害時另受其牌面點數傷害，此追加不再新增開花',instantFx:(r,i)=>{r.st[i].teaInner=1;return '【盛開的內心】任何傷害皆能新增開花，標記牌失敗消耗追加該牌牌面點數傷害（不再疊開花）。';}},
-    {id:2,name:'馥郁芬芳',type:'輔助型',desc:'春風爛漫引爆3層以上時，固定傷害改為手中所有標記梅花牌的牌面點數總和，再按梅花規則減半；5層仍會使對手空過',instantFx:(r,i)=>{r.st[i].teaFragrance=1;return '【馥郁芬芳】3層以上引爆固定傷害改為所有標記牌的牌面點數總和，再按梅花規則減半，其他狀態保留。';}}
+    {id:1,name:'盛開的內心',type:'輔助型',desc:'此後冬柏造成傷害都能新增開花。對手打出標記牌卻未造成傷害時，受到等同該牌牌面點數的基礎傷害。這次傷害不會新增開花。',instantFx:(r,i)=>{r.st[i].teaInner=1;return '【盛開的內心】任何傷害皆能新增開花，標記牌失敗消耗追加該牌牌面點數傷害（不再疊開花）。';}},
+    {id:2,name:'馥郁芬芳',type:'輔助型',desc:'永久強化春風爛漫。引爆時，固定傷害改為所有標記牌的牌面點數總和÷2。',instantFx:(r,i)=>{r.st[i].teaFragrance=1;return '【馥郁芬芳】引爆的固定傷害改為所有標記牌的牌面點數總和÷2。';}}
   ]};
 const teaBlooms=(r,i)=>r?.teaflower?.blooms?.[i]||[];
 const teaSourceState=(r,m)=>m.sourceMember<0||m.sourceMember===r.act?.[m.sourceSeat]?r.st?.[m.sourceSeat]:r.team?.[m.sourceSeat]?.[m.sourceMember]?.st;
@@ -4547,7 +4547,7 @@ function stTxt(i,member){if(!room.st)return'';if(envSilent(room)&&!member)return
   if(st.ziluFast)o.push(tip('⚡','超高速（永久）','早於目前對手出牌時立即獲得2層強壯，每回合一次，當回合出牌也受益。'));
   if(st.urgentHunger)o.push(tip('🩸','迫切的飢餓','生命值不低於30%時出牌，消耗當前生命值10%（向上取整），該牌點數增加消耗生命值+1；消耗量增加辛克萊的無盡飢餓。'));if(c==='sinclair')o.push(tip('🍖',`無盡的飢餓×${st.endlessHunger||0}`,'由迫切的飢餓消耗生命或隊友陣亡累積。每20層額外獲得1層強壯；20層獲得高貴的品格；40層可發動一次 La Castration。')+(st.noble?tip('👑','高貴的品格','獲得毅力；永久增加3層強壯。'):'' )+((st.resolve||0)>0?tip('💪',`毅力×${st.resolve||0}`,'受到一般致命傷害時消耗1層毅力並鎖血至1點；斬殺無法阻擋。'):'')+((st.endlessHunger||0)>=40?tip('⚡',st.laCastrationUsed?'La Castration已使用':'La Castration可用',st.laCastrationUsed?'本場已發動過一次，不能再次使用。':'無盡的飢餓達40層時可發動一次，對敵方全體造成15點單方面傷害。'):''));
   if(c==='verg')o.push((st.vergSword?tip('🗡','超高溫羅馬短劍','黑牌攻擊命中時，目標獲得⌈出牌點數×0.3⌉層炎傷；回合結束受到等同炎傷層數的傷害，然後炎傷-1。'):'' )+(st.vergEgo?tip('🌹','綻放EGO：血之洗禮','獲得3層強壯；反擊命中時使攻擊者獲得3層流血。首次護盾破裂時獲得基礎生命值×0.2護盾。')+tip('🛡',`血之洗禮護盾計時 ${st.vergEgoTurns||0}/3`,st.vergShieldStack?'每完成3回合，累加固定5點護盾。':'每完成3回合，護盾刷新為固定5點，不疊加。'):'')+(st.vergShieldStack?tip('🩸','血幕-極','永久使血之洗禮後每3回合獲得的5點護盾可疊加。'):'') );
-  if(c==='teaflower'){o.push(tip('🌺','落英繽紛'+(st.teaPetals||0)+'/6','每2層使冬柏自身獲得1虛弱'));o.push(tip('♣',st.teaClubCd>0?'轉梅花冷卻1次參戰':'轉梅花可用','使用後跳過一次自身參戰回合'));if(st.teaSpringUsedRound!=null)o.push(tip('⏳','春風爛漫冷卻','發動後，下一次自身參戰的整個回合不可再次使用。旁觀和後備不扣冷卻。'));if(st.teaInner)o.push(tip('🌸','盛開的內心','所有傷害皆可加開花；失敗消耗追加牌面傷害，不再疊開花'));if(st.teaFragrance)o.push(tip('🌸','馥郁芬芳','3層以上引爆固定傷害改為所有標記牌點數總和，不受傷害增減影響'))}if(st.nineTea)o.push(tip('🌺','九人會-冬柏','正常治療額外回復2血'));if(!member&&teaBlooms(room,i).length)o.push(tip(teaFlowerIcon(true),'開花'+teaBlooms(room,i).length+'/5','每2層獲得1虛弱。標記牌未造成傷害時轉移；成功造成傷害時移除標記，冬柏獲得落英繽紛。'));if(!member&&teaBloomSkipped(room,i))o.push(tip('🌺','盛放','本回合空過，仍可受到致死傷害。'));
+  if(c==='teaflower'){o.push(tip('🌺','落英繽紛'+(st.teaPetals||0)+'/6','每2層使冬柏自身獲得1虛弱'));o.push(tip('♣',st.teaClubCd>0?'轉梅花冷卻1次參戰':'轉梅花可用','使用後跳過一次自身參戰回合'));if(st.teaSpringUsedRound!=null)o.push(tip('⏳','春風爛漫冷卻','下一次自身參戰時不可使用。'));if(st.teaInner)o.push(tip('🌸','盛開的內心','冬柏的傷害可新增開花。打出標記牌但未造成傷害，會受到該牌牌面點數的基礎傷害。'));if(st.teaFragrance)o.push(tip('🌸','馥郁芬芳','引爆的固定傷害改為所有標記牌的牌面點數總和÷2。'))}if(st.nineTea)o.push(tip('🌺','九人會-冬柏','正常治療額外回復2血'));if(!member&&teaBlooms(room,i).length)o.push(tip(teaFlowerIcon(true),'開花'+teaBlooms(room,i).length+'/5','每2層獲得1虛弱。標記牌未造成傷害時轉移；成功造成傷害時移除標記，冬柏獲得落英繽紛。'));if(!member&&teaBloomSkipped(room,i))o.push(tip('🌺','盛放','本回合空過。'));
   {
     const B=calcBuffs(c,{...st,teaBloomWeak:member?0:teaBloomWeakness(room,i)});
     const bt=[
