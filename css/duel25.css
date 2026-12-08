@@ -1226,14 +1226,16 @@ details.box > summary + div { padding: 0 21px 21px; }
 }
 .combat-shell .fighter-cards .chip.r{color:#9b443f}
 .hidden-card-slots{display:inline-flex;flex-wrap:wrap;gap:inherit;max-width:100%}
-.hidden-card-back{
-  position:relative;border:1px solid #897a57;border-radius:3px;
+.hidden-card-back,
+.combat-shell :is(.hand .c,.battle-mid .pc).hidden-card-back{
+  position:relative;border:1px solid #897a57;border-radius:var(--card-back-radius,3px);
   background:#21372d;box-shadow:inset 0 0 0 1px #17271f;
 }
 .hidden-card-back::after{
-  content:'';position:absolute;top:50%;left:50%;width:4px;height:4px;
+  content:'';position:absolute;top:50%;left:50%;width:var(--card-back-pip,4px);height:var(--card-back-pip,4px);
   background:#b4a176;transform:translate(-50%,-50%) rotate(45deg);
 }
+.combat-shell :is(.c,.pc).hidden-card-back{--card-back-pip:clamp(5px,1vw,9px);--card-back-radius:6px}
 .summary-cards{display:flex;align-items:center;flex-wrap:wrap;gap:3px}
 .summary-cards .chip{margin:0}
 .summary-cards .hidden-card-back,.warden-public .hidden-card-back{box-sizing:border-box;flex:none;width:24px;height:19px}
