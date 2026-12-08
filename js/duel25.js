@@ -421,13 +421,13 @@ const kiraMatMember=(r,i)=>environmentMembers(r).find(m=>m.i===i&&m.c==='mat');
 const fingerRevengeTotal=r=>environmentMembers(r).reduce((n,m)=>n+Object.entries(m.st.fingerRevenge||{}).reduce((a,[side,v])=>a+Math.min(v,middleFingerCount(r,+side)*2),0),0);
 const kiraSoundFile=n=>`assets/audio/sfx/characters/attack_kira${n}.mp3.MP3`;
 const kiraArt=s=>(s?.kiraHeat||0)>=2?'kira3':'kira1';
-const TEA_SPRING_DESC='出牌前發動，冷卻1次自身參戰。對手開花未滿3層時，封鎖他本回合的梅花並保留開花。至少3層時引爆全部開花，按標記牌牌面造成固定傷害。3層為（最低點數＋2）÷2，4層為（最高點數＋4）÷2，5層為（最高＋最低點數＋6）÷2，並使對手〔盛放〕、空過本回合。';
+const TEA_SPRING_DESC='出牌前可以發動，冷卻1次自身參戰。對手的開花少於3層時，會封鎖他本回合的梅花，並保留開花。達到3層時，引爆全部開花，依標記牌的牌面點數造成固定傷害。3層時為（最低點數＋2）÷2，4層時為（最高點數＋4）÷2，5層時為（最高點數＋最低點數＋6）÷2。引爆5層還會使對手進入〔盛放〕，空過本回合。';
 CHARS.teaflower={n:'冬柏',t:'',f:'bus',img:'teaflower',sfx:'teaflower',d:'【Limbus陣營】用梅花命中或反擊敵方梅花累積開花。春風爛漫可封鎖梅花或引爆開花。',
   ss:{n:'春風爛漫',desc:TEA_SPRING_DESC,cost:0,repeat:true,can:teaSpringAvailable,
     fx:(r,i)=>{const next=resolve(r,{},null,null,null,{teaflowerSpring:i}),result=next.instantResult;delete next.instantResult;Object.assign(r,next);r.instantFx={id:(r.instantFx?.id||0)+1,seat:i,chars:[...r.chars],...result};return result.log.join('；');}},
   d25Skills:[
     {id:1,name:'盛開的內心',type:'輔助型',desc:'此後冬柏造成傷害都能新增開花。對手打出標記牌卻未造成傷害時，受到等同該牌牌面點數的基礎傷害。這次傷害不會新增開花。',instantFx:(r,i)=>{r.st[i].teaInner=1;return '【盛開的內心】任何傷害皆能新增開花，標記牌失敗消耗追加該牌牌面點數傷害（不再疊開花）。';}},
-    {id:2,name:'馥郁芬芳',type:'輔助型',desc:'永久強化春風爛漫。引爆時，固定傷害改為所有標記牌的牌面點數總和÷2。',instantFx:(r,i)=>{r.st[i].teaFragrance=1;return '【馥郁芬芳】引爆的固定傷害改為所有標記牌的牌面點數總和÷2。';}}
+    {id:2,name:'馥郁芬芳',type:'輔助型',desc:'永久強化春風爛漫。引爆時，先把所有標記牌的牌面點數相加，再除以2，結果就是引爆的固定傷害。',instantFx:(r,i)=>{r.st[i].teaFragrance=1;return '【馥郁芬芳】引爆的固定傷害改為所有標記牌的牌面點數總和÷2。';}}
   ]};
 const teaBlooms=(r,i)=>r?.teaflower?.blooms?.[i]||[];
 const teaSourceState=(r,m)=>m.sourceMember<0||m.sourceMember===r.act?.[m.sourceSeat]?r.st?.[m.sourceSeat]:r.team?.[m.sourceSeat]?.[m.sourceMember]?.st;
