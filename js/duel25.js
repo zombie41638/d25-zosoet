@@ -5781,7 +5781,7 @@ function combatStatusUI(i,member){
     const detailName=iconKey?`<strong class="status-detail-name">${esc(name)}</strong>`:'';
     return `<details class="status-item ${style||''}${iconClass}" data-effect-kind="${kind}"${room.cfg.training?` data-training-status="${esc(name)}"`:''}>${summary}<div class="status-description">${detailName}${battleEffectText(detail,value=>value)}</div></details>`;
   });
-  const scroll=member||!room.pair?.includes(i)?xichnGrowthBadge(i):'';
+  const scroll=!member&&!room.pair?.includes(i)?xichnGrowthBadge(i):'';
   return `<div class="status-items" aria-label="狀態與被動">${scroll}${statuses.join('')||(!scroll?'<span class="status-empty">狀態正常</span>':'')}</div>`;
 }
 function healthBarUI(i,animated=false){const hp=Math.max(0,room.hp[i]),limit=maxHp(i),tkt=room.chars[i]==='tkt',unit=tkt?tktHealth(hp,limit,room.st[i]).unit:0;return`<div class="bar ${tkt?'tkt-bar':''}"><i ${animated?`data-bar="${i}"`:''} style="width:${Math.min(100,hp/limit*100)}%"></i>${tkt?[1,2,3,4].filter(n=>n*unit<limit).map(n=>`<span class="tkt-divider" style="left:${Math.floor(n*unit+1e-9)/limit*100}%" aria-hidden="true"></span>`).join(''):''}</div>`}
