@@ -515,20 +515,36 @@ const revengeStacks=(r,i,s)=>Math.min(s?.fingerRevenge?.[middleFingerSide(r,i)]|
 function normalizeFingerRevenge(r){environmentMembers(r).forEach(m=>{Object.keys(m.st.fingerRevenge||{}).forEach(side=>m.st.fingerRevenge[side]=Math.min(m.st.fingerRevenge[side],middleFingerCount(r,+side)*2))});syncEnvironmentTeam(r);return r}
 function initMiddleFinger(r){r.lkdRedraws=r.seats.map((_,i)=>lkdRedrawRemaining(r,i));environmentMembers(r).forEach(m=>{if(m.c!=='lkd'||m.st.lkdAssembled)return;m.st.lkdAssembled=1;const others=middleFingerCount(r,m.i)-1;if(others>0){m.st.shield=(m.st.shield||0)+5;m.st.shieldPersistent=(m.st.shieldPersistent||0)+5;r.lkdRedraws[m.i]+=others}});syncEnvironmentTeam(r);return r}
 const lkdSoundFile=n=>`assets/audio/sfx/characters/attack_lkd${n}.MP3`;
-CHARS.drunk={n:'醉手夜客',t:'',f:'bus',img:'drunk',sfx:'drunk',d:'【與酒協行 心無所畏】小酌上限5層，效果累積。1層無效果；2層增加1個暗牌槽，隱藏自己的暗牌、隨機蓋牌，暗牌最終點數＋2；3層獲得強壯1、守護1；4層再增加1個暗牌槽，暗牌最終點數改為＋3；5層覺醒，額外獲得強壯1、守護1並看見全場暗牌，維持到退酒。受到原始牌面7點以上的牌造成傷害（含護盾吸收）會退酒1層，每回合最多一次，點數或傷害加成不影響門檻。【酌酒】每次參戰可在出牌前選擇一次，回合結束獲得1層小酌，再結算退酒。25絕技：【真•真鎮終斬】（小酌×2基礎群體傷害，含敵方後備，單敵翻倍，每名敵方玩家永久失去1個暗牌槽）。',
+const DRUNK_STACK_MAX=6;
+const DRUNK_LEGACY_DESC='選擇一名存活的友方成員（含自己和後備），給予永久覺醒。若選擇其他成員，另外增加2個暗牌槽，打出暗牌時最終點數＋10。';
+CHARS.drunk={n:'醉手夜客',t:'',f:'bus',img:'drunk',sfx:'drunk',d:`【與酒協行 心無所畏】依小酌層數獲得效果。2層增加1個暗牌槽，隱藏自己的暗牌並隨機蓋牌，暗牌最終點數＋2。4層再加1個暗牌槽，暗牌最終點數改為＋4。5層下回合獲得覺醒，額外獲得1層強壯及1層守護，並看見全場暗牌。6層獲得〔爛醉〕，所有手牌都變成暗牌，且對自己隱藏。額外暗牌槽隨層數及換人調整，換人保留層數。受到原始牌面7點以上的牌造成傷害（含護盾吸收）會退酒1層，每回合最多一次。【酌酒】出牌前可發動一次。若該回合未使用黑牌，回合結束時小酌＋1，再結算退酒。〔小酌〕上限6層，每3層給予1強壯、1守護。25絕技：【青出於藍】${DRUNK_LEGACY_DESC}【真•真鎮終斬】小酌×2基礎群體傷害，含敵方後備，單敵翻倍，每名敵方玩家永久失去1個暗牌槽。`,
   d25Skills:[
+    {id:1,name:'青出於藍',type:'輔助型',desc:DRUNK_LEGACY_DESC,instantFx:grantDrunkLegacy},
     {id:2,name:'真•真鎮終斬',type:'進攻型',desc:'敵人含後備各受到小酌×2基礎傷害，單敵翻倍；每名敵方玩家永久失去1個暗牌槽',instantFx:runDrunkInstant}
   ]};
-const drunkStacks=s=>Math.min(5,s?.drunkSip||0);
-const drunkAwake=s=>drunkStacks(s)===5;
-const drunkSlots=s=>(drunkStacks(s)>=2?1:0)+(drunkStacks(s)>=4?1:0);
-const drunkDarkBonus=(st,up)=>up?0:drunkStacks(st)>=4?3:drunkStacks(st)>=2?2:0;
+const drunkStacks=s=>Math.min(DRUNK_STACK_MAX,s?.drunkSip||0);
+const drunkAwake=(s,c='drunk')=>!!s?.drunkPermanentAwake||c==='drunk'&&drunkStacks(s)>=5;
+const drunkSlots=(c,s)=>(s?.drunkLegacyBonus?2:0)+(c==='drunk'?(drunkStacks(s)>=4?2:drunkStacks(s)>=2?1:0):0);
+const drunkDarkBonus=(c,st,up)=>up||c==='_'||st.sealT>0?0:
+  (st.drunkLegacyBonus?10:0)+(c==='drunk'?(drunkStacks(st)>=4?4:drunkStacks(st)>=2?2:0):0);
 const drunkActive=(r,i)=>r?.chars?.[i]==='drunk'&&!(r.st[i].sealT>0)&&!envSilent(r);
+const drunkBlackout=(r,i)=>drunkActive(r,i)&&drunkStacks(r.st[i])===DRUNK_STACK_MAX;
+const drunkSightActive=(r,i)=>!!r?.st?.[i]&&!(r.st[i].sealT>0)&&!envSilent(r)&&drunkAwake(r.st[i],r.chars[i]);
 function drunkCanSee(r,viewer,owner,up=false,concealPhase=false){
-  if(!drunkActive(r,viewer))return viewer===owner||up||wardenAllies(r,viewer,owner);
-  const st=r.st[viewer];if(drunkAwake(st))return true;
-  if(viewer===owner&&drunkStacks(st)>=2&&(!up||concealPhase))return false;
+  if(viewer===owner&&drunkBlackout(r,owner))return false;
+  if(drunkSightActive(r,viewer))return true;
+  if(viewer===owner&&drunkActive(r,viewer)&&drunkStacks(r.st[viewer])>=2&&(!up||concealPhase))return false;
   return viewer===owner||up||wardenAllies(r,viewer,owner);
+}
+const drunkLegacyTargets=(r,i)=>environmentMembers(r).filter(m=>alliedSeats(r,i).includes(m.i));
+const drunkLegacyTarget=(r,i,target)=>drunkLegacyTargets(r,i).find(m=>m.i===target?.seat&&m.k===target?.member);
+function grantDrunkLegacy(r,i,target){
+  const member=drunkLegacyTarget(r,i,target);
+  if(!member)return '青出於藍目前沒有可用的目標。';
+  const self=member.i===i&&member.k<0;
+  member.st.drunkPermanentAwake=true;
+  if(!self)member.st.drunkLegacyBonus=true;
+  return `${CHARS[member.c].n} 獲得永久〔覺醒〕${self?'':'、暗牌槽＋2，暗牌最終點數＋10'}。`;
 }
 function soberDrunk(r,cardHits,log){
   if(envSilent(r))return;
@@ -538,7 +554,7 @@ function soberDrunk(r,cardHits,log){
     if(m?.c!=='drunk'||m.st.sealT>0||m.st.drunkWakeRound===r.round||!drunkStacks(m.st))continue;
     m.st.drunkWakeRound=r.round;
     m.st.drunkSip=drunkStacks(m.st)-1;
-    log.push(`${r.seats[e.seat].name} 的醉手夜客受到原始牌面7點以上的牌傷害，退酒1層（小酌${m.st.drunkSip}/5）`);
+    log.push(`${r.seats[e.seat].name} 的醉手夜客受到原始牌面7點以上的牌傷害，退酒1層（小酌${m.st.drunkSip}/${DRUNK_STACK_MAX}）`);
   }
 }
 function drunkDrinkAvailable(r,i){
@@ -548,9 +564,9 @@ function drunkDrinkAvailable(r,i){
     !isoPending(r)&&!valorantShopPending(r)&&!mirrorPending(r)&&!environmentTradePending(r)&&!d25DrawPending(r);
 }
 function drunkDrinkUI(r,i){
-  if(drunkActive(r,i)&&r.st[i].drunkDrink?.round===r.round)return '<span class="mut">酌酒已選擇，回合結束時結算</span>';
+  if(drunkActive(r,i)&&r.st[i].drunkDrink?.round===r.round)return '<span class="mut">酌酒已選擇，未使用黑牌才會增加小酌</span>';
   if(!drunkDrinkAvailable(r,i))return '';
-  return '<button type="button" title="每次參戰可使用一次。回合結束時小酌＋1，上限5層，接著結算受傷退酒。" onclick="playDrunkDrink()">酌酒 ＋1</button>';
+  return '<button type="button" title="每次參戰可使用一次。若本回合未使用黑牌，回合結束時小酌＋1，上限6層。" onclick="playDrunkDrink()">酌酒</button>';
 }
 function playDrunkDrink(){
   const i=rd();
@@ -564,28 +580,35 @@ function armDrunkDrink(i){
   syncEnvironmentTeam(r);
   db.doc(move).set(null).then(()=>save(r)).catch(()=>{}).finally(()=>{if(busy===lock)busy='';tick()});
 }
-function finishDrunkTurn(r,log,soundCues,combat){
+function finishDrunkTurn(r,played,log,soundCues,combat){
   for(const i of r.pair){
     if(!drunkActive(r,i)||r.hp[i]<=0)continue;
     const st=r.st[i],choice=st.drunkDrink;
     delete st.drunkDrink;
     if(choice?.round!==r.round||choice.delta!==1)continue;
+    if(played[i]&&['S','C'].includes(played[i][0])){log.push(`${r.seats[i].name} 本回合使用黑牌，【酌酒】未增加小酌。`);continue}
     const before=drunkStacks(st);
-    st.drunkSip=Math.min(5,before+1);
+    st.drunkSip=Math.min(DRUNK_STACK_MAX,before+1);
     if(st.drunkSip===before)continue;
     recordCombatEffect(r,combat,i,i,'drink');
     soundCues.push({seat:i,file:'assets/audio/sfx/characters/drink_drunk.mp3'});
-    log.push(`${r.seats[i].name} 發動【酌酒】，小酌＋1（${st.drunkSip}/5）`);
+    log.push(`${r.seats[i].name} 發動【酌酒】，小酌＋1（${st.drunkSip}/${DRUNK_STACK_MAX}）`);
   }
 }
-function syncDrunkHands(r){if(!r.hands)return r;r.drunkSlots={...(r.drunkSlots||{})};r.drunkSlotDebt={...(r.drunkSlotDebt||{})};r.hands={...r.hands};r.up={...r.up};r.deck=[...r.deck];r.pend=[...(r.pend||[])];
-  r.seats.forEach((_,i)=>{const want=r.chars[i]==='drunk'?drunkSlots(r.st[i]):0,old=r.drunkSlots[i]||0,delta=want-old;r.drunkSlots[i]=want;if(!delta&&!r.pend.includes(i))return;
-    r.hands[i]=[...r.hands[i]];r.up[i]=[...r.up[i]];
+function syncDrunkHands(r){if(!r.hands)return r;r.drunkSlots={...(r.drunkSlots||{})};r.drunkSlotDebt={...(r.drunkSlotDebt||{})};r.drunkBlackout={...(r.drunkBlackout||{})};r.hands={...r.hands};r.up={...r.up};r.deck=[...r.deck];r.pend=[...(r.pend||[])];
+  r.seats.forEach((_,i)=>{
+    const blackout=drunkBlackout(r,i),wasBlackout=!!r.drunkBlackout[i];
+    const want=drunkSlots(r.chars[i],r.st[i]),old=r.drunkSlots[i]||0,delta=want-old;
+    r.drunkSlots[i]=want;
+    r.drunkBlackout[i]=blackout;
+    if(!delta&&!blackout&&!wasBlackout&&!r.pend.includes(i))return;
+    r.hands[i]=[...r.hands[i]];r.up[i]=blackout?[]:[...r.up[i]];
     if(delta){const floor=Math.max(r.oc[i],r.up[i].length),capacity=r.hands[i].length+delta-(r.drunkSlotDebt[i]||0),target=Math.max(floor,capacity);r.drunkSlotDebt[i]=Math.max(0,floor-capacity);
       while(r.hands[i].length<target){if(!r.deck.length)r.deck=newDeck(Object.values(r.hands).flat());r.hands[i].push(r.deck.shift())}
       while(r.hands[i].length>target){const hidden=subtractCards(r.hands[i],r.up[i]);if(!hidden.length)break;r.hands[i]=removeCardOnce(r.hands[i],rnd(hidden))}
     }
-    r.pend=r.pend.filter(j=>j!==i);const short=r.oc[i]-r.up[i].length;if(!(short>0)||r.hp[i]<=0)return;
+    r.pend=r.pend.filter(j=>j!==i);if(blackout)return;
+    const short=r.oc[i]-r.up[i].length;if(!(short>0)||r.hp[i]<=0)return;
     const hidden=subtractCards(r.hands[i],r.up[i]);if(hidden.length<=short)r.up[i].push(...hidden);
     else if(drunkActive(r,i)&&drunkStacks(r.st[i])>=2){const shuffled=hidden.slice();for(let n=shuffled.length-1;n>0;n--){const j=Math.floor(Math.random()*(n+1));[shuffled[n],shuffled[j]]=[shuffled[j],shuffled[n]]}r.up[i].push(...shuffled.slice(0,short))}
     else r.pend.push(i);
@@ -2318,7 +2341,7 @@ function estimateCard(c,h,up=sel===c?!!selUp:room?.up?.[rd()]?.includes(c)){if(h
   if(C[0]==='sora'&&sunCardSel&&sel===c)S[0].cmd=null;
   if(C[0]==='fsfu'&&skOn&&fsfuShellAvailable(room,s))S[0].fsfuShellForCard=true;
   const fsluBonus=C[0]==='fslu'?fsluSpendAmount(S[0],fsluPick):0;
-  const darkBonus=C[0]==='drunk'?drunkDarkBonus(S[0],up):0;
+  const darkBonus=drunkDarkBonus(C[0],S[0],!!up&&!drunkBlackout(room,s));
   const originalCard=c;if(C[0]==='teaflower'&&skOn&&teaClubAvailable(room,s))c='C'+c.slice(1);c=umbRageCard(C[0],S[0],lucioCard(C[0],S[0],c));const spiderPreview=C[0]==='spider'?spiderSpendAmount(S[0],c[0],spiderPick):0,spiderNote=C[0]==='spider'?`（消耗${spiderPreview}層${'SC'.includes(c[0])?'赤曈：黑牌點數+'+spiderPreview/5:'懺悔：出牌立即獲得'+spiderPreview/5+'盾'}；牌效成功獲得最終點數×${S[0].spiderGain||1}層，失敗減半，小數捨去）`:'';
   if(s!==1&&'SC'.includes(c[0])&&wardenCandle(room)(wardenCandleTarget)){const rank=fixedCardRank(S[0],effRank(C[0],S[0],c,prevMult(C[0],S[0],c[0]),wardenPreviewJoint(s,originalCard)+spiderPreview/5+fsluBonus)+darkBonus),pulse=S[0].wardenPulse?5:0,sanity=S[0].san||0;return cs(originalCard)+'：攻擊刑罰之燭台，'+`基礎傷害${rank+pulse}點（梅花不減傷；理智與角色攻擊加成照常）`+`；看守仍會攻擊你。${sanity>=45?'理智45傷害＋2。':''}`}
 
@@ -4521,9 +4544,11 @@ function stTxt(i,member){if(!room.st)return'';if(envSilent(room)&&!member)return
     const AA=CHARS[c]&&CHARS[c].arts;if(st.artOn&&AA){const a=AA.find(x=>x.id===st.art);if(a)ex2.push(tip('✨',`戰技【${(shinActive(st)&&a.n2)||a.n}】本回合生效`,'本回合生效中的角色戰技效果。'))}
     if(ex2.length)o.push(ex2.join('　'))}
   if(c==='drunk'){
-    o.push(tip('🍶','小酌×'+drunkStacks(st)+'/5','2層：暗牌槽＋1、暗牌點數＋2、隨機蓋牌。3層：強壯1、守護1。4層：再加1暗牌槽，暗牌點數改為＋3。5層：覺醒。'));
-    if(drunkAwake(st))o.push(tip('✨','覺醒','額外強壯1、守護1，看見全場暗牌，持續到退酒。'));
+    o.push(tip('🍶','小酌×'+drunkStacks(st)+'/'+DRUNK_STACK_MAX,'每3層給予1強壯、1守護。2層暗牌槽＋1、暗牌點數＋2、隨機蓋牌。4層再加1暗牌槽、暗牌點數改為＋4。5層下回合覺醒，6層爛醉。'));
+    if(drunkStacks(st)===DRUNK_STACK_MAX)o.push(tip('🍶','爛醉','所有手牌皆為暗牌，自己的牌面全部隱藏。'));
   }
+  if(drunkAwake(st,c))o.push(tip('✨',st.drunkPermanentAwake?'永久覺醒':'覺醒','額外強壯1、守護1，可以看見全場暗牌。爛醉時自己的暗牌仍會隱藏。'));
+  if(st.drunkLegacyBonus)o.push(tip('🍶','青出於藍','暗牌槽＋2，打出暗牌時最終點數＋10。'));
   if(c==='xichn'){const a=xichnStages(st);o.push(tip('🌱',`切磋琢春 ${a.join('／')}`,`威力、紅心治療、防護、生命路線階段，上限各6；自身紅心治療${xichnHealBonus(st)>=0?'+':''}${xichnHealBonus(st)}，生命倍率${(70+10*a[3])/100}。`));o.push(tip('⌛',`待×${st.xichnWait||0}`, '後備且玩家參戰的回合結束累積，登場消耗；一次固定傷害最多3點，不受威力增減影響，5層對群，單一敵人翻倍。'));o.push(tip('🌿',`余桓${st.xichnYuhuanUsed?'已使用':'可用'}`, '有可上場後備時，非斬殺傷害將生命降至50%以下則保留50%並隨機免費換人，每場一次。'))}
   if(c==='yoshi'){
     if(st.ketsuen)o.push(tip('🩸','血缘【けつえん】','獲得被動【血缘】：天殺不再消除自身手牌與卡牌槽。'));
@@ -5509,19 +5534,32 @@ function fsfuSnipeUI(r,i){
   const selectTarget=`<label for="fsfuSnipeTarget">目標</label><select id="fsfuSnipeTarget" ${disabled}>${targets.map(m=>`<option value="${m.i}:${m.k}">${esc(r.seats[m.i].name)} · ${esc(CHARS[m.c]?.n||'角色')}${m.k<0?'（出戰）':'（後備）'}</option>`).join('')}</select>`;
   return `<div class="pd-btn"><span class="ultimate-type">進攻型</span><b>狙殺</b><span class="ultimate-effect">${battleEffectText(skill.desc,formatBattleSkillNumbers)} （目前 ${FSFU_SNIPE_BASE_DAMAGE}＋${bonus}＝${FSFU_SNIPE_BASE_DAMAGE+bonus} 點）</span>${selectTarget}<button type="button" ${disabled} onclick="triggerD25(1)">發動狙殺</button></div>`;
 }
+function drunkLegacyUI(r,i){
+  const skill=CHARS.drunk.d25Skills[0],disabled=trainingUltimateAllowed(r,i,skill.id)?'':'disabled';
+  const options=drunkLegacyTargets(r,i).map(m=>`<option value="${m.i}:${m.k}">${esc(r.seats[m.i].name)} · ${esc(CHARS[m.c].n)}${m.i===i&&m.k<0?'（自己）':m.k<0?'（出戰）':'（後備）'}</option>`).join('');
+  return `<div class="pd-btn"><span class="ultimate-type support">輔助型</span><b>${skill.name}</b><span class="ultimate-effect">${battleEffectText(skill.desc,formatBattleSkillNumbers)}</span><label for="drunkLegacyTarget">目標</label><select id="drunkLegacyTarget" ${disabled}>${options}</select><button type="button" ${disabled} onclick="triggerD25(1)">發動青出於藍</button></div>`;
+}
+const d25TargetFinder=(r,i,skill)=>skill===1?({fsfu:fsfuSnipeTarget,drunk:drunkLegacyTarget})[r.chars[i]]:undefined;
+function isD25TargetValid(r,i,skill,target){
+  const find=d25TargetFinder(r,i,skill);
+  return !find||!!find(r,i,target);
+}
 function triggerD25(sid){
   if(battleObservationActive())return;
   const s = d25PopupSeat();
   if (!room || isoPending() || valorantShopPending() || mirrorPending() || envSilent(room) || s < 0 || d25DrawPending() || environmentTradePending()) return;
   if(!d25SkillAvailable(room,s,sid)||room.cfg.training&&!trainingUltimateAllowed(room,s,sid))return;
   let target;
-  if(room.chars[s]==='fsfu'&&sid===1){
-    const value=document.getElementById('fsfuSnipeTarget')?.value;
-    const onlyTarget=trainingRoom()?fsfuSnipeTargets(room,s):[];
-    if(value){const [seat,member]=value.split(':').map(Number);target={seat,member};}
-    else if(onlyTarget.length===1)target={seat:onlyTarget[0].i,member:onlyTarget[0].k};
-    else return;
-    if(!fsfuSnipeTarget(room,s,target))return;
+  const findTarget=d25TargetFinder(room,s,sid);
+  if(findTarget){
+    const sniper=room.chars[s]==='fsfu';
+    const value=document.getElementById(sniper?'fsfuSnipeTarget':'drunkLegacyTarget')?.value;
+    if(value){const [seat,member]=value.split(':').map(Number);target={seat,member}}
+    else if(sniper&&trainingRoom()){
+      const onlyTarget=fsfuSnipeTargets(room,s);
+      if(onlyTarget.length===1)target={seat:onlyTarget[0].i,member:onlyTarget[0].k};
+    }
+    if(!findTarget(room,s,target))return;
   }
   dismissD25Banner();
   db.doc(`rooms/${code}/moves/u25_${room.round}_${s}`).set({skill:sid,...(target?{target}:{})});
@@ -5535,7 +5573,7 @@ function perfectDuelBannerUI(){
   if(lastSeenD25Round!==room.round||lastSeenD25Key!==bannerKey){lastSeenD25Round=room.round;lastSeenD25Key=bannerKey;d25BannerDismissed=false;try{sfx('skill')}catch(e){}if(!canUseNow)setTimeout(()=>{if(lastSeenD25Key===bannerKey&&!battleObservationActive())dismissD25Banner()},5000)}
   if(d25BannerDismissed)return'';
   const c=room.chars&&room.chars[caster],C=CHARS[c],art=imgK(c,undefined,room.hp[caster]),charSkills=C&&C.d25Skills||[{id:1,name:'崩滅之刃',type:'進攻型',desc:'對敵方造成15點直接傷害'},{id:2,name:'天命之泉',type:'輔助型',desc:'自身回復15點生命'}];
-  return presentBattlePopup(`<div id="pdModal" class="perfect-duel-modal combat-ultimate" role="dialog" aria-modal="true" aria-labelledby="pdTitle" onkeydown="d25DialogKey(event)" onclick="${canUseNow?'':'dismissD25Banner()'}"><div class="pd-content" onclick="event.stopPropagation()"><div class="ultimate-portrait"><img alt="${esc(C?C.n:'決鬥者')}" data-k="${art}" data-p="left" data-s="0" src="${charArtSrc(art,'left')}" onerror="imgFb(this)"><div class="ultimate-owner">${C?esc(C.n)+' · ':''}${esc(room.d25Banner.name)}</div></div><div class="ultimate-body"><button type="button" class="ultimate-close" aria-label="${trainingRoom()?'關閉彈窗，保留絕技選擇':'不發動絕技，關閉彈窗'}" onclick="closeD25Popup()">×</button><div class="pd-sub">二十五之刻 · 25 / 25</div><h2 id="pdTitle" class="pd-title">完美決鬥</h2><div class="pd-desc"><b>${esc(room.d25Banner.name)}</b> 的二十五之刻剛好集滿25點。<br>${canUseNow?'選擇一項專屬絕技，立即發動。':'全場唯一的絕技資格已達成。'}</div>${canUseNow?`<div class="ultimate-options">${charSkills.map((sk,idx)=>c==='fsfu'&&sk.id===1?fsfuSnipeUI(room,caster):`<button type="button" class="pd-btn" ${d25SkillAvailable(room,caster,sk.id||idx+1)&&trainingUltimateAllowed(room,caster,sk.id||idx+1)?'':'disabled'} onclick="triggerD25(${sk.id||idx+1})"><span class="ultimate-type ${sk.type==='輔助型'?'support':''}">${esc(sk.type||(idx?'輔助型':'進攻型'))}</span><b>${esc(sk.name)}</b><span class="ultimate-effect">${battleEffectText(sk.desc,formatBattleSkillNumbers)}</span><span class="ultimate-activate">發動絕技 →</span></button>`).join('')}</div>${trainingRoom()?'<div class="ultimate-footer"><button type="button" class="ultimate-skip" onclick="endTrainingPractice()">結束訓練</button></div>':'<div class="ultimate-footer"><button type="button" class="ultimate-skip" onclick="dismissD25Banner()">不發動絕技，直接出牌</button><span class="ultimate-note">絕技僅限於此彈窗出現時發動，關閉後出牌階段將無法再使用。</span></div>'}`:'<button type="button" class="pd-btn pd-enter" onclick="dismissD25Banner()">進入決鬥 →</button>'}</div></div></div>`,'ultimate');
+  return presentBattlePopup(`<div id="pdModal" class="perfect-duel-modal combat-ultimate" role="dialog" aria-modal="true" aria-labelledby="pdTitle" onkeydown="d25DialogKey(event)" onclick="${canUseNow?'':'dismissD25Banner()'}"><div class="pd-content" onclick="event.stopPropagation()"><div class="ultimate-portrait"><img alt="${esc(C?C.n:'決鬥者')}" data-k="${art}" data-p="left" data-s="0" src="${charArtSrc(art,'left')}" onerror="imgFb(this)"><div class="ultimate-owner">${C?esc(C.n)+' · ':''}${esc(room.d25Banner.name)}</div></div><div class="ultimate-body"><button type="button" class="ultimate-close" aria-label="${trainingRoom()?'關閉彈窗，保留絕技選擇':'不發動絕技，關閉彈窗'}" onclick="closeD25Popup()">×</button><div class="pd-sub">二十五之刻 · 25 / 25</div><h2 id="pdTitle" class="pd-title">完美決鬥</h2><div class="pd-desc"><b>${esc(room.d25Banner.name)}</b> 的二十五之刻剛好集滿25點。<br>${canUseNow?'選擇一項專屬絕技，立即發動。':'全場唯一的絕技資格已達成。'}</div>${canUseNow?`<div class="ultimate-options">${charSkills.map((sk,idx)=>sk.id===1&&c==='fsfu'?fsfuSnipeUI(room,caster):sk.id===1&&c==='drunk'?drunkLegacyUI(room,caster):`<button type="button" class="pd-btn" ${d25SkillAvailable(room,caster,sk.id||idx+1)&&trainingUltimateAllowed(room,caster,sk.id||idx+1)?'':'disabled'} onclick="triggerD25(${sk.id||idx+1})"><span class="ultimate-type ${sk.type==='輔助型'?'support':''}">${esc(sk.type||(idx?'輔助型':'進攻型'))}</span><b>${esc(sk.name)}</b><span class="ultimate-effect">${battleEffectText(sk.desc,formatBattleSkillNumbers)}</span><span class="ultimate-activate">發動絕技 →</span></button>`).join('')}</div>${trainingRoom()?'<div class="ultimate-footer"><button type="button" class="ultimate-skip" onclick="endTrainingPractice()">結束訓練</button></div>':'<div class="ultimate-footer"><button type="button" class="ultimate-skip" onclick="dismissD25Banner()">不發動絕技，直接出牌</button><span class="ultimate-note">絕技僅限於此彈窗出現時發動，關閉後出牌階段將無法再使用。</span></div>'}`:'<button type="button" class="pd-btn pd-enter" onclick="dismissD25Banner()">進入決鬥 →</button>'}</div></div></div>`,'ultimate');
 }
 function focusD25Dialog(){
   const modal=battleObservationActive()?null:battleConfirm?document.getElementById('battleConfirmModal'):mirrorPending()?document.getElementById('mirrorModal'):document.getElementById('pdModal');if(document.body)document.body.classList.toggle('d25-dialog-open',!!modal);
@@ -5546,7 +5584,7 @@ function d25DialogKey(event){
   if(battleConfirm&&event.key==='Escape'){event.preventDefault();closeBattleConfirm();return}
   if((mirrorPending()||d25DrawPending())&&event.key==='Escape'){event.preventDefault();return}
   if(event.key==='Escape'){event.preventDefault();closeD25Popup();return}
-  if(event.key!=='Tab')return;const modal=battleConfirm?document.getElementById('battleConfirmModal'):mirrorPending()?document.getElementById('mirrorModal'):document.getElementById('pdModal'),buttons=modal&&Array.from(modal.querySelectorAll('button:not(:disabled)'));if(!buttons||!buttons.length){if(isoPending()||valorantShopPending()||mirrorPending()||d25DrawPending())event.preventDefault();return}
+  if(event.key!=='Tab')return;const modal=battleConfirm?document.getElementById('battleConfirmModal'):mirrorPending()?document.getElementById('mirrorModal'):document.getElementById('pdModal'),buttons=modal&&Array.from(modal.querySelectorAll('button:not(:disabled),select:not(:disabled)'));if(!buttons||!buttons.length){if(isoPending()||valorantShopPending()||mirrorPending()||d25DrawPending())event.preventDefault();return}
   const first=buttons[0],last=buttons[buttons.length-1];if(event.shiftKey&&document.activeElement===first){event.preventDefault();last.focus()}else if(!event.shiftKey&&document.activeElement===last){event.preventDefault();first.focus()}
 }
 
@@ -6032,7 +6070,7 @@ function environmentTradeUI(s){if(room.env.trade.kind)return environmentChoiceUI
 function syncEnvironmentSunCards(){environmentEvents(room).filter(E=>['fallenCrown','uprising','unity','colorShift'].includes(E.id)).forEach(E=>{const key=`${room.roundBase}:${E.round}:${E.startedAt}:${E.id}:${E.source||'normal'}`;
   Object.entries(hostSunCards).forEach(([seat,cards])=>{if(room.hp[seat]<=0)return;cards.forEach(c=>{if((c.environmentKeys||[]).includes(key)||c.environmentKey===key||c.expires<E.round)return;c.card=environmentCardTransform(E.id,c.card,E.ranks?.[seat]);c.environmentKeys=[...(c.environmentKeys||[]),key];c.environmentKey=key;if(test||room.seats[seat].id===uid){privateSunCards=privateSunCards.map(p=>p.id===c.id?{...c}:p)}else sendPrivateTo(room.seats[seat].id,{sunCardUpdate:{...c}})})});
 });}
-const publicTemporaryCards=(r,i)=>(r.env?.publicSun?.[i]||[]).filter(c=>c.expires>=r.round);
+const publicTemporaryCards=(r,i)=>drunkBlackout(r,i)?[]:(r.env?.publicSun?.[i]||[]).filter(c=>c.expires>=r.round);
 const lkdRedrawRemaining=(r,i)=>r.lkdRedraws?.[i]??(r.team?.[i]?r.team[i].reduce((n,m,k)=>n+((k===r.act[i]?r.st[i]:m.st).lkdRedraws||0),0):r.st[i].lkdRedraws||0);
 const freeLkdRedraw=(r,i)=>!envSilent(r)&&!(r.st[i].sealT>0)&&lkdRedrawRemaining(r,i)>0;
 const freeWardenRedraw=(r,i)=>unlimitedWardenSwaps(r,i)&&(r.wardenRedraws?.[i]||0)>0;
@@ -6300,7 +6338,8 @@ function calcBuffs(c,s0){const o={strong:0,weak:0,vuln:0,guard:0};if(!s0)return 
   if(c==='ren'&&s0.renInheritance)o.strong++;
   if(c==='val'){o.strong+=(s0.sw||0)+(s0.valDishonor?1:0);if((s0.heat||0)>0)o.weak+=2}
   if(c==='lucio')o.strong+=s0.lucioStrong||0;
-  if(c==='drunk'){const bonus=(drunkStacks(s0)>=3?1:0)+(drunkAwake(s0)?1:0);o.guard+=bonus;o.strong+=bonus}
+  const drunkBonus=c==='_'||s0.sealT>0?0:(c==='drunk'?Math.floor(drunkStacks(s0)/3):0)+Number(drunkAwake(s0,c));
+  o.guard+=drunkBonus;o.strong+=drunkBonus;
   if(c==='kira')o.strong+=Math.min(2,s0.kiraHeat||0);
   if(c==='xichn'){const a=xichnStages(s0),power=a[0]-3,def=a[2]-3;o.strong+=Math.max(0,power);o.weak+=Math.max(0,-power);o.guard+=Math.max(0,def);o.vuln+=Math.max(0,-def)}
   if(RING_MATERIAL_CAPS[c])o.strong+=Math.floor(livingMaterials(c,s0)/3);
@@ -7285,19 +7324,19 @@ const fxStart=damage.length,combatStart=combat.length,n=nut[t];const finish=()=>
     if(sk&&sk[i]&&rm.chars[i]==='sinclair'&&(st[i].endlessHunger||0)>=40&&!st[i].laCastrationUsed){P[i].laCastration=1;st[i].laCastrationUsed=1;log.push(`${nm(i)} 將本場唯一一次【La Castration】設為啟動`);return}
     if(rm.team&&st[i].urgentHunger&&hp[i]>=mx(i)*.3){const cost=Math.ceil(hp[i]*.1),owner=rm.cfg.boss&&i!==1?[0,2].find(j=>rm.team[j].some(m=>m.c==='sinclair')):i,oi=owner===undefined?-1:rm.team[owner].findIndex(m=>m.c==='sinclair');if(oi>=0){const before=hp[i];hp[i]=damagedHp(before,mx(i),cost,rm.chars[i],st[i],log,nm(i),true);addDamageFx(damage,rm0,i,recordHpLoss(rm0.chars[i],st[i],before,hp[i]));const os=oi===rm.act[owner]?st[owner]:tcl[owner][oi].st;os.endlessHunger=(os.endlessHunger||0)+cost;P[i].r+=cost+1;log.push(`${nm(i)} 的迫切飢餓消耗 ${cost} 點生命，點數 +${cost+1}；辛克萊無盡的飢餓×${os.endlessHunger}`);if(os.endlessHunger>=20&&!os.noble){os.noble=1;os.resolve=1;os.asuraStrong=(os.asuraStrong||0)+3;log.push(`${nm(owner)} 的辛克萊獲得【高貴的品格】：毅力×1、永久強壯×3`)}}}
     if(st[i].torchRound===rm.round){P[i].r*=2;log.push(`${nm(i)} 的【火炬】使本回合點數×2`)}
-    let darkBonus=0;
-    if(drunkActive(rm,i)){
-      const sunId=extra?.sunUsed?.[i];
-      const up=sunId?publicTemporaryCards(rm,i).some(c=>c.id===sunId):playedCardWasUp(submittedMv[i],rm.hands[i],rm.up[i],extra?.visibility?.[i]);
-      darkBonus=drunkDarkBonus(st[i],up);
-    }
-    P[i].r=envRank(rm,st[i],mv[i],P[i].r,mv[P[i].o],darkBonus);
+    P[i].r=envRank(rm,st[i],mv[i],P[i].r,mv[P[i].o],playedDrunkBonus(i));
     if(assassinZero(rm,mv[P[i].o]))log.push(`🗡️【刺客】${nm(i)} 遇上對手的A／2／3，最終點數歸零`);
   });
   rm.pair.forEach(i=>{if(rm.chars[i]==='sad'&&mv[i]){P[i].sadEmpowered=sadEmpowered(st[i]);if(P[i].sadEmpowered)log.push(`${nm(i)} 的淚鋒使本張牌點數+6，命中附帶理智削減或追加傷害`)}});
   const assassinTargets=rm.pair.filter(i=>mv[i]&&assassinZero(rm,mv[P[i].o]));if(assassinTargets.length)cueEnvironment('assassin','impact',assassinTargets,'A／2／3破解刺客・點數歸零');
   Object.keys(ohNew).forEach(i=>{st[i].fx=(st[i].fx||[]).concat([{k:'w',n:3,t:99999,oh:1}]);log.push(`${nm(+i)} 獲得【過熱】：3 層虛弱（永久）`)});
-  const gunRank=p=>{if(!isValorant(rm.chars[p.i])||!mv[p.i])return p.r;let rank=effRank(rm.chars[p.i],st[p.i],mv[p.i],multOf(p.i,p.s),extra?.wardenJointBonus?.[p.i]||0);if(st[p.i].torchRound===rm.round)rank*=2;return envRank(rm,st[p.i],mv[p.i],rank,mv[p.o])};
+  function playedDrunkBonus(i){
+    const sunId=extra?.sunUsed?.[i];
+    const up=!drunkBlackout(rm,i)&&(sunId?publicTemporaryCards(rm,i).some(c=>c.id===sunId):
+      playedCardWasUp(submittedMv[i],rm.hands[i],rm.up[i],extra?.visibility?.[i]));
+    return drunkDarkBonus(rm.chars[i],st[i],up);
+  }
+  const gunRank=p=>{if(!isValorant(rm.chars[p.i])||!mv[p.i])return p.r;let rank=effRank(rm.chars[p.i],st[p.i],mv[p.i],multOf(p.i,p.s),extra?.wardenJointBonus?.[p.i]||0);if(st[p.i].torchRound===rm.round)rank*=2;return envRank(rm,st[p.i],mv[p.i],rank,mv[p.o],playedDrunkBonus(p.i))};
   const gunCount=p=>valorantTriggers(rm.chars[p.i],st[p.i],mv[p.i]);
   // 之刃取代本張牌的四花色效果；原始牌面與角色出牌資源仍保留。
   ps.filter(p=>rm.cfg.warden&&p.i!==1&&st[p.i].wardenGebura&&!p.none).forEach(p=>{p.gebura=true;p.s='N';const q=P[p.o],blocked=q?.s==='D',v=dm(p.i,p.r),dealt=cardAttack(p.i,'gebura',()=>takeBody(hp,p.o,v,p.i,blocked?1:2,'gebura'));if(dealt>0){effd[p.i]=1;got[p.o]=p.i;hits.push(p.i);const before=hp[p.i],gain=healingGain(st[p.i],Math.ceil(dealt/2));hp[p.i]=healedHp(before,mx(p.i),gain,rm.chars[p.i],st[p.i],log,nm(p.i));recordHeal(p.i,hp[p.i]-before,p.i,'drain');log.push(`${nm(p.i)} 的【Gebura之刃】回復${hp[p.i]-before}血量（實際傷害${dealt}的一半，向上取整）`)}log.push(`${nm(p.i)} 的【Gebura之刃】特殊攻擊${blocked?'穿透方塊，傷害減半且不可反擊':'傷害翻倍'}，實際造成${dealt}點傷害`);guard()});
@@ -7574,7 +7613,7 @@ const fxStart=damage.length,combatStart=combat.length,n=nut[t];const finish=()=>
     else if(--U.left<=0){delete rm.env.ultimatums[i];const lost=environmentLoseLife(rm0,i,4,log,damage,hp,st);if(lost)damage[damage.length-1].environment='ultimatum';log.push(`📜【最後通牒】${nm(i)} 未在兩次出戰內打出${cs(U.card)}，失去${lost}點生命`);guard();cueEnvironment('ultimatum','impact',[i],`${nm(i)}・未完成通牒，生命−${lost}`)}
   });
   const drunkRound={...rm0,hp,st,team:tcl,chars:rm.chars};
-  if(!extra?.wardenFinish)finishDrunkTurn(drunkRound,log,soundCues,combat);
+  if(!extra?.wardenFinish)finishDrunkTurn(drunkRound,submittedMv,log,soundCues,combat);
   soberDrunk(drunkRound,soberingHits,log);
   flushEnvironmentConversions({...rm,hp,st,team:tcl});
   st.forEach(s=>s.fx=(s.fx||[]).filter(f=>f.source!=='environment'));if(tcl)tcl.forEach(t=>t.forEach(m=>m.st.fx=(m.st.fx||[]).filter(f=>f.source!=='environment')));
@@ -7870,7 +7909,7 @@ function tick(){ // 房主負責結算、輪盤與逾時
   const key=room.phase+room.round;if(busy===key)return;
   const late=room.deadline&&Date.now()>room.deadline;
   if(room.phase==='play'){const mv={};
-    const d25Seat=envSilent(room)?-1:room.seats.findIndex((_,i)=>{const m=moves['u25_'+room.round+'_'+i],d=room.d25&&room.d25[i];return m&&m.skill&&d25SkillAvailable(room,i,m.skill)&&(room.chars[i]!=='fsfu'||m.skill!==1||!!fsfuSnipeTarget(room,i,m.target))&&d&&d.ready&&!d.used&&!(room.st[i].stun>0)&&room.hp[i]>0});
+    const d25Seat=envSilent(room)?-1:room.seats.findIndex((_,i)=>{const m=moves['u25_'+room.round+'_'+i],d=room.d25&&room.d25[i];return m&&m.skill&&d25SkillAvailable(room,i,m.skill)&&isD25TargetValid(room,i,m.skill,m.target)&&d&&d.ready&&!d.used&&!(room.st[i].stun>0)&&room.hp[i]>0});
     if(d25Seat>=0){const k2='u25_'+room.round+'_'+d25Seat;if(busy===k2)return;busy=k2;useD25(d25Seat,moves[k2].skill,moves[k2].target);return}
     if(trainingRoom()&&trainingPractice.ultimateUse){
       const action=trainingUltimateAction(room);
@@ -8095,8 +8134,10 @@ function applyD25Effect(r,i,skillId,forced=false,target){
   let charactersSettled=false;
 
   if(skObj&&typeof skObj.instantFx==='function'){
+    const findTarget=d25TargetFinder(r,i,skillId);
     if(c==='fsfu'&&skillId===1&&forced&&!target){const m=fsfuSnipeTargets(r,i).find(m=>m.i===o&&m.k<0);if(m)target={seat:m.i,member:m.k}}
-    const msg=skObj.instantFx(r,i,c==='fsfu'&&skillId===1?target:o);
+    if(findTarget===drunkLegacyTarget&&forced&&!target)target={seat:i,member:-1};
+    const msg=skObj.instantFx(r,i,findTarget?target:o);
     if(msg&&typeof msg==='object'){L.push(...(msg.log||[]));attackHits.push(...(msg.hits||[]));attackDamage.push(...(msg.damage||[]));attackCombat.push(...(msg.combat||[]));attackHealing.push(...(msg.healing||[]));soundCues.push(...(msg.soundCues||[]));charactersSettled=!!msg.charactersSettled}else if(msg)L.push(msg);
   }else if(skillId===1){
     const dmg=envAttack(r,15),shieldBefore=o!==undefined?r.st[o].shield||0:0;
@@ -8178,7 +8219,7 @@ function activateFrenzy(r,log){
 function useD25(i,skillId,target){
   if(battleObservationActive())return;
   if(isoPending()||valorantShopPending()||mirrorPending()||envSilent(room)||d25DrawPending()||environmentTradePending()||!timeActionOpen(room,i))return;
-  const r=JSON.parse(JSON.stringify(room)),d=r.d25?.[i];if(!d||!d.ready||d.used||!d25SkillAvailable(r,i,skillId)||r.chars[i]==='fsfu'&&skillId===1&&!fsfuSnipeTarget(r,i,target))return;
+  const r=JSON.parse(JSON.stringify(room)),d=r.d25?.[i];if(!d||!d.ready||d.used||!d25SkillAvailable(r,i,skillId)||!isD25TargetValid(r,i,skillId,target))return;
   if(room.cfg.training){
     if(!trainingUltimateAllowed(room,i,skillId))return;
     noteTrainingUltimate(room,i,skillId);
@@ -8351,12 +8392,12 @@ function wardenSubmitted(r,i,viewer=rd()){
   return {card:action.card,visible:action.visible,target:action.card[0]==='H'?action.target??i:1,...(action.candleTarget?{candleTarget:action.candleTarget}:{})};
 }
 function wardenSightPacket(r,viewer){
-  const awake=drunkActive(r,viewer)&&drunkAwake(r.st[viewer]),cards={},plays={},previews={};
+  const awake=drunkSightActive(r,viewer),cards={},plays={},previews={};
   r.seats.forEach((_,i)=>{if(awake||wardenAllies(r,viewer,i)&&drunkCanSee(r,viewer,i,false))cards[i]=(hostSunCards[i]||[]).filter(c=>c.expires>=r.round).map(c=>({...c}));const p=wardenSubmitted(r,i,viewer);if(p)plays[i]=p;const selected=wardenSelected(r,i,viewer);if(selected)previews[i]={...selected}});return{code,round:r.round,cards,plays,previews};
 }
 function syncDrunkSight(r){if(!isHost&&!test)return r;Object.keys(hostWardenPreviews).forEach(i=>{if(!wardenPreviewValid(r,+i,hostWardenPreviews[i]))delete hostWardenPreviews[i]});r.seats.forEach((seat,i)=>{if(seat.id===uid||test)return;sendPrivateTo(seat.id,{drunkSight:wardenSightPacket(r,i)})});return r}
-function drunkTemporaryCards(i){if(drunkActive(room,rd())&&drunkAwake(room.st[rd()])||wardenAllies(room,rd(),i)&&drunkCanSee(room,rd(),i,false))return (isHost||test?hostSunCards[i]:privateDrunkSight?.code===code&&privateDrunkSight.round===room.round?privateDrunkSight.cards[i]:null)||publicTemporaryCards(room,i);return publicTemporaryCards(room,i)}
-function visibleHandUI(i){const up=room.up[i]||[],awake=drunkActive(room,rd())&&drunkAwake(room.st[rd()]),cards=awake||wardenAllies(room,rd(),i)&&rd()!==i&&drunkCanSee(room,rd(),i,false)?room.hands[i]||[]:up;return cards.map((c,k)=>chip(c,i,up.includes(c),cards===up?k:null)).join('')+drunkTemporaryCards(i).map(c=>chip(c.card,i,publicTemporaryCards(room,i).some(x=>x.id===c.id),null,c.id)).join('')}
+function drunkTemporaryCards(i){if(drunkSightActive(room,rd())||wardenAllies(room,rd(),i)&&drunkCanSee(room,rd(),i,false))return (isHost||test?hostSunCards[i]:privateDrunkSight?.code===code&&privateDrunkSight.round===room.round?privateDrunkSight.cards[i]:null)||publicTemporaryCards(room,i);return publicTemporaryCards(room,i)}
+function visibleHandUI(i){const up=room.up[i]||[],awake=drunkSightActive(room,rd()),cards=awake||wardenAllies(room,rd(),i)&&rd()!==i&&drunkCanSee(room,rd(),i,false)?room.hands[i]||[]:up;return cards.map((c,k)=>chip(c,i,up.includes(c),cards===up?k:null)).join('')+drunkTemporaryCards(i).map(c=>chip(c.card,i,publicTemporaryCards(room,i).some(x=>x.id===c.id),null,c.id)).join('')}
 function wardenPreviewJoint(i,card){if(!wardenAllies(room,i,wardenFriend(i)))return 0;const p=wardenSubmitted(room,wardenFriend(i),i);return p&&p.card[0]===card[0]&&'SCHD'.includes(card[0])?3:0}
 const WARDEN_JOINT_IMAGE='assets/images/effects/warden/joint.png';
 let wardenJointFrame=0,wardenJointKey='';
