@@ -421,12 +421,13 @@ const kiraMatMember=(r,i)=>environmentMembers(r).find(m=>m.i===i&&m.c==='mat');
 const fingerRevengeTotal=r=>environmentMembers(r).reduce((n,m)=>n+Object.entries(m.st.fingerRevenge||{}).reduce((a,[side,v])=>a+Math.min(v,middleFingerCount(r,+side)*2),0),0);
 const kiraSoundFile=n=>`assets/audio/sfx/characters/attack_kira${n}.mp3.MP3`;
 const kiraArt=s=>(s?.kiraHeat||0)>=2?'kira3':'kira1';
-CHARS.teaflower={n:'冬柏',t:'',f:'bus',img:'teaflower',sfx:'teaflower',d:'【綻放E.G.O::山茶花】每隔一次自身參戰回合，可將本次出牌轉為同點數梅花。梅花攻擊命中（即使傷害為0），或成功反擊敵方梅花時，在對方一張尚未標記的梅花牌上施加1層〔開花〕，自身原始牌面為J、Q、K時改為2層；每張牌限一次、每名對手最多5層，無可用梅花時隨機將一張未標記手牌轉成梅花。標記牌消耗（包含出牌、換牌）而未造成傷害時，標記轉移；成功造成傷害則移除，冬柏獲得1層【落英繽紛】（上限6，每2層虛弱1）。對手每2層〔開花〕獲得1虛弱。【春風爛漫】出牌前發動，冷卻1次自身參戰回合：對手有1層以上開花時，保留開花並封鎖其本回合的梅花，若手牌全被禁止則隨機出牌。3層以上改為引爆所有開花，造成手中最低標記牌點數＋2固定傷害。4層以上改用最高標記牌點數＋5。5層以上另使對手進入〔盛放〕並空過本回合，仍可能倒下。【九人會】開局同隊李箱（鏡世界觀測）取得〔九人會-冬柏〕，所有正常治療額外回復2血。25絕技：【盛開的內心】（任何傷害皆可標記；標記牌失敗消耗另受該牌牌面點數傷害，此追加傷害不再疊開花）、【馥郁芬芳】（3層以上引爆傷害改為所有標記牌牌面點數總和，其他狀態照常）。所有引爆傷害皆固定，不受強壯、虛弱、易損、守護或減傷等數值增減影響；護盾及保命照常。',
-  ss:{n:'春風爛漫',desc:'發動後冷卻1次自身參戰回合。1層以上保留開花，封鎖對手本回合的梅花。3層以上改為引爆，造成手中最低標記牌點數＋2固定傷害。4層以上改用最高標記牌點數＋5。5層以上另使對手空過，本回合仍可能倒下。持有馥郁芬芳時，3層以上固定傷害改為手中標記牌點數總和。',cost:0,repeat:true,can:teaSpringAvailable,
+const TEA_SPRING_DESC='出牌前發動，冷卻1次自身參戰。對手開花未滿3層時，保留標記並封鎖本回合的梅花。達3層後消耗全部開花，依標記牌的原始牌面計算：3層取最低點數＋2、4層取最高點數＋4，5層以上取最高＋最低點數＋6，並給予1層〔盛放〕，使對手空過本回合。引爆的固定傷害按梅花規則減半。持有馥郁芬芳時，改用所有標記牌點數總和後減半。';
+CHARS.teaflower={n:'冬柏',t:'',f:'bus',img:'teaflower',sfx:'teaflower',d:`【綻放E.G.O::山茶花】可將本次出牌轉為同點數梅花，冷卻1次自身參戰。梅花命中（即使傷害為0）或成功反擊敵方梅花時，隨機將對手1張未標記的梅花牌標記為〔開花〕。梅花J、Q、K命中時改標記2張。若無可標記的梅花，隨機將一張未標記的牌染成梅花並標記。每張牌限一次，每名對手最多5層。對手打出標記牌並造成傷害時，移除該標記、對手減少1層開花，冬柏獲得1層〔落英繽紛〕（上限6，每2層獲得1虛弱）。標記牌打出但未造成傷害，或因換牌離手時，標記轉到另一張未標記的牌。對手每2層開花獲得1虛弱。【春風爛漫】${TEA_SPRING_DESC}【九人會】開局同隊李箱（鏡世界觀測）取得〔九人會-冬柏〕，所有正常治療額外回復2血。25絕技：【盛開的內心】（任何傷害皆可標記。標記牌失敗消耗另受該牌牌面點數傷害，此追加傷害不再疊開花）、【馥郁芬芳】（引爆改用所有標記牌的點數總和後減半，其他效果照常）。`,
+  ss:{n:'春風爛漫',desc:TEA_SPRING_DESC,cost:0,repeat:true,can:teaSpringAvailable,
     fx:(r,i)=>{const next=resolve(r,{},null,null,null,{teaflowerSpring:i}),result=next.instantResult;delete next.instantResult;Object.assign(r,next);r.instantFx={id:(r.instantFx?.id||0)+1,seat:i,chars:[...r.chars],...result};return result.log.join('；');}},
   d25Skills:[
     {id:1,name:'盛開的內心',type:'輔助型',desc:'任何傷害都能新增1層開花；標記牌未造成傷害時另受其牌面點數傷害，此追加不再新增開花',instantFx:(r,i)=>{r.st[i].teaInner=1;return '【盛開的內心】任何傷害皆能新增開花，標記牌失敗消耗追加該牌牌面點數傷害（不再疊開花）。';}},
-    {id:2,name:'馥郁芬芳',type:'輔助型',desc:'春風爛漫引爆3層以上時，固定傷害改為手中所有標記梅花牌的牌面點數總和；5層仍會使對手空過',instantFx:(r,i)=>{r.st[i].teaFragrance=1;return '【馥郁芬芳】3層以上引爆固定傷害改為所有標記牌的牌面點數總和，其他狀態保留。';}}
+    {id:2,name:'馥郁芬芳',type:'輔助型',desc:'春風爛漫引爆3層以上時，固定傷害改為手中所有標記梅花牌的牌面點數總和，再按梅花規則減半；5層仍會使對手空過',instantFx:(r,i)=>{r.st[i].teaFragrance=1;return '【馥郁芬芳】3層以上引爆固定傷害改為所有標記牌的牌面點數總和，再按梅花規則減半，其他狀態保留。';}}
   ]};
 const teaBlooms=(r,i)=>r?.teaflower?.blooms?.[i]||[];
 const teaSourceState=(r,m)=>m.sourceMember<0||m.sourceMember===r.act?.[m.sourceSeat]?r.st?.[m.sourceSeat]:r.team?.[m.sourceSeat]?.[m.sourceMember]?.st;
@@ -493,7 +494,7 @@ const teaClubAvailable=(r,i)=>r.chars[i]==='teaflower'&&!envSilent(r)&&!(r.st[i]
 function teaSpringAvailable(r,i){
   if(r?.status!=='playing'||r.phase!=='play'||r.chars[i]!=='teaflower'||!r.pair.includes(i)||r.hp[i]<=0||envSilent(r)||moves[r.round+'_'+i])return false;
   const target=battleOpponent(r,i),st=r.st[i],count=teaBlooms(r,target).length;
-  return r.hp[target]>0&&!st.sealT&&!st.stun&&st.teaSpringUsedRound==null&&(count>=3||count>0&&!teaClubBanned(r,target));
+  return r.hp[target]>0&&!st.sealT&&!st.stun&&st.teaSpringUsedRound==null&&(count>=3||!teaClubBanned(r,target));
 }
 const teaCardMark=(r,i,card,up=true,slot=null,sunId=null)=>{const c=teaCardRecord(r,i,card,up,slot,sunId);return !!c&&teaBlooms(r,i).some(m=>m.id===c.id)};
 
@@ -6456,7 +6457,7 @@ function resolveBattle(rm0,mv,gs,sk,swaps,extra){if(wardenEndingPending(rm0))ret
     const normal=kind==='club'||kind==='counter'&&P[target]?.s==='C';
     if(!normal&&!state.teaInner)return;
     const card=submittedMv[source],rank=Number(card?.slice(1)),faceKey=`${source}:${target}`;
-    const faceAttack=!profile&&rank>=11&&rank<=13&&(kind==='club'&&P[source]?.s==='C'||kind==='counter'&&card[0]==='D'&&normal);
+    const faceAttack=!profile&&rank>=11&&rank<=13&&kind==='club'&&P[source]?.s==='C';
     if(faceAttack&&teaFaceHits.has(faceKey))return;
     if(faceAttack)teaFaceHits.add(faceKey);
     teaEvents.push({target,source,member:profile?.member??rm.act?.[source]??-1,count:faceAttack?2:1});
@@ -6951,9 +6952,10 @@ const fxStart=damage.length,combatStart=combat.length,n=nut[t];const finish=()=>
     const ranks=(rm.teaflower.cards[target]||[]).filter(c=>markedIds.has(c.id)).map(c=>+c.card.slice(1));
     rm.teaflower.blooms[target]=[];
     st[target].teaBloomWeak=0;
-    const base=!ranks.length?0:st[a].teaFragrance?ranks.reduce((sum,rank)=>sum+rank,0):n===3?Math.min(...ranks)+2:Math.max(...ranks)+5;
-    const dealt=base?takeBody(hp,target,base,a,undefined,'teaSpring'):0;
-    log.push(`${nm(a)} 發動【春風爛漫】，引爆${n}層〔開花〕${base?`，固定傷害${base}（實際${dealt}）`:''}${n>=5?'，對方進入〔盛放〕並空過本回合':''}。`);
+    const low=Math.min(...ranks),high=Math.max(...ranks);
+    const base=!ranks.length?0:st[a].teaFragrance?ranks.reduce((sum,rank)=>sum+rank,0):n===3?low+2:n===4?high+4:high+low+6;
+    const dealt=base?takeBody(hp,target,base/2,a,undefined,'teaSpring'):0;
+    log.push(`${nm(a)} 發動【春風爛漫】，引爆${n}層〔開花〕${base?`，梅花固定傷害 ${base} ÷ 2（實際${dealt}）`:''}${n>=5?'，對方獲得1層〔盛放〕並空過本回合':''}。`);
     guard();const state=settleResolved({instant:true}),next={...rm0,...state};
     if(n>=5)next.teaBloomSkip={...rm0.teaBloomSkip,[target]:rm.round};
     settleInstantBattle(next,log,true);
