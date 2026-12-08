@@ -7990,14 +7990,15 @@ const v3RosterMessage=(n,ban)=>`至少需要 ${teamRosterMinimum(n,ban)} 名可�
 const normalRosterOk=(f,n)=>Object.keys(CHARS).filter(c=>!CHARS[c].hidden&&!CHARS[c].v3only&&(!f||f[CHARS[c].f]!==false)).length>=n;
 let lobbyView='home',lobbyNormalChars=true,lobbyFixedMode=false;
 let lobbyBanMode='normal',lobbyBanChoices={normal:false,team:true};
-const LOBBY_MODES=[{id:'2',n:'兩人戰',d:'一對一決鬥'},{id:'3',n:'三人戰',d:'輪流交鋒與猜牌'},{id:'33',n:'3v3',d:'雙人・角色隊伍'},{id:'333',n:'3v3v3',d:'三人・隊伍與猜牌'},{id:'boss',n:'Boss 挑戰',d:'三人・協力迎戰'},{id:'plain',n:'無角色模式',d:'一對一・基礎花色對決'}];
-const roomMode=cfg=>cfg.plain?'plain':cfg.boss?'boss':cfg.v3?(cfg.n===3?'333':'33'):String(cfg.n);
+const LOBBY_MODES=[{id:'2',n:'兩人戰',d:'一對一決鬥'},{id:'3',n:'三人戰',d:'輪流交鋒與猜牌'},{id:'33',n:'3v3',d:'雙人・角色隊伍'},{id:'333',n:'3v3v3',d:'三人・隊伍與猜牌'},{id:'boss',n:'Boss 挑戰',d:'三人・協力迎戰'},{id:'plain',n:'無角色・兩人',d:'基礎花色對決'},{id:'plain3',n:'無角色・三人',d:'輪流對決與猜牌'}];
+const isPlainMode=value=>value==='plain'||value==='plain3';
+const roomMode=cfg=>cfg.plain?(cfg.n===3?'plain3':'plain'):cfg.boss?'boss':cfg.v3?(cfg.n===3?'333':'33'):String(cfg.n);
 const modeConfig=(value,cfg)=>{
-  const plain=value==='plain',boss=value==='boss',v3=boss||value==='33'||value==='333';
-  return {...cfg,warden:false,n:boss||value==='333'?3:plain||value==='33'?2:+value,v3,boss,plain,
+  const plain=isPlainMode(value),boss=value==='boss',v3=boss||value==='33'||value==='333';
+  return {...cfg,warden:false,n:boss||value==='333'||value==='plain3'?3:plain||value==='33'?2:+value,v3,boss,plain,
     chars:!plain&&(v3||cfg.plain||!!cfg.chars),ban:!plain&&cfg.ban};
 };
-const battleModeName=cfg=>cfg.tutorial?'訓練營':cfg.training?'訓練營 1 對 1':cfg.plain?'無角色模式':cfg.warden?'6v1':cfg.boss?'Boss 挑戰賽':cfg.v3?(cfg.n===3?'3v3v3 角色戰':'3v3 角色戰'):cfg.n===3?'三人對戰':'兩人對戰';
+const battleModeName=cfg=>cfg.tutorial?'訓練營':cfg.training?'訓練營 1 對 1':cfg.plain?(cfg.n===3?'無角色・三人':'無角色・兩人'):cfg.warden?'6v1':cfg.boss?'Boss 挑戰賽':cfg.v3?(cfg.n===3?'3v3v3 角色戰':'3v3 角色戰'):cfg.n===3?'三人對戰':'兩人對戰';
 function lobbyDraftCornerUI(){const host=sortedJoins()[0];return !room&&code&&host?.cfg&&roomMode(host.cfg)==='333'?'<button type="button" class="draft-corner" onclick="reserveHostLastDraft()"></button>':''}
 function reserveHostLastDraft(){const j=sortedJoins(),host=j[0];if(room||!code||!host?.cfg||roomMode(host.cfg)!=='333'||!j.some(p=>p.id===uid))return;const req={type:'hostLastDraft',uid,hostId:host.id};if(isHost)acceptHostLastDraft(null,req);else if(hostConn)hostConn.send({privateRequest:req})}
 function acceptHostLastDraft(cn,req){const j=sortedJoins(),host=j[0];if(!isHost||room||!code||!host?.cfg||roomMode(host.cfg)!=='333'||req?.hostId!==host.id||(cn?cn.uid:uid)!==req.uid||!j.some(p=>p.id===req.uid))return false;
@@ -8014,7 +8015,7 @@ function setLobbyView(view){if(roomConnecting||!['home','create','join'].include
   ['create','join'].forEach(key=>{const panel=document.getElementById(key==='create'?'lobbyCreate':'lobbyJoin'),button=document.getElementById(key==='create'?'lobbyCreateToggle':'lobbyJoinToggle');if(panel)panel.hidden=view!==key;if(button)button.setAttribute('aria-expanded',String(view===key))});
 }
 function setLobbyMode(value){if(roomConnecting||!LOBBY_MODES.some(m=>m.id===value))return;document.getElementById('n').value=value;updateLobbyOptions()}
-function updateLobbyOptions(){const mode=document.getElementById('n').value,chars=document.getElementById('chars'),ban=document.getElementById('ban'),plain=mode==='plain',fixed=mode==='33'||mode==='333'||mode==='boss';
+function updateLobbyOptions(){const mode=document.getElementById('n').value,chars=document.getElementById('chars'),ban=document.getElementById('ban'),plain=isPlainMode(mode),fixed=mode==='33'||mode==='333'||mode==='boss';
   if(fixed||plain){if(!lobbyFixedMode)lobbyNormalChars=!!chars.checked;chars.checked=fixed}else if(lobbyFixedMode)chars.checked=lobbyNormalChars;else lobbyNormalChars=!!chars.checked;
   lobbyFixedMode=fixed||plain;chars.disabled=lobbyFixedMode;
   document.querySelectorAll('#lobbyCreate .lobby-factions input, #tbox select').forEach(input=>{input.disabled=plain});
@@ -8022,7 +8023,7 @@ function updateLobbyOptions(){const mode=document.getElementById('n').value,char
   ban.checked=!plain&&lobbyBanMode!=='boss'&&lobbyBanChoices[lobbyBanMode];
   ban.disabled=lobbyBanMode==='boss'||!chars.checked;
   LOBBY_MODES.forEach(m=>{const button=document.getElementById('lobbyMode'+m.id);if(button)button.setAttribute('aria-pressed',String(mode===m.id))});
-  const hint=document.getElementById('lobbyCharacterHint');if(hint)hint.textContent=plain?'雙方使用木人樁立繪，直接開始對戰。':fixed?'此模式固定啟用角色選角。':'兩人戰、三人戰可自由開關。';
+  const hint=document.getElementById('lobbyCharacterHint');if(hint)hint.textContent=plain?'所有玩家使用木人樁立繪，直接開始對戰。':fixed?'此模式固定啟用角色選角。':'兩人戰、三人戰可自由開關。';
   const open=document.getElementById('open');if(open)open.disabled=document.getElementById('mode').value==='hidden';
 }
 function setLobbyBan(enabled){
