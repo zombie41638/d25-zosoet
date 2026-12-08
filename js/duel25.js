@@ -517,7 +517,11 @@ function initMiddleFinger(r){r.lkdRedraws=r.seats.map((_,i)=>lkdRedrawRemaining(
 const lkdSoundFile=n=>`assets/audio/sfx/characters/attack_lkd${n}.MP3`;
 const DRUNK_STACK_MAX=6;
 const DRUNK_LEGACY_DESC='選擇一名存活的友方成員（含自己和後備），給予永久覺醒。若選擇其他成員，另外增加2個暗牌槽，打出暗牌時最終點數＋10。';
-CHARS.drunk={n:'醉手夜客',t:'',f:'bus',img:'drunk',sfx:'drunk',d:`【與酒協行 心無所畏】依小酌層數獲得效果。2層增加1個暗牌槽，隱藏自己的暗牌並隨機蓋牌，暗牌最終點數＋2。4層再加1個暗牌槽，暗牌最終點數改為＋4。5層下回合獲得覺醒，額外獲得1層強壯及1層守護，並看見全場暗牌。6層獲得〔爛醉〕，所有手牌都變成暗牌，且對自己隱藏。額外暗牌槽隨層數及換人調整，換人保留層數。受到原始牌面7點以上的牌造成傷害（含護盾吸收）會退酒1層，每回合最多一次。【酌酒】出牌前可發動一次。若該回合未使用黑牌，回合結束時小酌＋1，再結算退酒。〔小酌〕上限6層，每3層給予1強壯、1守護。25絕技：【青出於藍】${DRUNK_LEGACY_DESC}【真•真鎮終斬】小酌×2基礎群體傷害，含敵方後備，單敵翻倍，每名敵方玩家永久失去1個暗牌槽。`,
+const DRUNK_DRINK_DESC='每次參戰可在出牌前發動1次。回合結束時按打出的原牌結算。紅牌使小酌＋1，黑牌使小酌－1（最低0層）。小酌已滿6層時打出紅牌，改為回復3點生命並降低10點理智。未出牌時不結算酌酒。';
+CHARS.drunk={n:'醉手夜客',t:'',f:'bus',img:'drunk',sfx:'drunk',d:`【酌酒】${DRUNK_DRINK_DESC}
+【與酒協行 心無所畏】小酌上限6層，每3層提供1強壯、1守護。2層增加1個暗牌槽，暗牌最終點數＋2，自己的暗牌會被遮住，蓋牌改為隨機。4層再加1個暗牌槽，暗牌最終點數改為＋4。5層下回合獲得〔覺醒〕，額外獲得1強壯、1守護，並看見全場暗牌。6層進入〔爛醉〕，全部手牌成為暗牌，自己的牌面也全部隱藏。換人保留小酌，暗牌槽隨上場角色與層數調整。每回合首次受到原始牌面至少7點的牌傷害時，失去1層小酌，護盾吸收也算。受傷退酒在酌酒後結算。
+25絕技【青出於藍】${DRUNK_LEGACY_DESC}
+25絕技【真•真鎮終斬】對所有存活敵人（含後備）造成小酌層數2倍的基礎傷害。只有1名敵人時，傷害翻倍。每名敵方玩家永久失去1個暗牌槽，最低0個。`,
   d25Skills:[
     {id:1,name:'青出於藍',type:'輔助型',desc:DRUNK_LEGACY_DESC,instantFx:grantDrunkLegacy},
     {id:2,name:'真•真鎮終斬',type:'進攻型',desc:'敵人含後備各受到小酌×2基礎傷害，單敵翻倍；每名敵方玩家永久失去1個暗牌槽',instantFx:runDrunkInstant}
@@ -564,9 +568,9 @@ function drunkDrinkAvailable(r,i){
     !isoPending(r)&&!valorantShopPending(r)&&!mirrorPending(r)&&!environmentTradePending(r)&&!d25DrawPending(r);
 }
 function drunkDrinkUI(r,i){
-  if(drunkActive(r,i)&&r.st[i].drunkDrink?.round===r.round)return '<span class="mut">酌酒已選擇，未使用黑牌才會增加小酌</span>';
+  if(drunkActive(r,i)&&r.st[i].drunkDrink?.round===r.round)return '<span class="mut">酌酒已選擇，回合末依原牌花色結算</span>';
   if(!drunkDrinkAvailable(r,i))return '';
-  return '<button type="button" title="每次參戰可使用一次。若本回合未使用黑牌，回合結束時小酌＋1，上限6層。" onclick="playDrunkDrink()">酌酒</button>';
+  return `<button type="button" title="${esc(DRUNK_DRINK_DESC)}" onclick="playDrunkDrink()">酌酒</button>`;
 }
 function playDrunkDrink(){
   const i=rd();
@@ -580,19 +584,28 @@ function armDrunkDrink(i){
   syncEnvironmentTeam(r);
   db.doc(move).set(null).then(()=>save(r)).catch(()=>{}).finally(()=>{if(busy===lock)busy='';tick()});
 }
-function finishDrunkTurn(r,played,log,soundCues,combat){
+function finishDrunkTurn(r,played,{log,soundCues,combat,recordHeal,addSan}){
   for(const i of r.pair){
     if(!drunkActive(r,i)||r.hp[i]<=0)continue;
-    const st=r.st[i],choice=st.drunkDrink;
+    const st=r.st[i],choice=st.drunkDrink,suit=played[i]?.[0];
     delete st.drunkDrink;
-    if(choice?.round!==r.round||choice.delta!==1)continue;
-    if(played[i]&&['S','C'].includes(played[i][0])){log.push(`${r.seats[i].name} 本回合使用黑牌，【酌酒】未增加小酌。`);continue}
-    const before=drunkStacks(st);
-    st.drunkSip=Math.min(DRUNK_STACK_MAX,before+1);
-    if(st.drunkSip===before)continue;
+    if(choice?.round!==r.round||choice.delta!==1||!suit||!'HDSC'.includes(suit))continue;
+    const before=drunkStacks(st),red=suit==='H'||suit==='D',name=r.seats[i].name;
     recordCombatEffect(r,combat,i,i,'drink');
     soundCues.push({seat:i,file:'assets/audio/sfx/characters/drink_drunk.mp3'});
-    log.push(`${r.seats[i].name} 發動【酌酒】，小酌＋1（${st.drunkSip}/${DRUNK_STACK_MAX}）`);
+    if(red&&before===DRUNK_STACK_MAX){
+      const priorHp=r.hp[i],heal=envHeal(r,healingGain(st,3));
+      const max=characterMaxHp(r,i,r.chars[i],st);
+      r.hp[i]=healedHp(priorHp,max,heal,r.chars[i],st,log,name);
+      const gained=tidyHp(r.hp[i]-priorHp);
+      recordHeal(i,gained);
+      log.push(`${name} 發動【酌酒】，小酌已滿，回復${gained}點生命${healingNote(st)}。`);
+      addSan(i,-10);
+    }else{
+      st.drunkSip=Math.max(0,before+(red?1:-1));
+      const result=red?'小酌＋1':before?'小酌－1':'小酌已是0層';
+      log.push(`${name} 發動【酌酒】，${result}（${st.drunkSip}/${DRUNK_STACK_MAX}）。`);
+    }
   }
 }
 function syncDrunkHands(r){if(!r.hands)return r;r.drunkSlots={...(r.drunkSlots||{})};r.drunkSlotDebt={...(r.drunkSlotDebt||{})};r.drunkBlackout={...(r.drunkBlackout||{})};r.hands={...r.hands};r.up={...r.up};r.deck=[...r.deck];r.pend=[...(r.pend||[])];
@@ -7734,7 +7747,7 @@ const fxStart=damage.length,combatStart=combat.length,n=nut[t];const finish=()=>
     else if(--U.left<=0){delete rm.env.ultimatums[i];const lost=environmentLoseLife(rm0,i,4,log,damage,hp,st);if(lost)damage[damage.length-1].environment='ultimatum';log.push(`📜【最後通牒】${nm(i)} 未在兩次出戰內打出${cs(U.card)}，失去${lost}點生命`);guard();cueEnvironment('ultimatum','impact',[i],`${nm(i)}・未完成通牒，生命−${lost}`)}
   });
   const drunkRound={...rm0,hp,st,team:tcl,chars:rm.chars};
-  if(!extra?.wardenFinish)finishDrunkTurn(drunkRound,submittedMv,log,soundCues,combat);
+  if(!extra?.wardenFinish)finishDrunkTurn(drunkRound,submittedMv,{log,soundCues,combat,recordHeal,addSan});
   soberDrunk(drunkRound,soberingHits,log);
   flushEnvironmentConversions({...rm,hp,st,team:tcl});
   st.forEach(s=>s.fx=(s.fx||[]).filter(f=>f.source!=='environment'));if(tcl)tcl.forEach(t=>t.forEach(m=>m.st.fx=(m.st.fx||[]).filter(f=>f.source!=='environment')));
