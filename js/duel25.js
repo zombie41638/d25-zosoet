@@ -8458,7 +8458,10 @@ function tutorialActionUI(){
 
 /* ---------- 畫面 ---------- */
 const markedFor=(owner,c,r=room)=>!!(c&&owner!==undefined&&r?.st&&r.chars?.some((ch,i)=>ch==='dihui'&&dihuiMarkActive(r,r.st[i])&&r.st[i].markTarget===owner&&r.st[i].markedCards.includes(c))&&!envSilent(r));
-const visibleHandMark=(owner,card,up=false)=>(rd()!==owner||up&&room.chars[owner]==='drunk')&&markedFor(owner,card);
+function visibleHandMark(owner,card,up=false){
+  if(!up&&rd()===owner&&room.chars[owner]==='drunk')return false;
+  return markedFor(owner,card);
+}
 const dihuiAfterimageMark='<span class="dihui-afterimage-mark" aria-hidden="true"></span>';
 const publicHandCards=(r,owner)=>drunkBlackout(r,owner)?[]:r.up[owner]||[];
 function showsAllHandFaces(r,viewer,owner){
