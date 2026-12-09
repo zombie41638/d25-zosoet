@@ -8458,7 +8458,7 @@ function tutorialActionUI(){
 
 /* ---------- 畫面 ---------- */
 const markedFor=(owner,c,r=room)=>!!(c&&owner!==undefined&&r?.st&&r.chars?.some((ch,i)=>ch==='dihui'&&dihuiMarkActive(r,r.st[i])&&r.st[i].markTarget===owner&&r.st[i].markedCards.includes(c))&&!envSilent(r));
-const visibleHandMark=(owner,card)=>rd()!==owner&&markedFor(owner,card);
+const visibleHandMark=(owner,card,up=false)=>(rd()!==owner||up&&room.chars[owner]==='drunk')&&markedFor(owner,card);
 const dihuiAfterimageMark='<span class="dihui-afterimage-mark" aria-hidden="true"></span>';
 const publicHandCards=(r,owner)=>drunkBlackout(r,owner)?[]:r.up[owner]||[];
 function showsAllHandFaces(r,viewer,owner){
@@ -8479,7 +8479,7 @@ function chip(c,owner,up=true,slot=null,sunId=null){
   if(rd()===owner&&corrosionActive(room,owner))
     return `<span class="chip corrosion-chip" aria-label="侵蝕手牌">${corrosionGlyphs(slot??0)}</span>`;
   if(!drunkCanSee(room,rd(),owner,up))return '<span class="hidden-card-back" role="img" aria-label="牌面隱藏"></span>';
-  const marked=visibleHandMark(owner,c),face=teaCardMark(room,owner,c,up,slot,sunId)?teaFlowerIcon()+NM(+c.slice(1)):cs(c);
+  const marked=visibleHandMark(owner,c,up),face=teaCardMark(room,owner,c,up,slot,sunId)?teaFlowerIcon()+NM(+c.slice(1)):cs(c);
   return `<span class="chip ${RED[c[0]]?'r':''} ${marked?'dihui-marked':''}" title="${marked?'已被地彗星標記':' '}">${marked?dihuiAfterimageMark+`<span class="dihui-marked-face">${face}</span>`:face}</span>`;
 }
 function drunkCardTxt(c,owner,up=true){return drunkCanSee(room,rd(),owner,up)?cs(c):'🂠 隱藏牌'}
@@ -8581,7 +8581,7 @@ function cardBtn(c,h,up,owner,slot=null){
   const consoleMark=h==='pick'?wardenConsoleMark(room,owner,c,up,slot):null;
   if(!drunkCanSee(room,rd(),owner,up))return `<button class="c hidden-card-back ${sel===c&&selUp===up?'sel':''}" aria-label="隱藏牌" title="牌面隱藏，選牌後不顯示預覽" ${blocked?'disabled':''} onclick="pickDrunkCard(${!!up},${slot??0})"></button>`;
   const teaRecord=teaCardRecord(room,owner,c,up,slot),bloom=!!teaRecord&&teaBlooms(room,owner).some(m=>m.id===teaRecord.id),thirst=owner!==undefined&&firefuThirstCard(room,owner,c);
-  const U=room.env?.ultimatums?.[owner],ultimatum=owner!==undefined&&U?.card===c&&!U.sunId&&(slot===null||up&&room.up[owner].indexOf(c)===slot),marked=visibleHandMark(owner,c),disabled=blocked||!!(h==='pick'&&owner!==undefined&&!wardenJudgmentArmed()&&diamondBanned(room,owner)&&c[0]==='D');
+  const U=room.env?.ultimatums?.[owner],ultimatum=owner!==undefined&&U?.card===c&&!U.sunId&&(slot===null||up&&room.up[owner].indexOf(c)===slot),marked=visibleHandMark(owner,c,up),disabled=blocked||!!(h==='pick'&&owner!==undefined&&!wardenJudgmentArmed()&&diamondBanned(room,owner)&&c[0]==='D');
   return`<button ${h==='pick'&&(room.cfg.training||room.cfg.tutorial)?`data-training-card="${esc(c)}"`:''} class="c ${RED[c[0]]?'r':''} ${h==='pick'&&tutorialLesson()?.player===c?'tutorial-card':''} ${sel===c&&(selUp===null||selUp===up)&&(!teaSelId||teaSelId===teaRecord?.id)?'sel':''} ${up?'up':'concealed'} ${cmdCard(c,owner)?'cmd':''} ${ultimatum?'marked':''} ${marked?'dihui-marked':''} ${h==='pick'&&environmentFateCard(c)?'fate-card':''} ${disabled?'disabled':''}" ${disabled?'disabled':''} ${h==='pick'?wardenCardDragAttrs(c,up,owner):''} aria-label="${cs(c)}，${up?'明牌':'暗牌'}${bloom?'，開花':''}${marked?'，地彗星標記':''}" aria-pressed="${sel===c&&(selUp===null||selUp===up)&&(!teaSelId||teaSelId===teaRecord?.id)}" title="${esc((thirst?'🔥渴火：牌面10點，仍受加成，永久暗牌｜':'')+(disabled?(teaClubBlocked(room,owner,c)?'🚫 春風爛漫：本回合無法出梅花牌｜':blocked?'🚫 抹殺姿態：本回合無法出指令牌｜':'🚫 連續防守懲罰：本回合無法出方塊牌｜'):'')+(ultimatum?'📜最後通牒標記｜':'')+(marked?'☄已被地彗星標記｜':'')+estimate(c,h,up))}" onclick="${disabled?'':h==='pick'&&consoleMark?`pickWardenMarkedCard('${c}',${!!up},${slot??'null'},${teaRecord?.id||'null'})`:h+'(\''+c+'\''+(h==='pick'?','+up+','+(teaRecord?.id||'null'):'')+')'}">${marked?dihuiAfterimageMark:''}${cardFace(c,thirst?'渴火 · 暗牌':ultimatum?'最後通牒':'',bloom)}${h==='pick'?environmentCardMark(c)+environmentHandFxUI(c,owner,ultimatum)+wardenConsoleIcon(consoleMark):''}</button>`;
 }
 function tempSunButtons(s){return(s===rd()?privateSunCards:[]).map(x=>{const consoleMark=wardenConsoleMark(room,s,x.card,false,null,x.id),bloom=teaCardMark(room,s,x.card,false,null,x.id),marked=room.env?.ultimatums?.[s]?.sunId===x.id,publicCard=publicTemporaryCards(room,s).some(c=>c.id===x.id);const blocked=cardSelectionBlocked(room,s,x.card,true);if(!drunkCanSee(room,s,s,publicCard))return`<button class="c sun hidden-card-back ${sunCardSel===x.id?'sel':''}" aria-label="隱藏暫時手牌" title="下回合結束時消失" ${blocked?'disabled':''} onclick="pickSunCard('${x.id}')"></button>`;return`<button class="c sun ${publicCard?'up':'concealed'} ${marked?'marked':''} ${environmentFateCard(x.card)?'fate-card':''} ${RED[x.card[0]]?'r':''} ${sunCardSel===x.id?'sel':''}" ${wardenCardDragAttrs(x.card,publicCard,s,x.id)} aria-label="${cs(x.card)}，向日葵暫時手牌${bloom?'，開花':''}" aria-pressed="${sunCardSel===x.id}" ${blocked?'disabled':''} title="${esc('向日葵暫時手牌，點數'+(+x.card.slice(1))+'；下回合結束時消失。'+estimate(x.card,'pick',publicCard))}" onclick="pickSunCard('${x.id}')">${cardFace(x.card,marked?'最後通牒':publicCard?'公開暫時手牌':'暫時手牌',bloom)}${environmentCardMark(x.card)}${environmentHandFxUI(x.card,s,marked)}${wardenConsoleIcon(consoleMark)}</button>`}).join('')}
