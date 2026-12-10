@@ -8438,10 +8438,10 @@ const tutorialTitle=mode=>mode==='clock'?'25之刻':'遊戲玩法教學';
 function startTutorial(mode){
   if(!Object.hasOwn(TUTORIAL_LESSONS,mode)||roomConnecting||code&&!room?.cfg.tutorial)return;
   setGuestSeat(null);cleanup();netClose();isHost=true;test=false;
-  const cfg={n:2,hp:25,hand:3,open:mode==='basics'?2:0,time:0,chars:false,events:false,plain:true,tutorial:mode,hostId:uid};
+  const cfg={n:2,hp:25,hand:6,open:mode==='basics'?4:0,time:0,chars:false,events:false,plain:true,tutorial:mode,hostId:uid};
   const r=startRoom([{id:uid,name:myName||'玩家'},{id:'tutorial-opponent',name:'木人樁'}],cfg);
   const first=tutorialLesson(r);
-  r.hands={0:[first.player,'D13','H13'],1:[first.opponent,'D12','H12']};
+  r.hands={0:[first.player,'D13','H13','S11','C12','H11'],1:[first.opponent,'D12','H12','S12','C11','D11']};
   r.up={0:r.hands[0].slice(0,cfg.open),1:r.hands[1].slice(0,cfg.open)};
   r.deck=newDeck(Object.values(r.hands).flat());
   enter('TUTORIAL');save(r);
@@ -8462,13 +8462,42 @@ function playTutorialCard(){
   document.getElementById('tutorialTitle')?.focus();
 }
 
+function tutorialRevealCards(){
+  const open=room.up[0],hidden=subtractCards(room.hands[0],open);
+  return {open,hidden,keep:hidden.length-(room.oc[0]-open.length)};
+}
 function chooseTutorialDark(index){
   if(room?.cfg.tutorial!=='basics'||room.phase!=='reveal'||combatActionLocked())return;
-  const hidden=subtractCards(room.hands[0],room.up[0]);
+  const {hidden,keep}=tutorialRevealCards();
   if(!hidden[index])return;
-  const key='v'+room.round+'_0';
-  const next=finishReveal(room,true,{[key]:{hide:[hidden[index]]}});
-  if(next)save(next);
+  if(hideSlots.includes(index))hideSlots=hideSlots.filter(slot=>slot!==index);
+  else if(hideSlots.length<keep)hideSlots=[...hideSlots,index];
+  else return;
+  render();
+  document.querySelector(`.tutorial-reveal-hand button[data-dark-slot="${index}"]`)?.focus({preventScroll:true});
+}
+function confirmTutorialDark(){
+  if(room?.cfg.tutorial!=='basics'||room.phase!=='reveal'||combatActionLocked())return;
+  const {hidden,keep}=tutorialRevealCards();
+  if(hideSlots.length!==keep)return;
+  const hide=hideSlots.map(slot=>hidden[slot]);
+  const next=finishReveal(room,true,{['v'+room.round+'_0']:{hide}});
+  if(!next)return;
+  const [revealed]=subtractCards(next.up[0],room.up[0]);
+  next.tutorialRevealedCard=revealed;
+  save(next);
+  document.getElementById('tutorialTitle')?.focus();
+}
+function tutorialRevealUI(){
+  const {open,hidden,keep}=tutorialRevealCards();
+  return `<div class="tutorial-reveal">
+    <div><b>已公開的明牌</b><div class="summary-cards">${open.map(card=>chip(card,0)).join('')}</div></div>
+    <div><b>選擇要保留的暗牌</b><div class="hand tutorial-reveal-hand">${hidden.map((card,i)=>{
+      const selected=hideSlots.includes(i);
+      return `<button type="button" class="c concealed ${RED[card[0]]?'r':''} ${selected?'sel':''}" aria-label="保留 ${cs(card)} 為暗牌" aria-pressed="${selected}" data-dark-slot="${i}" onclick="chooseTutorialDark(${i})">${cardFace(card)}</button>`;
+    }).join('')}</div></div>
+    <div class="row"><button type="button" class="pri" onclick="confirmTutorialDark()" ${hideSlots.length===keep?'':'disabled'}>確認暗牌</button><span role="status">已選 ${hideSlots.length} / ${keep} 張暗牌</span></div>
+  </div>`;
 }
 function finishTutorialRedraw(){
   if(!tutorialLesson()?.redraw||room.status!=='playing'||combatActionLocked())return;
@@ -8498,15 +8527,16 @@ function tutorialActionUI(){
   const heading=done?'教學完成':revealing?'明牌與暗牌':lesson?`${step} / ${steps.length} · ${lesson.title}`:'完美決鬥';
   const result=room.tutorialResult||previous?.result;
   const hint=done?`你已完成「${tutorialTitle(mode)}」。`:revealing
-    ?'角色下方有兩種手牌。看得見花色與點數的是明牌，其他玩家也看得到。只有自己能看暗牌，對手只看見牌背。請選一張保留為暗牌，另一張會補到明牌槽。'
+    ?'角色下方的牌面是所有人都能看到的明牌，菱形牌背則代表暗牌。自己可以在手牌區看暗牌的花色與點數。剛才打掉一張明牌，請從下方選兩張保留為暗牌，剩下的一張會補到明牌槽。'
     :lesson?.hint||'剛好 25 點才能取得完美決鬥資格，超過就會崩壞。多人同時到達時，以點擊爭奪加權輪盤決定。現在請從兩項絕技中選一項。';
   let action='';
   if(done)action=`<div class="row"><button type="button" class="pri" onclick="returnToTrainingCamp()">返回訓練場</button><button type="button" onclick="startTutorial('${mode}')">再練一次</button></div>`;
-  else if(revealing)action=`<div class="hand tutorial-reveal-hand">${subtractCards(room.hands[0],room.up[0]).map((card,i)=>`<button type="button" class="c concealed ${RED[card[0]]?'r':''}" aria-label="保留 ${cs(card)} 為暗牌" onclick="chooseTutorialDark(${i})">${cardFace(card)}</button>`).join('')}</div>`;
+  else if(revealing)action=tutorialRevealUI();
   else if(lesson?.redraw)action=`<div class="row"><button type="button" class="redraw-button" onclick="finishTutorialRedraw()">我牌太爛啦！（扣 ${redrawCost(room,0)} 血）</button></div>`;
   return `<section class="tutorial-lesson" aria-labelledby="tutorialTitle">
     ${result?`<p class="tutorial-result" role="status">${result}${mode==='clock'?`（${room.d25[0].val} / 25）`:''}</p>`:''}
     <h2 id="tutorialTitle" tabindex="-1">${heading}</h2>
+    ${mode==='basics'&&step===2&&!revealing&&room.tutorialRevealedCard?`<p class="tutorial-result" role="status">${cs(room.tutorialRevealedCard)} 已公開。現在角色下方有四張明牌及兩張暗牌。</p>`:''}
     ${trainingCoachUI(`<p>${hint}</p>`)}
     ${action}
     ${done&&mode==='basics'?observationHandUI(0):''}

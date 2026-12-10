@@ -971,7 +971,7 @@ function preferredTrainingControl(){
       if(action)return action;
     }
     if(sel||!(TRAINING_CARD_MECHANICS.has(id)||id==='yoshi'&&skOn))return null;
-  }else if(room?.cfg.tutorial&&room.phase==='reveal')return find(['.tutorial-reveal-hand']);
+  }else if(room?.cfg.tutorial&&room.phase==='reveal')return find(['.tutorial-reveal .pri:not([disabled])','.tutorial-reveal-hand']);
   else if(tutorialLesson()?.redraw)return find(['.tutorial-lesson .redraw-button']);
   else if(!tutorialLesson())return null;
   else if(sel)return find(['.commit-card:not([disabled])']);
