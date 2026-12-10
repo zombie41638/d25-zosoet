@@ -8492,11 +8492,13 @@ function confirmTutorialDark(){
 function tutorialRevealUI(){
   const {open,hidden,keep}=tutorialRevealCards();
   return `<div class="tutorial-reveal">
-    <div><b>已公開的明牌</b><div class="summary-cards">${open.map(card=>chip(card,0)).join('')}</div></div>
-    <div><b>選擇要保留的暗牌</b><div class="hand tutorial-reveal-hand">${hidden.map((card,i)=>{
-      const selected=hideSlots.includes(i);
-      return `<button type="button" class="c concealed ${RED[card[0]]?'r':''} ${selected?'sel':''}" aria-label="保留 ${cs(card)} 為暗牌" aria-pressed="${selected}" data-dark-slot="${i}" onclick="chooseTutorialDark(${i})">${cardFace(card)}</button>`;
-    }).join('')}</div></div>
+    <div class="tutorial-reveal-cards">
+      <div><b>已公開的明牌</b><div class="hand tutorial-open-hand">${open.map(card=>`<div class="c up ${RED[card[0]]?'r':''}" role="img" aria-label="${cs(card)}，已公開">${cardFace(card)}</div>`).join('')}</div></div>
+      <div><b>選擇要保留的暗牌</b><div class="hand tutorial-reveal-hand">${hidden.map((card,i)=>{
+        const selected=hideSlots.includes(i);
+        return `<button type="button" class="c concealed ${RED[card[0]]?'r':''} ${selected?'sel':''}" aria-label="保留 ${cs(card)} 為暗牌" aria-pressed="${selected}" data-dark-slot="${i}" onclick="chooseTutorialDark(${i})">${cardFace(card)}</button>`;
+      }).join('')}</div></div>
+    </div>
     <div class="row"><button type="button" class="pri" onclick="confirmTutorialDark()" ${hideSlots.length===keep?'':'disabled'}>確認暗牌</button><span role="status">已選 ${hideSlots.length} / ${keep} 張暗牌</span></div>
   </div>`;
 }

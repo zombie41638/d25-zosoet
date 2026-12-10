@@ -2440,8 +2440,9 @@ body[data-warden-ending-quake="on"] #app{animation:wardenBeamQuake 110ms steps(1
 .training-basic-options button{display:grid;gap:5px;text-align:left;padding:12px 14px}
 .training-basic-options span{color:#b4c1b9;font-size:13px}
 .tutorial-reveal{display:grid;gap:10px;margin-top:10px}
-.tutorial-reveal .summary-cards{margin-top:3px}
-.tutorial-lesson .tutorial-reveal-hand{justify-content:flex-start;margin-top:6px}
+.tutorial-reveal-cards{display:flex;flex-wrap:wrap;gap:10px clamp(12px,2vw,24px)}
+.tutorial-lesson .tutorial-reveal-cards .hand{justify-content:flex-start;margin-top:6px}
+.tutorial-open-hand .c{pointer-events:none}
 .tutorial-reveal .row{align-items:center}
 .tutorial-shell button.tutorial-card:not(.sel){outline:2px solid #c9ad77;outline-offset:2px}
 
