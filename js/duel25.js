@@ -8438,7 +8438,7 @@ const tutorialTitle=mode=>mode==='clock'?'25之刻':'遊戲玩法教學';
 function startTutorial(mode){
   if(!Object.hasOwn(TUTORIAL_LESSONS,mode)||roomConnecting||code&&!room?.cfg.tutorial)return;
   setGuestSeat(null);cleanup();netClose();isHost=true;test=false;
-  const cfg={n:2,hp:25,hand:6,open:mode==='basics'?4:0,time:0,chars:false,events:false,plain:true,tutorial:mode,hostId:uid};
+  const cfg={n:2,hp:25,hand:6,open:4,time:0,chars:false,events:false,plain:true,tutorial:mode,hostId:uid};
   const r=startRoom([{id:uid,name:myName||'玩家'},{id:'tutorial-opponent',name:'木人樁'}],cfg);
   const first=tutorialLesson(r);
   r.hands={0:[first.player,'D13','H13','S11','C12','H11'],1:[first.opponent,'D12','H12','S12','C11','D11']};
@@ -8457,7 +8457,8 @@ function playTutorialCard(){
   let next=resolve({...room,deck},{0:lesson.player,1:lesson.opponent},null,{},{},{
     noD25:room.cfg.tutorial==='basics',visibility:{0:selUp,1:room.up[1].includes(lesson.opponent)}
   });
-  if(next.phase==='reveal'&&shownRound()!==1)next=finishReveal(next,true);
+  const teachingReveal=room.cfg.tutorial==='basics'&&shownRound()===1;
+  if(next.phase==='reveal'&&!teachingReveal)next=finishReveal(next,true);
   save(next);
   document.getElementById('tutorialTitle')?.focus();
 }
