@@ -2430,13 +2430,16 @@ body[data-warden-ending-quake="on"] #app{animation:wardenBeamQuake 110ms steps(1
 .lobby-shell .lobby-tutorial{width:100%;margin-top:12px;padding:10px 14px;border-color:#626e57;background:#243326;color:#eee7d9;text-align:left}
 .lobby-tutorial small{margin-left:8px;font-size:12px;color:#b7c5b3}
 @media(min-width:651px){.lobby-modes{grid-template-columns:repeat(3,minmax(0,1fr))}}
-.battle-mid .pc.training-preview-card{opacity:.58}
 .battle-mid .clash-slot .training-preview-skill{color:#ffdc78;text-align:center}
 .battle-mid:has(.training-preview-card) .clash-slot{align-self:flex-start}
 .tutorial-lesson{padding:0 0 12px;text-align:left;color:#ebeee6}
 .tutorial-lesson h2{margin:0 0 6px;font-size:20px}
 .tutorial-lesson p{margin:0 0 8px}
 .tutorial-lesson .tutorial-result{color:#c9d9ab}
+.training-basic-options{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:12px;margin-top:16px}
+.training-basic-options button{display:grid;gap:5px;text-align:left;padding:12px 14px}
+.training-basic-options span{color:#b4c1b9;font-size:13px}
+.tutorial-lesson .tutorial-reveal-hand{justify-content:flex-start}
 .tutorial-shell button.tutorial-card:not(.sel){outline:2px solid #c9ad77;outline-offset:2px}
 
 .lobby-links{display:flex;align-items:center;justify-content:flex-end;gap:8px;flex-wrap:wrap}

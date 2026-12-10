@@ -124,11 +124,31 @@ function closeTrainingCamp(){
   render();
   document.getElementById('lobbyTutorial')?.focus();
 }
-function startTrainingBasics(){
+function openTrainingBasics(){
   if(!trainingCamp||roomConnecting||code)return;
+  trainingCamp.basics=true;
+  render();
+  document.getElementById('trainingTitle')?.focus();
+}
+function backToTrainingCatalog(){
+  trainingCamp.basics=false;
+  render();
+  document.getElementById('trainingTitle')?.focus();
+}
+function startTrainingBasics(mode){
+  if(!trainingCamp?.basics||roomConnecting||code)return;
   trainingBasicsCards=trainingCamp.cards;
   trainingCamp=null;
-  startTutorial();
+  startTutorial(mode);
+}
+function trainingBasicsUI(){
+  return `<section class="box draft-box training-camp" aria-labelledby="trainingTitle">
+    <header class="training-header"><h1 id="trainingTitle" class="draft-title" tabindex="-1">新手教學</h1><button type="button" onclick="backToTrainingCatalog()">返回訓練場</button></header>
+    <div class="training-basic-options">
+      <button type="button" onclick="startTrainingBasics('basics')"><b>遊戲玩法教學</b><span>練習四種花色、明牌與暗牌，以及換牌。</span></button>
+      <button type="button" onclick="startTrainingBasics('clock')"><b>25之刻</b><span>練習累積到 25 點並發動一項絕技。</span></button>
+    </div>
+  </section>`;
 }
 let trainingBasicsCards=null;
 function returnToTrainingCamp(){
@@ -156,15 +176,11 @@ function filterTrainingCharacters(query){
   document.getElementById('trainingNoMatches').hidden=visible>0;
 }
 function trainingCampUI(){
+  if(trainingCamp.basics)return trainingBasicsUI();
   const term=trainingCamp.query.trim().toLocaleLowerCase();
   const cards=[];
-  const basicName='遊戲基本規則 木人樁 四種花色';
   const dummy=charArtSrc(TEST_DUMMY,'left');
-  cards.push(`<button type="button" class="draft-option" data-training-character="${basicName}" ${basicName.includes(term)?'':'hidden'} onclick="startTrainingBasics()">
-    <div class="draft-art"><img src="${esc(dummy)}" alt="" decoding="async"></div>
-    <div class="draft-card-info"><span class="draft-card-name">遊戲基本規則</span><span class="draft-desc">用木人樁練習四種花色與 25 點。</span></div>
-  </button>`);
-  let visible=Number(basicName.includes(term));
+  let visible=0;
   for(const id of sortCharacterChoices(Object.keys(CHARS).filter(canTrainCharacter))){
     const character=CHARS[id];
     const faction=FAC[character.f]||character.f,summary=trainingSoloSummary(id),name=[character.n,character.t,faction].join(' ');
@@ -176,8 +192,15 @@ function trainingCampUI(){
     </button>`);
   }
   return `<section class="box draft-box training-camp" aria-labelledby="trainingTitle">
-    <header class="training-header"><h1 id="trainingTitle" class="draft-title" tabindex="-1">訓練營</h1><button type="button" onclick="closeTrainingCamp()">回主選單</button></header>
-    <div class="training-catalog-heading"><h2>選擇練習</h2><label for="trainingSearch">搜尋教學</label><input type="search" id="trainingSearch" value="${esc(trainingCamp.query)}" oninput="filterTrainingCharacters(this.value)"></div>
+    <header class="training-header"><h1 id="trainingTitle" class="draft-title" tabindex="-1">新手訓練營 &amp; 角色訓練營</h1><button type="button" onclick="closeTrainingCamp()">回主選單</button></header>
+    <div class="training-catalog-heading"><h2>新手訓練營</h2></div>
+    <div class="draft-grid">
+      <button type="button" class="draft-option" onclick="openTrainingBasics()">
+        <div class="draft-art"><img src="${esc(dummy)}" alt="" decoding="async"></div>
+        <div class="draft-card-info"><span class="draft-card-name">新手教學</span><span class="draft-desc">遊戲玩法教學與 25 之刻。</span></div>
+      </button>
+    </div>
+    <div class="training-catalog-heading"><h2>角色訓練營</h2><label for="trainingSearch">搜尋教學</label><input type="search" id="trainingSearch" value="${esc(trainingCamp.query)}" oninput="filterTrainingCharacters(this.value)"></div>
     <p id="trainingNoMatches" role="status" ${visible?'hidden':''}>找不到符合的教學。</p>
     ${characterDifficultyGuide()}
     <div class="draft-grid">${cards.join('')}</div>
@@ -639,7 +662,7 @@ function trainingSetupMove(r,i){
 }
 function trainingOpponentPreview(r,i){
   if(r.status!=='playing'||r.phase!=='play'||combatActionLocked(r))return null;
-  if(r.cfg.tutorial){const card=tutorialLesson()?.opponent;return i===1&&card?{card}:null;}
+  if(r.cfg.tutorial){const card=tutorialLesson(r)?.opponent;return i===1&&card?{card}:null;}
   if(!trainingRoom(r)||trainingPractice.intro||trainingPracticeFinished(r))return null;
   return trainingBotMove(r,i);
 }
@@ -948,7 +971,9 @@ function preferredTrainingControl(){
       if(action)return action;
     }
     if(sel||!(TRAINING_CARD_MECHANICS.has(id)||id==='yoshi'&&skOn))return null;
-  }else if(!tutorialLesson())return null;
+  }else if(room?.cfg.tutorial&&room.phase==='reveal')return find(['.tutorial-reveal-hand']);
+  else if(tutorialLesson()?.redraw)return find(['.tutorial-lesson .redraw-button']);
+  else if(!tutorialLesson())return null;
   else if(sel)return find(['.commit-card:not([disabled])']);
   const card=trainingSuggestedCard();
   if(card){
