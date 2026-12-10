@@ -108,14 +108,10 @@ function trainingDrills(id){
   return [...TRAINING_DRILLS[id],['25絕技','選擇一項 25 絕技。','C8','H4',{ultimate:true}]];
 }
 
-function trainingCardSettings(){
-  if(!document.getElementById('hand'))return {hand:6,open:4};
-  const hand=num('hand',3,8,6);
-  return {hand,open:document.getElementById('mode').value==='hidden'?0:num('open',1,hand,4)};
-}
-function openTrainingCamp(cards=trainingCardSettings()){
+const TRAINING_HAND_SETTINGS={hand:6,open:4};
+function openTrainingCamp(){
   if(roomConnecting||code)return;
-  trainingCamp={query:'',cards};
+  trainingCamp={query:''};
   render();
   document.getElementById('trainingTitle')?.focus();
 }
@@ -137,7 +133,6 @@ function backToTrainingCatalog(){
 }
 function startTrainingBasics(mode){
   if(!trainingCamp?.basics||roomConnecting||code)return;
-  trainingBasicsCards=trainingCamp.cards;
   trainingCamp=null;
   startTutorial(mode);
 }
@@ -150,13 +145,10 @@ function trainingBasicsUI(){
     </div>
   </section>`;
 }
-let trainingBasicsCards=null;
 function returnToTrainingCamp(){
-  const cards=trainingPractice?.cards||trainingBasicsCards;
   trainingPractice=null;
-  trainingBasicsCards=null;
   leave();
-  openTrainingCamp(cards);
+  openTrainingCamp();
 }
 function endTrainingPractice(){
   if(!trainingRoom()){returnToTrainingCamp();return;}
@@ -207,13 +199,13 @@ function trainingCampUI(){
   </section>`;
 }
 
-function trainingScenario(id,step,roundBase,playerId,cards={hand:6,open:4}){
+function trainingScenario(id,step,roundBase,playerId){
   const [title,,card,opponentCard,options={}]=trainingDrills(id)[step];
   const player=0;
   const opponent=id==='yoshi'?'san':TEST_DUMMY;
   const seats=[{id:playerId,name:myName||'玩家'},{id:'training-opponent',name:opponent===TEST_DUMMY?'木人樁':CHARS[opponent].n}];
   const picks=[[id],[opponent]];
-  const cfg={n:seats.length,...cards,hp:25,time:0,chars:true,events:false,
+  const cfg={n:seats.length,...TRAINING_HAND_SETTINGS,hp:25,time:0,chars:true,events:false,
     training:id,hostId:playerId};
   const used=new Set(),planned=seats.map(()=>[]);
   const addCards=(seat,candidates)=>{
@@ -231,7 +223,7 @@ function trainingScenario(id,step,roundBase,playerId,cards={hand:6,open:4}){
   const opening=planned.flatMap(hand=>[...hand,...deck.splice(0,cfg.hand-hand.length)]);
   const r=startBattle({cfg,seats,round:roundBase,roundBase,draft:{picks}},[...opening,...deck]);
   r.hostId=playerId;
-  return {r:options.ultimate?prepareTrainingUltimate(r,player):r,title,card,player,cards,
+  return {r:options.ultimate?prepareTrainingUltimate(r,player):r,title,card,player,
     rounds:options.rounds??1,startedRound:r.round,goal:options.goal,result:options.result,
     ultimate:!!options.ultimate,opponentCard,wrongAnswer:!!options.wrongAnswer};
 }
@@ -403,9 +395,9 @@ function trainingRoomState(r){
   return trainingD25Visible(next)?prepareTrainingBanner(next):next;
 }
 
-function startTrainingPractice(id,step,cards){
+function startTrainingPractice(id,step){
   if(!canTrainCharacter(id)||roomConnecting||code&&!trainingRoom())return;
-  const scenario=trainingScenario(id,step,trainingRoundBase,uid,cards);
+  const scenario=trainingScenario(id,step,trainingRoundBase,uid);
   trainingRoundBase+=32;
   const {r,...lesson}=scenario;
   trainingPractice={id,step,...lesson,intro:step===0,roomCode:`TRAINING-${r.roundBase}`};
@@ -416,7 +408,7 @@ function startTrainingPractice(id,step,cards){
 }
 function selectTrainingCharacter(id){
   if(!trainingCamp)return;
-  startTrainingPractice(id,0,trainingCamp.cards);
+  startTrainingPractice(id,0);
 }
 function trainingIntroActive(){
   return trainingRoom()&&trainingPractice.intro;
