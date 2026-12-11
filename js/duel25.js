@@ -1299,7 +1299,7 @@ CHARS.moses={n:'摩西',t:'',f:'bus',img:'moses',sfx:'moses',d:'【Limbus陣營�
     {id:2,name:'青煙',type:'輔助型',desc:'添加包含本回合在內的5回合青煙環境；每回合結束，出戰雙方受到5點環境傷害；自身被抽為對手的機率減少30個百分點，最低0%',
       instantFx:(r,i,o)=>{r.env=r.env||newEnvironment(r.seats.length);r.env.skillEvents=[...(r.env.skillEvents||[]).filter(e=>e.id!=='blueSmoke'),{id:'blueSmoke',source:'skill',caster:i,round:r.round,until:r.round+4,startedAt:Date.now()}];queueEnvironmentFx(r,'blueSmoke','arrival',[],[],{source:'skill',caster:i,detail:r.seats[i].name+'・青煙展開'});return '【青煙】環境持續5回合，與原場地並存；每回合結束，出戰雙方受到5點環境傷害；自身被抽為對手的機率減少30個百分點，最低0%！';}}
   ]};
-CHARS.tkt={n:'時間殺人魔',t:'',f:'bus',img:'tkt',sfx:'tkt',d:'【Limbus陣營】生命分為5段血條，分段邊界向下取整為整數，單次傷害打破當前血條後，溢出傷害清除。剩餘5／4／3／2／1條時，分別獲得強壯4、強壯2、無加減成、虛弱2、虛弱4。治療只補滿當前血條；若治療前當前血條已滿且不足5條，該次治療改為補回1條、該條生命為1，不繼續使用多餘治療量。斬殺與直接死亡不受血條分段保護。25絕技：【時間殺人魔】（對當前敵方單體造成等同目前回合數的固定傷害）、【閉嘴，時間由我分配】（永久使所有敵方玩家每次出牌階段只有5秒；未及時出牌則出戰角色直接死亡，出牌完成即停止倒數；旁觀、暈眩與不可出牌期間不計時）。',
+CHARS.tkt={n:'時間殺人魔',t:'',f:'bus',img:'tkt',sfx:'tkt',d:'【Limbus陣營】生命分為5段血條，分段邊界向下取整為整數，單次傷害打破當前血條後，溢出傷害清除。每局開場將強壯4、強壯2、無加減、虛弱2、虛弱4隨機分配給五段血條。只套用當前血條的狀態，完整順序只有自己能查看。治療只補滿當前血條；若治療前當前血條已滿且不足5條，該次治療改為補回1條、該條生命為1，不繼續使用多餘治療量。斬殺與直接死亡不受血條分段保護。25絕技：【時間殺人魔】（對當前敵方單體造成等同目前回合數的固定傷害）、【閉嘴，時間由我分配】（永久使所有敵方玩家每次出牌階段只有5秒；未及時出牌則出戰角色直接死亡，出牌完成即停止倒數；旁觀、暈眩與不可出牌期間不計時）。',
   d25Skills:[
     {id:1,name:'時間殺人魔',type:'進攻型',desc:'立即對當前敵方單體造成等同目前回合數的固定傷害，不受增減傷影響',
       instantFx:(r,i,o)=>{const next=resolve(r,{},null,null,null,{tktUltimate:i}),result=next.instantResult;delete next.instantResult;Object.assign(r,next);return result;}},
@@ -1485,7 +1485,7 @@ function valorantShopUI(i){
 }
 const bambooCanSkin=(st,card)=>!!(card&&'SC'.includes(card[0])&&(st.bambooAny||+card.slice(1)>=10));
 const baseImgK=k=>k==='heathcliff'&&room&&((room.chars&&room.st&&room.chars.some((c,i)=>c==='heathcliff'&&room.st[i].dullahan))||(room.team&&room.team.some(t=>t.some(m=>m.c==='heathcliff'&&m.st&&m.st.dullahan))))?'heathcliff2':(k==='rufo'&&room&&room.chars&&room.st&&room.chars.some((c,i)=>c==='rufo'&&room.st[i]&&(room.st[i].rufoWolf||0)>0)?'rufo2':(k==='verg'&&room&&((room.chars&&room.st&&room.chars.some((c,i)=>c==='verg'&&room.st[i].vergEgo))||(room.team&&room.team.some(t=>t.some(m=>m.c==='verg'&&m.st&&m.st.vergEgo))))?'verg2':(k==='sinclair'&&room&&room.team&&room.team.some(t=>t.some(m=>m.c==='sinclair'&&m.st&&m.st.noble))?'rouge2':(k&&CHARS[k]&&CHARS[k].img)||k||TEST_DUMMY)));
-const imgK=(k,s,hp)=>k==='verg'&&s?(s.vergEgo?'verg2':'verg'):k==='rufo'&&s?(s.rufoWolf>0?'rufo2':'rufo'):k==='sinclair'&&s?(s.noble?'rouge2':'rouge'):k==='san'?((s?.feast??0)>=SANCHO_PORTRAIT_FEAST?'san2':'san'):k==='heathcliff'&&s?(s.dullahan?'heathcliff2':'heathcliff'):k==='tkt'?(hp<10?'tkt3':hp<20?'tkt2':'tkt'):k==='rien'?(s||room?.st?.[room.chars?.indexOf('rien')])?.repUsed?'rien3':'rien':k==='albina'?albinaFascia(s||room?.st?.[room.chars?.indexOf('albina')]||{})?'albina2':'albina':k==='sora'?(s||room?.st?.[room.chars?.indexOf('sora')])?.soraEgo?'sora2':'sora':k==='spider'?spiderArt(s||room?.st?.[room.chars?.indexOf('spider')]):k==='warden'?((s||room?.st?.[1])?.wardenStage>=2?'warden2':'warden'):k==='kira'?kiraArt(s||room?.st?.[room.chars?.indexOf('kira')]):k==='firefu'?firefuArt(s||room?.st?.[room.chars?.indexOf('firefu')]):k==='lucio'?(s||room?.st?.[room.chars?.indexOf('lucio')])?.lucio25?'lucio2':'lucio':baseImgK(k);
+const imgK=(k,s,hp)=>k==='verg'&&s?(s.vergEgo?'verg2':'verg'):k==='rufo'&&s?(s.rufoWolf>0?'rufo2':'rufo'):k==='sinclair'&&s?(s.noble?'rouge2':'rouge'):k==='san'?((s?.feast??0)>=SANCHO_PORTRAIT_FEAST?'san2':'san'):k==='heathcliff'&&s?(s.dullahan?'heathcliff2':'heathcliff'):k==='tkt'?tktPortrait(s):k==='rien'?(s||room?.st?.[room.chars?.indexOf('rien')])?.repUsed?'rien3':'rien':k==='albina'?albinaFascia(s||room?.st?.[room.chars?.indexOf('albina')]||{})?'albina2':'albina':k==='sora'?(s||room?.st?.[room.chars?.indexOf('sora')])?.soraEgo?'sora2':'sora':k==='spider'?spiderArt(s||room?.st?.[room.chars?.indexOf('spider')]):k==='warden'?((s||room?.st?.[1])?.wardenStage>=2?'warden2':'warden'):k==='kira'?kiraArt(s||room?.st?.[room.chars?.indexOf('kira')]):k==='firefu'?firefuArt(s||room?.st?.[room.chars?.indexOf('firefu')]):k==='lucio'?(s||room?.st?.[room.chars?.indexOf('lucio')])?.lucio25?'lucio2':'lucio':baseImgK(k);
 function rollIshExtra(s0,round){s0.ishExtra=rnd(['S','C','H','D'].filter(s=>s!==s0.ishSet));s0.ishExtraRound=round}
 const charArtDir=k=>`assets/images/characters/${({spider1:'spider',spider2:'spider',spider3:'spider',warden2:'warden',kira1:'kira',kira3:'kira',heathcliff2:'heathcliff',rouge2:'rouge',rufo2:'rufo',verg2:'verg',firefu1:'firefu',firefu2:'firefu',firefu3:'firefu',lucio2:'lucio',sora2:'sora',albina2:'albina',san2:'san'})[k]||k}`;
 // Record the screen position of the supplied portrait. The opposite side mirrors it.
@@ -4623,7 +4623,16 @@ function stTxt(i,member){if(!room.st)return'';if(envSilent(room)&&!member)return
     o.push(tip('◈',`眺望 ${ringGaze(st)}/${RING_GAZE_START}`,st.ringClosingUsed?'閉館已使用。':'自身及友方環指命中扣1層，持有作品改扣2層。牌攻擊與爆裂呈現命中但傷害為0時也會扣。觀戰猜牌不扣。歸零時解鎖閉館。'));
     if(st.ringAesthetic)o.push(tip('🔬','在現場獲取並加工材料的美學','【25絕技被動】活體材料同時提升自身最大生命值與當前生命值。'));
   }
-  if(c==='tkt'){const H=tktHealth(hp,characterMaxHp(room,i,c,st),st);o.push(tip('⏳',`血條 ${H.bars}/5・當前 ${H.current}/${Math.max(0,H.cap-Math.floor((H.bars-1)*H.unit+1e-9))}`,'單次傷害最多打掉當前血條。治療只補當前血條；原本滿條時可補回1條、該條1血。剩餘5／4／3／2／1條對應強壯4／強壯2／無加減成／虛弱2／虛弱4。'))}
+  if(c==='tkt'){
+    const H=tktHealth(hp,characterMaxHp(room,i,c,st),st);
+    const current=H.bars?'・'+tktStatusLabel(tktBarStatus(st)):'';
+    const order=room.seats[i]?.id===uid&&st.tktBarOrder
+      ?' 本局順序：'+st.tktBarOrder.map((status,index)=>`剩 ${5-index} 段 ${tktStatusLabel(status)}`).join(' → ')+'。'
+      :'';
+    const capacity=Math.max(0,H.cap-Math.floor((H.bars-1)*H.unit+1e-9));
+    o.push(tip('⏳',`血條 ${H.bars}/5・當前 ${H.current}/${capacity}${current}`,
+      '單次傷害最多打掉當前血條。治療只補當前血條，已滿時補回一段並從 1 點生命開始。'+order));
+  }
   if(c==='mat'){o.push(tip('🎁',`包裝紙×${st.wrap}`,room.cfg.warden?'方塊反擊成功時獲得；集滿3層獲得毅力，可搭配出牌對看守發動萊萬汀，不要求復仇層數。':'方塊反擊成功時獲得；集滿3層獲得毅力並可發動萊萬汀。')+'　'+(st.superRes?tip('💪','超毅力'+((st.superResTimer||0)>0?`（保護中 剩${st.superResTimer}回合）`:st.superResUsed?'（已生效過）':'（待觸發）'),'【25絕技被動】受到致命傷害後3回合內血量不低於1，全場僅限發動一次。'):tip('💪',`毅力×${st.res}`,'受到致命傷害時消耗1層並將生命固定為1；部分斬殺效果無法阻擋。')));
     if(st.hellFire)o.push(tip('🔥','地獄之火','【25絕技被動】每回合初對所有敵方施加3層炎傷。'));
   }
@@ -6024,6 +6033,22 @@ function damageAmount(n){return Number.isFinite(n)&&n>0?Math.max(1,Math.floor(n+
 function normalizeShield(s){s.shield=Math.max(0,Math.floor((s.shield||0)+1e-9));s.shieldPersistent=Math.min(s.shield,Math.max(0,Math.floor((s.shieldPersistent||0)+1e-9)));if(s.renShield)s.renShield=Math.min(s.renShield,s.shieldPersistent);return s}
 function addShield(s,n,persistent=false){normalizeShield(s);const gain=damageAmount(n);s.shield+=gain;if(persistent)s.shieldPersistent+=gain;return gain}
 function prepareDamage(r,c,s,n,log=[],name='角色'){n=isoDamage(c,s,n,log,name);n=wardenMaintenanceDamage(r,s,n);if(s?.wardenCondemned)n*=2;if(s?.wardenStage===3&&s.wardenShiftVulnRound===r?.round)n*=2;return damageAmount(n)}
+const TKT_BAR_STATES=[4,2,0,-2,-4];
+function rollTktBarOrder(){
+  return shuffledSeats(TKT_BAR_STATES).map(i=>TKT_BAR_STATES[i]);
+}
+function tktBarStatus(st){
+  const bars=st?.tktBars??5;
+  if(bars===0)return 0;
+  return st?.tktBarOrder?.[5-bars]??st?.tktPublicStatus??TKT_BAR_STATES[5-bars]??0;
+}
+function tktStatusLabel(status){
+  return status>0?'強壯 '+status:status<0?'虛弱 '+Math.abs(status):'無加減';
+}
+function tktPortrait(st){
+  const status=tktBarStatus(st);
+  return !st||status===4?'tkt':status<0||st.tktBars===0?'tkt3':'tkt2';
+}
 function tktHealth(hp,limit,s0={}){const unit=s0.tktUnit||Math.max(1,limit+(s0.mdec||0))/5,bars=hp>0?Math.min(5,Math.max(1,Math.ceil((hp-1e-7)/unit))):0;return{unit,bars,current:bars?tidyHp(hp-Math.floor((bars-1)*unit+1e-9)):0,cap:Math.min(limit,Math.floor(bars*unit+1e-9))}}
 function syncTktState(c,s0,hp,limit){if(c!=='tkt'||!s0)return;const H=tktHealth(hp,limit,s0);s0.tktUnit=H.unit;s0.tktBars=H.bars}
 function syncCharacterHealth(c,s,hp,limit){
@@ -6422,14 +6447,19 @@ function startRoom(seats,cfg,roundBase=1){if(cfg.warden){seats=[...seats].sort((
   if(cfg.v3){const rm={cfg,seats,roundBase,round:roundBase};return cfg.ban===false?startDraft(rm,[]):{...rm,status:'ban',ban:{order:shuffledSeats(seats),step:0,picks:seats.map(()=>null)}}}
   if(cfg.chars){const rm={cfg,seats,roundBase,round:roundBase};if(cfg.ban)return{...rm,status:'ban',ban:{order:shuffledSeats(seats),step:0,picks:seats.map(()=>null)}};return startNormalPick(rm)}
   return startStandardBattle({cfg,seats,roundBase,round:roundBase},seats.map(()=>null))}
+function newCharacterState(c){
+  const state=newSt();
+  if(c==='tkt')state.tktBarOrder=rollTktBarOrder();
+  return state;
+}
 function startStandardBattle(rm,selected){const cfg=rm.cfg,seats=rm.seats,deck=newDeck(),hands={},up={},chars=selected?[...selected]:seats.map(()=>null);
   const bans=rm.bans||[],pool=Object.keys(CHARS).filter(x=>!bans.includes(x)&&!CHARS[x].v3only&&!CHARS[x].hidden&&(!cfg.factions||cfg.factions[CHARS[x].f]!==false)).sort(()=>Math.random()-.5);if(cfg.chars){chars.forEach((c,i)=>{if(bans.includes(c)||c===TEST_DUMMY&&!soloTestRoom(rm))chars[i]=null});const rest=pool.filter(c=>!chars.includes(c));chars.forEach((c,i)=>{if(!c)chars[i]=rest.shift()||null})}else chars.fill(null);
   seats.forEach((_,i)=>{hands[i]=deck.splice(0,cfg.hand);up[i]=hands[i].slice(0,cfg.open)});
-  return beginRound(initXichn(initMiddleFinger(initLucio({status:'playing',battleBgm:rnd(BATTLE_BGM),cfg,seats,env:newEnvironment(seats.length),oc:Object.fromEntries(seats.map((_,i)=>[i,cfg.open])),chars,st:seats.map(newSt),rdw:seats.map(()=>0),cp:seats.map(()=>0),hp:chars.map(c=>c===TEST_DUMMY&&soloTestRoom(rm)?100:cfg.hp),...(soloTestRoom(rm)?{testInitialChars:[...chars]}:{}),bans:[...bans],d25:seats.map(()=>({val:0,bust:false,ready:false,used:false})),d25Claimed:false,d25Banner:null,hands,up,deck,round:rm.roundBase,roundBase:rm.roundBase,turn:0,last:null,winner:null}))))}
+  return beginRound(initXichn(initMiddleFinger(initLucio({status:'playing',battleBgm:rnd(BATTLE_BGM),cfg,seats,env:newEnvironment(seats.length),oc:Object.fromEntries(seats.map((_,i)=>[i,cfg.open])),chars,st:chars.map(newCharacterState),rdw:seats.map(()=>0),cp:seats.map(()=>0),hp:chars.map(c=>c===TEST_DUMMY&&soloTestRoom(rm)?100:cfg.hp),...(soloTestRoom(rm)?{testInitialChars:[...chars]}:{}),bans:[...bans],d25:seats.map(()=>({val:0,bust:false,ready:false,used:false})),d25Claimed:false,d25Banner:null,hands,up,deck,round:rm.roundBase,roundBase:rm.roundBase,turn:0,last:null,winner:null}))))}
 function startDraft(rm,bans){const lastSeat=rm.cfg.hostLastDraft&&rm.cfg.n===3&&rm.cfg.v3&&!rm.cfg.boss?rm.seats.findIndex(s=>s.id===(rm.hostId||rm.cfg.hostId||rm.seats[0].id)):-1,seatsInOrder=rm.ban?.order||shuffledSeats(rm.seats),order=lastSeat>=0?[...seatsInOrder.filter(i=>i!==lastSeat),lastSeat]:seatsInOrder,[a,b,c]=order;return{...rm,status:'draft',bans:bans.filter(Boolean),draft:{order:rm.seats.length===3?[a,b,c,c,b,a,a,b,c]:[a,b,b,a,a,b],...(lastSeat>=0?{lastSeat}:{}),step:0,picks:rm.seats.map(()=>[])}}}
 function startBattle(rm,deck=newDeck()){hostSunCards={};hostPrivateMoves={};hostSunRequests={};hostZiluWaits={};privateSunCards=[];sunPending=false;const cfg=rm.cfg,seats=rm.seats,hands={},up={};
   seats.forEach((_,i)=>{hands[i]=deck.splice(0,cfg.hand+(cfg.warden&&i===1?4:0));up[i]=hands[i].slice(0,cfg.open+(cfg.warden&&i===1?3:0))});
-  const team=rm.draft.picks.map((p,i)=>(p.includes('warden')?['warden']:p).map(c=>({c,hp:c===TEST_DUMMY&&soloTestRoom(rm)?100:c==='nut'?Math.round(cfg.hp*(bossHealthFactor(cfg,i))*(c==='san'?1.2:1)*1.2):Math.ceil(cfg.hp*(bossHealthFactor(cfg,i))*(c==='warden'?WARDEN_STAGES[1].factor:c==='san'?1.2:1)),st:c==='warden'?{...newSt(),wardenStage:1,wardenBroken:0}:newSt(),dead:false}))),act0=team.map(t=>Math.max(0,t.findIndex(m=>canDeploy(m.c))));
+  const team=rm.draft.picks.map((p,i)=>(p.includes('warden')?['warden']:p).map(c=>({c,hp:c===TEST_DUMMY&&soloTestRoom(rm)?100:c==='nut'?Math.round(cfg.hp*(bossHealthFactor(cfg,i))*(c==='san'?1.2:1)*1.2):Math.ceil(cfg.hp*(bossHealthFactor(cfg,i))*(c==='warden'?WARDEN_STAGES[1].factor:c==='san'?1.2:1)),st:c==='warden'?{...newSt(),wardenStage:1,wardenBroken:0}:newCharacterState(c),dead:false}))),act0=team.map(t=>Math.max(0,t.findIndex(m=>canDeploy(m.c))));
   team.forEach(t=>{if(!cfg.training&&t.some(m=>m.c==='jia_qiu'))t.push({c:'zilu',hp:cfg.hp,st:newSt(),dead:false})});
   team.forEach(t=>{if(t.some(m=>m.c==='sinclair'))t.forEach(m=>{if(canDeploy(m.c))m.st.urgentHunger=1})});
   if(cfg.boss&&[0,2].some(i=>team[i].some(m=>m.c==='sinclair')))[0,2].forEach(i=>team[i].forEach(m=>{if(canDeploy(m.c))m.st.urgentHunger=1}));
@@ -6462,7 +6492,7 @@ function calcBuffs(c,s0){const o={strong:0,weak:0,vuln:0,guard:0};if(!s0)return 
   if(c==='rufo')o.strong+=s0.rufoWolf||0;
   if(c==='sad'){if(!(s0.sadTears>0))o.weak+=1;if(s0.sadTears>=2)o.strong+=1}
   if(c==='bamboo'&&s0.bambooEgo)o.strong+=1;
-  if(c==='tkt'){const n=2*(s0.tktBars??5)-6;o.strong+=Math.max(0,n);o.weak+=Math.max(0,-n)}
+  if(c==='tkt'){const n=tktBarStatus(s0);o.strong+=Math.max(0,n);o.weak+=Math.max(0,-n)}
   if(c==='jia_qiu'&&s0.egoStanding)o.strong+=1;
   if(c==='jia_qiu'&&s0.notExpecting)o.strong+=20;
   if(c==='zilu')o.strong+=s0.ziluStrong||0;
@@ -8947,7 +8977,7 @@ const snapCol=p=>({docs:Object.keys(store).filter(k=>direct(k,p)).map(k=>({id:k.
 function notify(path){subs.slice().forEach(x=>{if(x.t==='d'?x.p===path:direct(path,x.p))x.fn(x.t==='d'?snapDoc(x.p):snapCol(x.p))})}
 // 向日葵的牌面只透過既有私有訊息傳送；公開開花資料僅保留識別碼與層數。
 function teaPublicState(r){if(!r?.teaflower)return r;const next={...r,teaflower:JSON.parse(JSON.stringify(r.teaflower))};next.teaflower.cards.forEach((cards,i)=>cards.forEach(c=>{if(c.sunId&&!(r.env?.publicSun?.[i]||[]).some(x=>x.id===c.sunId))delete c.card}));next.teaflower.blooms.forEach((marks,i)=>marks.forEach(m=>{if(m.privateCard&&!next.teaflower.cards[i].some(c=>c.id===m.id&&c.card))delete m.card}));return next}
-// 房主保留原始倒數，只有施加標記的玩家會收到完整標記。
+// 只向有權查閱的座位傳送原始標記或血條順序。
 function peerRoomState(data,viewerId){
   if(data&&Object.hasOwn(data,'renC4Detonations')){
     const {renC4Detonations,...publicMove}=data;
@@ -8958,10 +8988,21 @@ function peerRoomState(data,viewerId){
     return publicMove;
   }
   const r=teaPublicState(data);
-  if(!r?.renMarkSeq||!r.st)return r;
+  if(!r?.st||!r.seats)return r;
+  if(!r.renMarkSeq&&!r.chars?.includes('tkt')&&!r.team?.some(team=>team.some(m=>m.c==='tkt')))return r;
   const viewer=viewerId?r.seats.findIndex(seat=>seat.id===viewerId):-1;
-  const mask=s=>s.renMarks?.length?{...s,renMarks:s.renMarks.map(m=>m.by===viewer?m:{id:m.id,c4:m.c4})}:s;
-  return {...r,st:r.st.map(mask),...(r.team?{team:r.team.map(team=>team.map(m=>({...m,st:mask(m.st)})))}:{})};
+  const mask=(s,seat)=>{
+    let visible=s;
+    if(r.renMarkSeq&&s.renMarks?.length){
+      visible={...s,renMarks:s.renMarks.map(m=>m.by===viewer?m:{id:m.id,c4:m.c4})};
+    }
+    if(seat!==viewer&&s.tktBarOrder){
+      visible={...visible,tktPublicStatus:tktBarStatus(s)};
+      delete visible.tktBarOrder;
+    }
+    return visible;
+  };
+  return {...r,st:r.st.map(mask),...(r.team?{team:r.team.map((team,seat)=>team.map(m=>({...m,st:mask(m.st,seat)})))}:{})};
 }
 const peerPacket=(m,viewerId)=>m.full
   ?{...m,full:Object.fromEntries(Object.entries(m.full).map(([p,d])=>[p,peerRoomState(d,viewerId)]))}
