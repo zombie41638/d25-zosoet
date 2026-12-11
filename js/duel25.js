@@ -7759,7 +7759,7 @@ const fxStart=damage.length,combatStart=combat.length,n=nut[t];const finish=()=>
   const sunUsed=extra&&extra.sunUsed||{},hands={...rm.hands},up={...rm.up},oc={...rm.oc},pend=[];let deck=[...rm.deck];
   const refillDeck=()=>{
     const held=Object.values(hands).flat();
-    return rm.cfg.training?trainingDeck(rm.cfg.training,held):newDeck(held);
+    return rm.cfg.training?trainingDeck(rm.cfg.training,[...held,...Object.values(submittedMv),...trainingPlayedCards(rm.last)]):newDeck(held);
   };
   Object.entries(valDodgeCards).forEach(([i,cards])=>{hands[i]=subtractCards(hands[i],cards);up[i]=subtractCards(up[i],cards)});
   rm.pair.forEach(i=>{const c=submittedMv[i];if(!c)return;const recycled=envActive(rm,'handRecycle')&&!cut[i];if(recycled){if(sunUsed[i])log.push(`${nm(i)} 的向日葵手牌回收，保留原期限`);else log.push(`♻️【手牌回收】${nm(i)} 的${cs(c)}返回手牌，不補新牌`);cueEnvironment('handRecycle','redeem',[i],'出牌返回手牌');return}if(sunUsed[i]){hostSunCards[i]=(hostSunCards[i]||[]).filter(x=>x.id!==sunUsed[i]);log.push(`${nm(i)} 打出向日葵的暫時手牌 ${cs(mv[i])}`);return}const k=cut[i]||0,wasUp=playedCardWasUp(c,hands[i],up[i],extra?.visibility?.[i]);
@@ -7915,7 +7915,7 @@ function timeClockUI(i){return room.timeTargets?.includes(i)&&room.hp[i]>0&&room
 function syncTimeClockUI(){document.querySelectorAll('[data-time-clock]').forEach(el=>el.textContent=timeClockText(+el.dataset.timeClock))}
 const save=r=>db.doc('rooms/'+code).set(syncDrunkSight(refreshTimeClocks(syncBattleHealth(syncWardenState(initTeaflower(r.cfg.training?trainingRoomState(r):r)))))).catch(()=>{busy=''});
 // 回合中技能退回已提交的牌；暫時手牌只清除提交紀錄，仍留在原玩家手中。
-function returnBattleMoves(r,seat,log,originalPair=r.pair){const changed=originalPair.some((i,k)=>i!==r.pair[k]),writes=[];let returned=false;
+function returnBattleMoves(r,seat,log,originalPair=r.pair){if(r.cfg.training||r.cfg.tutorial)return [];const changed=originalPair.some((i,k)=>i!==r.pair[k]),writes=[];let returned=false;
   new Set([...originalPair,...r.pair]).forEach(i=>{const key=r.round+'_'+i;
     if((i!==seat||changed)&&moves[key]){if(r.timeClocks){r.timeClocks={...r.timeClocks};delete r.timeClocks[i]}delete hostPrivateMoves[key];delete hostZiluWaits[key];writes.push(db.doc(`rooms/${code}/moves/${key}`).set(null));log.push(`${r.seats[i].name} 已出的牌被退回，可重新出牌`);returned=true}
     if(changed&&moves['g'+r.round+'_'+i])writes.push(db.doc(`rooms/${code}/moves/g${r.round}_${i}`).set(null));
@@ -8427,12 +8427,12 @@ const TUTORIAL_LESSONS={
     {player:'S5',opponent:'S3',title:'黑桃進攻',hint:'選擇 ♠5，再按「出牌」。',result:'木人樁先打你 3 點。你用 ♠5 打回 5 點。'},
     {player:'S4',opponent:'D4',title:'黑桃遇到方塊',hint:'選擇 ♠4，再按「出牌」。',result:'你的黑桃被擋下，並受到 4 點反擊傷害。'},
     {player:'H4',opponent:'D2',title:'紅心回復生命',hint:'選擇 ♥4，再按「出牌」。',result:'你回復了 4 點生命。'},
-    {player:'H4',opponent:'C4',title:'紅心被斷補',hint:'選擇 ♥4，再按「出牌」。',result:'梅花斷補成功，你沒有回復生命，還受到 2 點傷害。'},
-    {player:'D4',opponent:'C4',title:'方塊反擊梅花',hint:'選擇 ♦4，再按「出牌」。',result:'你擋下梅花並反擊 4 點。'},
-    {player:'D3',opponent:'H2',title:'第一次空防',hint:'選擇 ♦3，再按「出牌」。',result:'紅心沒有攻擊，方塊沒有觸發反擊。'},
-    {player:'D3',opponent:'H2',title:'第二次空防',hint:'再選擇 ♦3，並按「出牌」。',result:'第二次空防成立。本回合的方塊已停用。'},
+    {player:'H6',opponent:'C4',title:'紅心被斷補',hint:'選擇 ♥6，再按「出牌」。',result:'梅花斷補成功，你沒有回復生命，還受到 2 點傷害。'},
+    {player:'D4',opponent:'C5',title:'方塊反擊梅花',hint:'選擇 ♦4，再按「出牌」。',result:'你擋下梅花並反擊 4 點。'},
+    {player:'D3',opponent:'H1',title:'第一次空防',hint:'選擇 ♦3，再按「出牌」。',result:'紅心沒有攻擊，方塊沒有觸發反擊。'},
+    {player:'D2',opponent:'H3',title:'第二次空防',hint:'選擇 ♦2，再按「出牌」。',result:'第二次空防成立。本回合的方塊已停用。'},
     {player:'C6',opponent:'S6',title:'梅花與黑桃互攻',hint:'選擇 ♣6，再按「出牌」。',result:'黑桃打了 6 點，你的梅花打了 3 點。'},
-    {player:'C6',opponent:'H6',title:'梅花斷補',hint:'選擇 ♣6，再按「出牌」。',result:'你阻止了木人樁的回復，並造成 3 點傷害。'},
+    {player:'C7',opponent:'H6',title:'梅花斷補',hint:'選擇 ♣7，再按「出牌」。',result:'你阻止了木人樁的回復，並造成 3 點傷害。'},
     {redraw:true,title:'我牌太爛啦！',hint:'按「我牌太爛啦！」，再確認換牌。',result:'你扣除了 5 點生命，並換了一手新牌。'}
   ],
   clock:[

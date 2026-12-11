@@ -20,7 +20,7 @@ const TRAINING_DRILLS={
   ],
   ring:[
     ['收集活體材料','用梅花命中或斷補來收集活體材料，觀察木人樁最大生命與眺望的變化。','C6','H4',{goal:'lm'}],
-    ['眺望歸零','繼續用黑牌命中。活體材料達標後，提比婭能讓眺望扣得更快。眺望歸零時發動閉館。','C7','H4',{goal:'ringClosingUsed'}]
+    ['眺望歸零','用黑桃和梅花命中，再用方塊反擊。材料達標後，提比婭會加快眺望減少。眺望歸零時發動閉館。','S5','H5',{exchanges:[['S5','H5'],['C7','H4'],['D4','S6']],goal:'ringClosingUsed'}]
   ],
   albina:[
     ['收集材料並解除鐵處女','先以黑桃命中及方塊反擊各取得1層材料，再用梅花斷補取得3層。達5層時解除鐵處女。','S3','S8',{exchanges:[['S3','S8'],['D8','S6'],['C6','H4']],goal:'albinaFascia'}],
@@ -57,7 +57,7 @@ const TRAINING_DRILLS={
     ['啟用順行並累積逆行','選擇啟用順行，再打出黑牌累積逆行。','S7','H4',{goal:'dihuiForward'}],
     ['啟用逆行與殘像追擊','選擇啟用逆行。對手用未標記的牌後，再打出黑牌觀察殘像追擊。','S6','H5',{rounds:2,goal:'dihuiAfterimage'}]
   ],
-  ailan:[['從創傷到追擊','用黑桃命中從零累積創傷。繼續造成傷害，觀察深度創傷與追擊何時觸發。','S8','H4',{rounds:3}]],
+  ailan:[['從創傷到追擊','先用梅花比較 5 點與 6 點傷害，再用方塊反擊累積第二層創傷。最後用黑桃確認追擊。','C10','H4',{exchanges:[['C10','H4'],['C12','H5'],['D6','S7'],['S3','H6']],rounds:4}]],
   firefu:[['第二次上場燒牌','觀察第二次自己上場時的牌槽、最大生命和強壯。','S8','H4',{goal:'firefuBurned'}]],
   fsfu:[['使用高速粉碎彈','開場彈藥由角色規則決定。彈藥滿時勾選高速粉碎彈並出牌，觀察耗彈，再用攻擊補彈。','S8','H4',{rounds:2,goal:'fsfuShellUsed'}]],
   fslu:[['消耗彈藥','選擇黑牌後，調整這次出牌消耗的彈藥。','S8','H4']],
@@ -68,7 +68,7 @@ const TRAINING_DRILLS={
   ],
   sora:[
     ['從指令到 E.G.O.','照指示打出指令牌，觀察一次失敗與後續命中所給的加護。升到解放二階後會自動解除抑制。','S6','D4',{exchanges:[['S6','D4'],['C6','H4'],['C7','H5']],goal:'soraEgo'}],
-    ['壓迫感與代行','用梅花命中累積壓迫感。達到 5 層時，發動「代行：抹殺-本望」，觀察壓迫感清空。','C8','H6',{exchanges:[['C8','H6'],['C9','H7'],['C10','H8'],['C11','H9'],['C12','H10']],result:'代行：抹殺-本望'}],
+    ['壓迫感與代行','用梅花、黑桃和方塊反擊累積壓迫感。達到 5 層時，發動「代行：抹殺-本望」，觀察壓迫感清空。','C8','H6',{exchanges:[['C8','H6'],['S6','H7'],['D6','S8'],['C10','H8'],['C11','H9']],result:'代行：抹殺-本望'}],
     ['抹殺姿態','先用紅心承受強力黑桃攻擊，將生命降到四成以下。啟動抹殺姿態後出非指令牌，觀察固定傷害與業。','H1','S13',{exchanges:[['H1','S13'],['H2','S12'],['C6','H5'],['C7','H6']],result:'的【抹殺姿態】：'}]
   ],
   ren:[
@@ -105,7 +105,7 @@ const BEGINNER_BRIEFINGS={
     ['這是一場用手牌交鋒的對戰。畫面上的生命降到 0 時，角色就會倒下。','每回合選一張手牌，雙方出牌後一起結算。牌上的圖案叫花色，決定牌的作用。','黑桃（♠）用來攻擊對手。','黑桃造成的基礎傷害等於牌面點數。♠5 命中就會造成 5 點基礎傷害。','雙方都出黑桃時，點數較小的一方先出手。如果先攻打倒對手，對手就無法還擊。','兩張黑桃點數一樣時，雙方會同時攻擊。','黑桃也可能遇到會格擋並反擊的方塊。稍後會練習。'],
     ['方塊（♦）可以擋住黑桃攻擊，並對攻擊者反擊。','反擊的基礎傷害看方塊的點數。♦4 反擊會造成 4 點基礎傷害。'],
     ['紅心（♥）用來回復自己的生命。','紅心的牌面是可回復的點數。生命最多補到上限，多出的點數不會保留。'],
-    ['梅花（♣）會攻擊對手，遇到紅心時也能阻止它回復生命。這個結果叫「斷補」。','梅花的基礎傷害是牌面點數的一半，有小數就向上取整。對手出 ♣4 時會造成 2 點基礎傷害。'],
+    ['梅花（♣）會攻擊對手，遇到紅心時也能阻止它回復生命。這個結果叫「斷補」。','梅花的基礎傷害是牌面點數的一半。對手出 ♣4 時會造成 2 點基礎傷害，實際傷害結算時向下取整。'],
     ['方塊可以擋住黑桃，也能擋住梅花的攻擊。','反擊傷害仍看你打出的方塊。♦4 擋住梅花後會反擊 4 點。'],
     ['「空防」指打出方塊，卻沒有擋到任何可以反擊的攻擊。','紅心只會回復生命，你出方塊時沒有攻擊能擋，也不會造成反擊傷害。'],
     ['連續兩回合出方塊卻沒有反擊成功，下一回合就無法再出方塊。'],
@@ -152,7 +152,7 @@ const CHARACTER_BRIEFINGS={
     ['隨著解放進度上升，里恩會解鎖更多效果。','存到 9 層加護可以發動 Furioso-Replica。這個技能會取代本回合出牌。']
   ],
   ring:[
-    ['卡利斯托靠命中與斷補收集活體材料，同時降低對手最大生命。','生命上限下降時，卡利斯托的眺望也會逐步減少。'],
+    ['卡利斯托靠黑桃、梅花或方塊反擊命中收集活體材料，也能靠斷補取得更多材料。','生命上限下降時，卡利斯托的眺望也會逐步減少。'],
     ['眺望是閉館的倒數。歸零後才能發動閉館。','活體材料達標後，提比婭能讓眺望減得更快。']
   ],
   albina:[
@@ -188,7 +188,7 @@ const CHARACTER_BRIEFINGS={
     ['順行－憐憫是偏防禦的強化。','選擇啟用後會在下一次參戰生效。出黑牌時仍可累積逆行。'],
     ['逆行－憎惡是偏攻擊的強化。','對手打出未標記的牌會累積殘像糾纏。這課會接著觀察殘像追擊。']
   ],
-  ailan:[['對敵人造成傷害可以累積創傷。','創傷會進一步變成深度創傷，繼續攻擊可以觸發追擊。']],
+  ailan:[['艾蘭用創傷壓低對手的回復量。黑桃、梅花、方塊反擊等傷害都可以觸發。','要看單次實際傷害。剛好 5 點不會觸發，超過 5 點才會加 1 層創傷。','累積 2 層後，下回合會轉為深度創傷。艾蘭接下來參戰時會對這名對手發動夜錐追擊。']],
   firefu:[['浮士德會燃燒自己的牌槽，換取生命上限與強壯。','燒牌會在她第二次參戰時出現，第一場交鋒先走正常出牌流程。']],
   fsfu:[['高速粉碎彈能提高這次出牌點數。','彈藥滿時可以勾選高速粉碎彈。它會消耗全部彈藥，之後可用攻擊補彈。']],
   fslu:[['鴻璐能在出牌時花彈藥提高牌點數。','選好黑牌後，再調整要消耗的彈藥量。消耗的彈藥會在出牌時扣除。']],
@@ -199,7 +199,7 @@ const CHARACTER_BRIEFINGS={
   ],
   sora:[
     ['空每回合會拿到一張指令牌。打對牌並讓它成功結算，可累積加護。','指令被擋下時，效果與成功命中不同。達到解放二階後會解除 E.G.O. 抑制。'],
-    ['空造成傷害時會累積壓迫感。','達到 5 層可使用「代行：抹殺-本望」，發動後會清空壓迫感。'],
+    ['空解放 E.G.O. 後，黑桃、梅花和方塊反擊等傷害都能累積壓迫感。','達到 5 層可使用「代行：抹殺-本望」，發動後會清空壓迫感。'],
     ['生命曾降到上限的 40% 或以下，就會永久解鎖抹殺姿態。','啟動後禁用指令牌。姿態造成的固定傷害可以累積壓迫感。']
   ],
   ren:[
@@ -390,12 +390,13 @@ const TRAINING_SHORTCUTS={
   umb:[[0,s=>s.stack===1&&{stack:2}]],
   shi_faust:[[1,s=>s.bow&&s.arrow>0&&s.arrow<4&&{arrow:4}]],
   val:[[2,s=>!s.heat&&s.eye>2&&{eye:2}],[2,s=>s.heat>1&&{heat:1}]],
-  ring:[[1,s=>{
+  ring:[[1,(s,r)=>{
+    if(r.round-trainingPractice.startedRound<2)return null;
     const lastHit=ringTibia(s)?2:1;
     return ringGaze(s)>lastHit&&{ringGaze:lastHit};
   }]],
   mat:[[0,s=>s.wrap===1&&{wrap:2}]],
-  sora:[[1,s=>s.soraEgo&&soraPressureCount(s)>0&&soraPressureCount(s)<SORA_PRESSURE_CAP-1&&{soraPressure:SORA_PRESSURE_CAP-1}]],
+  sora:[[1,(s,r)=>r.round-trainingPractice.startedRound>=2&&s.soraEgo&&soraPressureCount(s)>0&&soraPressureCount(s)<SORA_PRESSURE_CAP-1&&{soraPressure:SORA_PRESSURE_CAP-1}]],
   ren:[[1,s=>renBlue(s)<REN_BLUE_CAP&&{renBlue:REN_BLUE_CAP}],[2,s=>renBlue(s)<REN_BLUE_CAP&&{renBlue:REN_BLUE_CAP}]],
   sinclair:[
     [0,s=>s.endlessHunger>0&&s.endlessHunger<19&&{endlessHunger:19}],
@@ -447,20 +448,46 @@ function trainingRoundPair(r){
   return [card,opponentCard];
 }
 
+function trainingFreshPair(r,pair,seats){
+  const spent=trainingPlayedCards(r.last);
+  const reserved=new Set([...spent,...pair]);
+  return pair.map((wanted,index)=>{
+    if(!spent.includes(wanted)||firefuThirstCard(r,seats[index],wanted))return wanted;
+    const rank=Number(wanted.slice(1)),exactScore=trainingQualifying(r)&&index===0;
+    // 先找同花色的替代牌，保留對牌效果。集分回合不能把差額加到超過 25。
+    const limit=exactScore?25-r.d25[seats[index]].val:13;
+    for(let distance=1;distance<=12;distance++){
+      for(const value of [rank+distance,rank-distance]){
+        const card=wanted[0]+value;
+        if(value<1||value>limit||reserved.has(card))continue;
+        reserved.add(card);
+        return card;
+      }
+    }
+    return wanted;
+  });
+}
+function trainingPlayedCards(result){
+  return (result?.plays||[]).map(play=>play.originalCard||play.card);
+}
+
 function stageTrainingRound(r){
   if(!trainingRoom(r)||r.status!=='playing'||r.phase!=='play'||trainingPracticeFinished(r))return r;
   if(trainingPractice.ultimateUse&&trainingUltimateResult(r))return r;
   const key=`${trainingPractice.step}:${r.round}`;
   if(r.trainingDeal?.key===key)return r;
-  const pair=trainingRoundPair(r);
-  if(!pair)return r;
+  const wanted=trainingRoundPair(r);
+  if(!wanted)return r;
   const player=trainingPractice.player,opponent=r.pair.find(i=>i!==player);
+  const pair=trainingFreshPair(r,wanted,[player,opponent]);
   const next={...r,hands:{...r.hands},up:{...r.up},deck:[...r.deck],trainingDeal:{key,pair}};
   const deals=[[player,opponent,...pair],[opponent,player,pair[1],pair[0]]];
-  if(trainingPractice.id==='val'&&trainingPractice.step===1)deals.push([player,opponent,'D13',pair[0]]);
+  if(trainingPractice.id==='val'&&trainingPractice.step===1&&!trainingPlayedCards(r.last).includes('D13'))deals.push([player,opponent,'D13',pair[0]]);
   for(const [i,other,wanted,otherWanted] of deals){
     if(!next.hands[i]?.length||next.hands[i].includes(wanted))continue;
-    const choices=next.hands[i].filter(c=>c!==otherWanted&&!(trainingPractice.id==='val'&&i===player&&c==='D13')&&
+    const submitted=moves[r.round+'_'+i]?.card;
+    if(moves[r.round+'_'+other]?.card===wanted&&next.hands[other].includes(wanted))continue;
+    const choices=next.hands[i].filter(c=>c!==submitted&&c!==otherWanted&&!(trainingPractice.id==='val'&&i===player&&c==='D13')&&
       !teaCardMark(r,i,c,r.up[i].includes(c)));
     if(!choices.length)continue;
     // Keep the original slot's visibility and leave the rest of the hand intact.
