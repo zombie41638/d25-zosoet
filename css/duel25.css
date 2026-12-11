@@ -2443,7 +2443,6 @@ body[data-warden-ending-quake="on"] #app{animation:wardenBeamQuake 110ms steps(1
 .tutorial-reveal-cards{display:flex;flex-wrap:wrap;gap:10px clamp(12px,2vw,24px)}
 .tutorial-lesson .tutorial-reveal-cards .hand{justify-content:flex-start;margin-top:6px}
 .tutorial-open-hand .c{pointer-events:none}
-.tutorial-reveal .row{align-items:center}
 .tutorial-shell button.tutorial-card:not(.sel){outline:2px solid #c9ad77;outline-offset:2px}
 
 .lobby-links{display:flex;align-items:center;justify-content:flex-end;gap:8px;flex-wrap:wrap}

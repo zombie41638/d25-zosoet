@@ -100,6 +100,137 @@ const TRAINING_DRILLS={
   ]
 };
 
+const BEGINNER_BRIEFINGS={
+  basics:[
+    ['這是一場用手牌交鋒的對戰。畫面上的生命降到 0 時，角色就會倒下。','每回合選一張手牌，雙方出牌後一起結算。牌上的圖案叫花色，決定牌的作用。','黑桃（♠）用來攻擊對手。','黑桃造成的基礎傷害等於牌面點數。♠5 命中就會造成 5 點基礎傷害。','雙方都出黑桃時，點數較小的一方先出手。如果先攻打倒對手，對手就無法還擊。','兩張黑桃點數一樣時，雙方會同時攻擊。','黑桃也可能遇到會格擋並反擊的方塊。稍後會練習。'],
+    ['方塊（♦）可以擋住黑桃攻擊，並對攻擊者反擊。','反擊的基礎傷害看方塊的點數。♦4 反擊會造成 4 點基礎傷害。'],
+    ['紅心（♥）用來回復自己的生命。','紅心的牌面是可回復的點數。生命最多補到上限，多出的點數不會保留。'],
+    ['梅花（♣）會攻擊對手，遇到紅心時也能阻止它回復生命。這個結果叫「斷補」。','梅花的基礎傷害是牌面點數的一半，有小數就向上取整。對手出 ♣4 時會造成 2 點基礎傷害。'],
+    ['方塊可以擋住黑桃，也能擋住梅花的攻擊。','反擊傷害仍看你打出的方塊。♦4 擋住梅花後會反擊 4 點。'],
+    ['「空防」指打出方塊，卻沒有擋到任何可以反擊的攻擊。','紅心只會回復生命，你出方塊時沒有攻擊能擋，也不會造成反擊傷害。'],
+    ['連續兩回合出方塊卻沒有反擊成功，下一回合就無法再出方塊。'],
+    ['方塊停用時仍可打出其他花色。','用同為 6 點的牌比較：黑桃命中造成 6 點基礎傷害，梅花命中造成一半，也就是 3 點。'],
+    ['對手用紅心回復生命時，可用梅花斷補，讓對手回復量變成 0。'],
+    ['找不到想出的牌時，可以用「我牌太爛啦！」換掉整手牌。','換牌會結束這個回合，第一次扣 5 點生命。之後每次再多扣 5 點。']
+  ],
+  clock:[
+    ['二十五之刻是每位玩家的得分量表。從 0 點開始，靠出牌成功累積。','黑桃（♠）用來攻擊。它命中時，量表增加牌面點數。♠5 命中就加 5 點。','這次雙方都打出 ♠5。兩張黑桃同點時會互相攻擊。'],
+    ['紅心（♥）能回復自己的生命，量表只增加實際回復量。','你目前只少 5 點生命。♥10 最多補到生命上限，所以這次量表只會加 5 點。'],
+    ['方塊（♦）能格擋攻擊並反擊。反擊成功時，量表增加方塊的牌面點數。','♦5 成功反擊會加 5 點。沒有擋到攻擊的空防不會加點。'],
+    ['梅花（♣）能阻止對手的紅心回復，這叫斷補。','梅花成功斷補時，量表增加整張牌的牌面點數。♣10 斷補會加 10 點，即使它的基礎傷害只有 5 點。','現在有 15 點，再加 10 就剛好到 25 點。超過 25 點，量表就會崩壞。']
+  ]
+};
+const REVEAL_BRIEFING=[
+  '每人有 6 張手牌。這場對戰的標準配置是 4 張明牌、2 張暗牌。',
+  '明牌的花色與點數對所有人公開。角色下方有牌面的格子就是明牌。',
+  '暗牌只有持牌者能看牌面。其他人看見的是菱形牌背。',
+  '剛才打掉了一張明牌，因此暫時只剩 3 張明牌。你要從另外 3 張牌中保留 2 張為暗牌，剩下的 1 張會公開。'
+];
+const CLOCK_ULTIMATE_BRIEFING=[
+  '剛好集滿 25 點，就取得「完美決鬥」資格，可以選擇一項絕技。',
+  '同一回合有多人集滿時，他們先點擊爭奪，再由加權輪盤選出一位使用者。',
+  '本課的絕技二選一：對木人樁造成 20 點傷害，或回復自己 20 點生命。'
+];
+
+const CHARACTER_BRIEFINGS={
+  yoshi:[
+    ['天殺會把你這次打出的牌變成特殊攻擊，先結算。','傷害會用你打出那張牌的點數計算，並使對手打出的牌失效。','命中後對手失去本次用過的牌槽。沒有血缘時，你也會失去自己的那個牌槽。'],
+    ['方塊是天殺的格擋手段，可以擋住天殺並保留自己的牌槽。','這次方塊只能格擋，無法反擊。良秀未取得血缘時仍會失去自己使用的牌槽。']
+  ],
+  umb:[
+    ['神罰是受擊後累積的層數。它會讓傘神逐步進入神怒。','累積 3 層神罰就會進入神怒。紅心能在這段過程回復生命。'],
+    ['神怒會強化打出的牌。','神怒期間，打出的牌會轉成同花色的 K，牌面是 13 點。低點數牌也會轉成 K。']
+  ],
+  val:[
+    ['拼點是兩邊黑牌之間的較量。瓦倫希娜能用預知眼贏下同點的拼點。','拼點獲勝會消耗預知眼並累積巴勒莫劍術，提高之後的出牌點數。'],
+    ['預知眼還能用手牌裡的方塊閃避攻擊。','要保留一張足以閃避的方塊。觸發時，方塊和預知眼都會消耗。'],
+    ['預知眼用完會使瓦倫希娜過熱。','過熱時輸出降低，過熱結束後才會恢復預知眼。']
+  ],
+  rien:[
+    ['指令牌是本回合被指定的手牌。打出它並成功觸發牌效，可以獲得加護。','完成指令也會推進解放。解放一階會提供守護，讓你少受傷。'],
+    ['打出別張牌會違反指令。','違反指令會增加業。這回合用紅心來看一次違反指令的結果。'],
+    ['隨著解放進度上升，里恩會解鎖更多效果。','存到 9 層加護可以發動 Furioso-Replica。這個技能會取代本回合出牌。']
+  ],
+  ring:[
+    ['卡利斯托靠命中與斷補收集活體材料，同時降低對手最大生命。','生命上限下降時，卡利斯托的眺望也會逐步減少。'],
+    ['眺望是閉館的倒數。歸零後才能發動閉館。','活體材料達標後，提比婭能讓眺望減得更快。']
+  ],
+  albina:[
+    ['阿爾比娜造成傷害時，會降低對手最大生命，並獲得活體材料。','一般傷害取得 1 層活體材料。成功斷補取得 3 層。','材料達 5 層會解除鐵處女。這一課會用命中、反擊和斷補湊滿。'],
+    ['創作沉浸是阿爾比娜強化自己的技能。','解除鐵處女後，黑桃也能在命中時阻止對手的紅心回復。']
+  ],
+  san:[['桑丘可用黑牌造成傷害時吸血，也能用紅心回復。回血會累積血宴。','血宴達 5 層後，可以勾選血宴強化。血宴更多時會提升到第二階。']],
+  mat:[['馬蒂亞斯記住打傷自己的人，將對方列為復仇目標。','方塊反擊能累積包裝紙。存到 3 份，可勾選萊萬汀打擊復仇層數最高的對手。']],
+  spider:[
+    ['赤曈是良秀強化黑牌用的資源，可用黑牌累積。','至少花 5 層才會啟動強化，出牌前可選要用多少。'],
+    ['方塊反擊成功會累積另一項資源，叫懺悔。','至少花 5 層懺悔，可把這項資源轉成護盾。']
+  ],
+  lkd:[['受傷時，雷橫會記下對手的復仇並獲得償還。','接著用方塊成功反擊可累積理髮卷。取得後可以發動技能。']],
+  kira:[['綺羅會記下打傷自己的復仇對象。方塊反擊則會累積熱絲。','這課先受擊，再成功反擊兩次，等「這樣做就可以了吧，老爸」可以使用。']],
+  teaflower:[
+    ['勾選山茶花可以把這次打出的牌轉成同點數的梅花。','梅花斷補成功時，對手的手牌會被加上開花標記。'],
+    ['春風爛漫會依開花層數改變效果。','開花還不到 3 層時，春風爛漫會讓對手暫時不能打梅花。'],
+    ['開花達 3 層時，春風爛漫能引爆開花。','引爆的基礎傷害為最低標記牌點數加 2，再除以 2。'],
+    ['達 5 層開花時，引爆會強化成盛放。','盛放以最高和最低標記牌的點數計算傷害，並讓對手空過本回合。']
+  ],
+  drunk:[
+    ['酌酒是出牌前可勾選的技能，會依打出的牌累積或降低小酌。','紅心和方塊是紅牌，勾選酌酒並打紅牌會加 1 層。打出黑桃或梅花會扣 1 層。','2 層開始看不見自己的暗牌。累積到 5 層，下一回合會覺醒。'],
+    ['醉手夜客受重擊時會退酒，讓小酌層數降低。','每回合首次受到原始牌面至少 7 點的牌傷害時，會失去 1 層小酌。']
+  ],
+  shi_faust:[
+    ['拉弓會讓四協浮士德進入累積矢的狀態。','拉弓時，紅心以外的牌點數會降低。'],
+    ['放矢可以結束拉弓，消耗已累積的矢。','累積到 4 層再放矢，可以觀察對手的弱化效果和取得的紅矢。'],
+    ['紅矢是放矢後保留的強化。','下次使用黑牌可消耗紅矢，讓這張牌的點數提高。']
+  ],
+  lei:[['雷橫可用虎標彈強化出牌。選牌後可以決定消耗多少彈藥。','普通彈會先用完。一次消耗 5 枚猛虎標彈，就會觸發快刀亂麻。']],
+  dihui:[
+    ['地彗星打出紅牌會累積順行，打出黑牌會累積逆行。','兩種層數合計每滿 2 層，對手就獲得 1 層「已確定的對手」。有層數時，地彗星會在參戰回合開始標記對手手牌。'],
+    ['順行－憐憫是偏防禦的強化。','選擇啟用後會在下一次參戰生效。出黑牌時仍可累積逆行。'],
+    ['逆行－憎惡是偏攻擊的強化。','對手打出未標記的牌會累積殘像糾纏。這課會接著觀察殘像追擊。']
+  ],
+  ailan:[['對敵人造成傷害可以累積創傷。','創傷會進一步變成深度創傷，繼續攻擊可以觸發追擊。']],
+  firefu:[['浮士德會燃燒自己的牌槽，換取生命上限與強壯。','燒牌會在她第二次參戰時出現，第一場交鋒先走正常出牌流程。']],
+  fsfu:[['高速粉碎彈能提高這次出牌點數。','彈藥滿時可以勾選高速粉碎彈。它會消耗全部彈藥，之後可用攻擊補彈。']],
+  fslu:[['鴻璐能在出牌時花彈藥提高牌點數。','選好黑牌後，再調整要消耗的彈藥量。消耗的彈藥會在出牌時扣除。']],
+  lucio:[
+    ['盧西奧可以用黑牌與對手拼點，也就是比較雙方的出牌點數。','沒有教材時，低於 5 點的黑牌無法發動這項拼點。'],
+    ['黑牌達標時，可以發動拼點。','贏下拼點會取得教材，對手累積的決鬥高潮也會影響比較結果。'],
+    ['教材能補足較小的黑牌點數。','原本低於 5 點的牌也可能因此達標，進入拼點。']
+  ],
+  sora:[
+    ['空每回合會拿到一張指令牌。打對牌並讓它成功結算，可累積加護。','指令被擋下時，效果與成功命中不同。達到解放二階後會解除 E.G.O. 抑制。'],
+    ['空造成傷害時會累積壓迫感。','達到 5 層可使用「代行：抹殺-本望」，發動後會清空壓迫感。'],
+    ['生命曾降到上限的 40% 或以下，就會永久解鎖抹殺姿態。','啟動後禁用指令牌。姿態造成的固定傷害可以累積壓迫感。']
+  ],
+  ren:[
+    ['月下青刀是蓮放置劍痕用的資源。','一回合既沒受傷也沒造成傷害時，可以累積月下青刀。'],
+    ['存到 10 層月下青刀可以放置劍痕，下一回合才會生效。','對手用方塊格擋時，劍痕會被擋下。'],
+    ['劍痕沒有被擋下時，會對對手造成傷害。','成功命中還會讓對手獲得永久易損，之後受到更多傷害。']
+  ],
+  xichn:[
+    ['切磋琢春會按照出牌結果提升不同路線。黑桃對應威力。','惜春自己用黑桃攻擊成功就可升 2 階。'],
+    ['紅心對應最大生命。','惜春自己成功回復生命，就能讓這條路線升 2 階。'],
+    ['方塊對應防護，成長會改善惜春受到的傷害。','惜春自己成功反擊就可升 2 階。'],
+    ['梅花對應回復量，成長後會影響所有來源的回復。','惜春自己成功斷補就可升 2 階。']
+  ],
+  sinclair:[['辛克萊會用生命換取出牌點數，同時累積無盡飢餓。','達 20 層會進入高貴品格。達 40 層可勾選 La Castration，施放全體攻擊。']],
+  jia_qiu:[['賈丘可以問對手手牌的資訊，對手需要作答。','答錯會消耗期待。期待歸零後，賈丘會進入不再期待並變強。']],
+  zilu:[['子路可以靠攻擊施加破裂。','有破裂時再用小點數牌命中，可以觸發並消耗破裂。']],
+  rufo:[['魯弗的任務對應四種花色，分別是命中、斷補、反擊和回血。','完成任意三種會取得狼面，並解鎖可勾選的爆裂呈現。']],
+  sad:[['羅佳出方塊會累積淚鋒。','淚鋒達到 3 層後會消耗，讓下一張牌得到加成。']],
+  heathcliff:[['希斯克利夫受攻擊可以累積棺。','花色盾只擋對應花色的攻擊。這課會讓木人樁用不同花色，方便比較。']],
+  verg:[['維吉里烏斯開場有護盾。護盾會先吸收攻擊傷害。','當護盾破裂後，對戰會出現 E.G.O. 的變化。']],
+  card_ish:[['組札會指定一種花色。出這種花色可以累積光。','光達 5 層可勾選光斬，用完這張牌後還會追擊。']],
+  yisang:[['鏡世界能在現有場地加上一種環境效果。','這課會在第三回合出現場地選項。先看每個效果，再選要使用的場地。']],
+  bamboo:[['捨吾皮肉會讓打出的黑牌改為固定 3 點傷害。','若對手成功用方塊反擊，金笠只要存活就會發動斷汝筋骨。']],
+  moses:[['摩西可以靠不同花色與回合開始效果收集三種煙霧。','紅、紫、白各有 6 層時，可以發動三色混合吐息。']],
+  tkt:[['時間殺人魔的生命分成多段血條。','單次傷害只會打掉目前這一段，超出的傷害不會穿透下一段。']],
+  iso:[
+    ['離索在出牌前可以用經濟購買裝備與技能。','應變會把雙方本回合黑牌的主攻傷害固定為 0。先買好技能，再看互攻結果。'],
+    ['削減會提高對手受到的傷害。雙源可以抵擋一次傷害。','雙源有機會在互攻後刷新。這課會分開使用兩種技能，觀察增傷和擋傷。']
+  ]
+};
+
 let trainingCamp=null,trainingPractice=null,trainingRoundBase=1;
 const trainingRoom=(r=room)=>!!(r?.cfg.training&&trainingPractice?.id===r.cfg.training&&code===trainingPractice.roomCode);
 const canTrainCharacter=id=>Object.hasOwn(CHARS,id)&&!CHARS[id].hidden&&['bus','valorant'].includes(CHARS[id].f);
@@ -397,6 +528,7 @@ function trainingRoomState(r){
 
 function startTrainingPractice(id,step){
   if(!canTrainCharacter(id)||roomConnecting||code&&!trainingRoom())return;
+  trainingBriefingPages.clear();
   const scenario=trainingScenario(id,step,trainingRoundBase,uid);
   trainingRoundBase+=32;
   const {r,...lesson}=scenario;
@@ -653,7 +785,7 @@ function trainingSetupMove(r,i){
   return card?{card,visible:r.up[i].includes(card)}:null;
 }
 function trainingOpponentPreview(r,i){
-  if(r.status!=='playing'||r.phase!=='play'||combatActionLocked(r))return null;
+  if(r.status!=='playing'||r.phase!=='play'||combatActionLocked(r)||trainingBriefing(r))return null;
   if(r.cfg.tutorial){const card=tutorialLesson(r)?.opponent;return i===1&&card?{card}:null;}
   if(!trainingRoom(r)||trainingPractice.intro||trainingPracticeFinished(r))return null;
   return trainingBotMove(r,i);
@@ -665,6 +797,36 @@ function trainingBotAnswer(r,q){
   return {answer:trainingPractice.wrongAnswer?(truth===0?1:0):truth};
 }
 let trainingCoachPortraitMissing=false;
+const trainingBriefingPages=new Map();
+function trainingBriefing(r=room){
+  if(!r||r.status!=='playing')return null;
+  let key,pages;
+  if(r.cfg.tutorial){
+    const round=r.round-r.roundBase;
+    key=`new:${r.cfg.tutorial}:${round}:${r.phase}`;
+    pages=r.phase==='reveal'?REVEAL_BRIEFING:BEGINNER_BRIEFINGS[r.cfg.tutorial]?.[round];
+    if(!pages&&r.cfg.tutorial==='clock'&&r.d25[0].ready)pages=CLOCK_ULTIMATE_BRIEFING;
+  }else if(trainingRoom(r)&&!trainingPractice.intro&&!trainingPractice.ended&&!trainingPractice.completed&&!trainingPractice.ultimateUse){
+    const {id,step,ultimate}=trainingPractice;
+    key=`character:${step}`;
+    pages=ultimate?['二十五之刻剛好集滿 25 點後，可從這名角色的兩種絕技選一項發動。','絕技的效果會寫在選擇畫面。演示完第一項後，訓練會回到選擇畫面，讓你練習第二項。']:CHARACTER_BRIEFINGS[id]?.[step];
+  }
+  const index=trainingBriefingPages.get(key)||0;
+  return pages&&index<pages.length?{key,text:pages[index],index}:null;
+}
+function trainingBriefingUI(briefing){
+  return trainingCoachUI(`<p tabindex="0" data-training-briefing role="status">${formatBattleSkillNumbers(briefing.text)}</p>${trainingContinueHint}`);
+}
+function advanceTrainingBriefing(){
+  const briefing=trainingBriefing();
+  if(!briefing||combatActionLocked()||battleObservationActive())return false;
+  const keyboard=document.activeElement?.matches?.('[data-training-briefing]');
+  trainingBriefingPages.set(briefing.key,briefing.index+1);
+  render();
+  if(keyboard)(document.querySelector('[data-training-briefing]')||preferredTrainingControl()||document.getElementById('trainingPracticeTitle')||document.getElementById('tutorialTitle'))?.focus({preventScroll:true});
+  tick();
+  return true;
+}
 function trainingCoachUI(content,hidden=false){
   const portrait=trainingCoachPortraitMissing?'':'<img src="assets/images/ui/dante.png" alt="" onerror="trainingCoachPortraitMissing=true;this.hidden=true">';
   return `<div class="training-coach" ${hidden?'hidden':''}><div class="training-coach-face" aria-hidden="true"><span>◷</span>${portrait}</div><div class="training-coach-message"><strong class="training-coach-name">但丁</strong>${content}</div></div>`;
@@ -814,6 +976,7 @@ function trainingFeedbackSequence(r){
   return trainingFeedbackPosition({key,beats})<beats.length?{key,beats}:null;
 }
 function trainingFeedback(r=room){
+  if(trainingBriefing(r))return null;
   const sequence=trainingFeedbackSequence(r);
   if(!sequence)return null;
   return sequence.beats[trainingFeedbackPosition(sequence)]||null;
@@ -837,10 +1000,15 @@ function advanceTrainingFeedback(){
   tick();
 }
 globalThis.document?.addEventListener?.('click',event=>{
-  if(event.defaultPrevented||!trainingRoom()||
+  if(event.defaultPrevented||!(trainingRoom()||room?.cfg.tutorial)||
     event.target.closest?.('button,a,input,label,select,textarea,summary,[onclick],[role="button"],[role="dialog"],[contenteditable]')||
     window.getSelection()?.isCollapsed===false)return;
-  advanceTrainingFeedback();
+  if(!advanceTrainingBriefing())advanceTrainingFeedback();
+});
+globalThis.document?.addEventListener?.('keydown',event=>{
+  if(!event.target.matches?.('[data-training-briefing]')||!['Enter',' '].includes(event.key))return;
+  event.preventDefault();
+  if(!event.repeat)advanceTrainingBriefing();
 });
 const trainingContinueHint='<p class="training-feedback-next">點擊空白處繼續</p>';
 function trainingOutcomeUI(feedback){
@@ -869,7 +1037,8 @@ function trainingPracticeUI(){
       <div class="row"><button type="button" class="pri" onclick="startTrainingDemonstration()">開始演練</button></div>
     </section>`;
   }
-  const effect=!combatActionLocked()&&trainingFeedback();
+  const briefing=trainingBriefing();
+  const effect=!briefing&&!combatActionLocked()&&trainingFeedback();
   const shortBlossom=id==='teaflower'&&trainingPractice.goal==='teaBloomCap'&&room.cfg.hand<5;
   const heading=shortBlossom?'滿手開花引爆':ultimateUse?.skill.name||(id==='yoshi'&&!ultimate?(step===0?'天殺':effect?title:'再次演練天殺'):title);
   const newDummy=done&&trainingNeedsNewDummy();
@@ -881,7 +1050,7 @@ function trainingPracticeUI(){
   else if(done&&room.hp[player]<=0)message='<p role="status">這場對局已結束。</p>';
   return `<section class="training-practice" aria-labelledby="trainingPracticeTitle">
     <h2 id="trainingPracticeTitle" tabindex="-1">${esc(CHARS[id].n)} · ${esc(heading)}</h2>
-    ${trainingCoachUI(message||'<p data-training-action role="status"></p>',!message)}
+    ${briefing?trainingBriefingUI(briefing):trainingCoachUI(message||'<p data-training-action role="status"></p>',!message)}
   </section>`;
 }
 
@@ -930,7 +1099,7 @@ function preferredTrainingControl(){
     }
     return null;
   };
-  if(combatActionLocked()||battleObservationActive())return null;
+  if(combatActionLocked()||battleObservationActive()||trainingBriefing())return null;
   if(trainingRoom()){
     if(trainingPractice.intro||trainingFeedback()||trainingPracticeFinished())return null;
     if(isoPending())return find(['.iso-duel button[onclick^="playIsoCard"]:not([disabled])','.battle-stage-panel button:not(.popup-eye):not([disabled])']);
@@ -963,7 +1132,7 @@ function preferredTrainingControl(){
       if(action)return action;
     }
     if(sel||!(TRAINING_CARD_MECHANICS.has(id)||id==='yoshi'&&skOn))return null;
-  }else if(room?.cfg.tutorial&&room.phase==='reveal')return find(['.tutorial-reveal .pri:not([disabled])','.tutorial-reveal-hand']);
+  }else if(room?.cfg.tutorial&&room.phase==='reveal')return find(['.tutorial-reveal-hand']);
   else if(tutorialLesson()?.redraw)return find(['.tutorial-lesson .redraw-button']);
   else if(!tutorialLesson())return null;
   else if(sel)return find(['.commit-card:not([disabled])']);

@@ -2409,9 +2409,25 @@ const artSkillHints={
 };
 function artSel(s){const C=CHARS[room.chars[s]];if(envSilent(room)||!C||!C.arts||(room.st[s].sealT||0)>0||(room.st[s].stun||0)>0)return'';const cp=cpOf(s),en=shinActive(room.st[s]),ok=a=>cp>=artCost(room,s,a)&&(!a.can||a.can(room,s)),ap=C.arts.some(a=>a.id===artPick&&ok(a))?artPick:'';
   return`<label>戰技（下回合開始時生效） <select title="${esc(artSkillHints[ap]||'選擇戰技後可查看效果。')}" onchange="artPick=this.value;render()"><option value="">不使用</option>${C.arts.map(a=>`<option title="${esc(artSkillHints[a.id])}" value="${a.id}" ${ok(a)?'':'disabled'} ${ap===a.id?'selected':''}>${(en&&a.n2)||a.n}（-${artCost(room,s,a)}CP）</option>`).join('')}</select></label>`}
-function toggleHide(c,index){if(wardenPaused())return;const s=rd(),up=room.up[s],hid=subtractCards(room.hands[s],up),need=hid.length-Math.max(0,room.oc[s]-up.length),at=index===undefined?hid.indexOf(c):index;
-  if(at<0||hid[at]!==c)return;hideSlots=hideSlots.includes(at)?hideSlots.filter(i=>i!==at):[...hideSlots,at];hideSel=hideSlots.map(i=>hid[i]);
-  if(hideSel.length===need){db.doc(`rooms/${code}/moves/v${room.round}_${s}`).set({hide:hideSel});hideSel=[];hideSlots=[]}else render()}
+function toggleHide(c,index){
+  if(wardenPaused())return;
+  const tutorial=room.cfg.tutorial==='basics';
+  if(tutorial&&(room.phase!=='reveal'||combatActionLocked()||trainingBriefing()))return;
+  const s=rd(),up=room.up[s],hid=subtractCards(room.hands[s],up);
+  const need=hid.length-Math.max(0,room.oc[s]-up.length),at=index===undefined?hid.indexOf(c):index;
+  if(at<0||hid[at]!==c)return;
+  hideSlots=hideSlots.includes(at)?hideSlots.filter(i=>i!==at):[...hideSlots,at];
+  hideSel=hideSlots.map(i=>hid[i]);
+  if(hideSel.length===need){
+    const hide=hideSel;
+    hideSel=[];hideSlots=[];
+    if(tutorial)finishTutorialReveal(hide);
+    else db.doc(`rooms/${code}/moves/v${room.round}_${s}`).set({hide});
+    return;
+  }
+  render();
+  if(tutorial)document.querySelector(`.tutorial-reveal-hand button[data-dark-slot="${at}"]`)?.focus({preventScroll:true});
+}
 function playRedraw(){if(wardenPaused()||wardenJudgmentArmed()||wardenForcedExit(room))return;const s=rd(),d=redrawCost(room,s);if(kiraCardLocked(room,s))return;
   if(isoPending()||valorantShopPending()||mirrorPending()||environmentTradePending())return;
   showBattleConfirm('確認換牌','「我牌太爛啦！」：立即結束本回合，你將受到 '+d+' 點傷害並重新抽取手牌'+(freeWardenRedraw(room,s)?'（階段免費・剩'+room.wardenRedraws[s]+'次；使用一次，不增加付費消耗）。':freeLkdRedraw(room,s)?'（使用一次免費次數，不增加付費消耗）。':'（可無限使用，每次增加5點傷害）。')+'確定嗎？',()=>{if(!moves[room.round+'_'+s]&&!isoPending()&&!valorantShopPending()&&!mirrorPending()&&!environmentTradePending()&&!d25DrawPending())db.doc(`rooms/${code}/moves/${room.round}_${s}`).set({redraw:true})})}
@@ -5657,7 +5673,7 @@ function triggerD25(sid){
 }
 
 function perfectDuelBannerUI(){
-  if(!room||room.cfg.tutorial==='basics'||room.cfg.tutorial==='clock'&&combatActionLocked()||room.cfg.training&&(!trainingD25Visible(room)||trainingPractice?.qualifiedRound===room.round)||isoPending()||valorantShopPending()||mirrorPending()||envSilent(room)||environmentTradePending()||!room.d25Banner||room.status!=='playing'||room.d25Banner.round!==room.round)return'';
+  if(!room||trainingBriefing(room)||room.cfg.tutorial==='basics'||room.cfg.tutorial==='clock'&&combatActionLocked()||room.cfg.training&&(!trainingD25Visible(room)||trainingPractice?.qualifiedRound===room.round)||isoPending()||valorantShopPending()||mirrorPending()||envSilent(room)||environmentTradePending()||!room.d25Banner||room.status!=='playing'||room.d25Banner.round!==room.round)return'';
   if(d25DrawPending())return perfectDuelDrawUI();
   const mySeat=d25PopupSeat(),caster=room.d25Banner.seat,isMe=caster===mySeat,d=isMe?d25Of(mySeat):null,canUseNow=isMe&&d&&d.ready&&!d.used;
   const bannerKey=room.d25Banner.draw?.id||room.d25Banner.id||`${room.round}:${caster}`;
@@ -7937,7 +7953,7 @@ function enter(c,snapshot=null){
   unsubs.push(db.collection(base+'/moves').onSnapshot(s=>{moves=readMoves(s);if(room&&moves[room.round+'_'+rd()])localWardenPreview=null;if(room)syncDrunkSight(room);tick();render()}));
   render()}
 function tick(){ // 房主負責結算、輪盤與逾時
-  if(combatActionLocked()||!room||room.cfg.tutorial||room.cfg.effectPreview||trainingPracticeFinished()||(!test&&(room.hostId?room.hostId!==uid:rd()!==0)))return;
+  if(combatActionLocked()||!room||room.cfg.tutorial||room.cfg.effectPreview||trainingBriefing()||trainingPracticeFinished()||(!test&&(room.hostId?room.hostId!==uid:rd()!==0)))return;
   if(busy==='dihui'+room.round)return;
   if(room.phase==='play'&&(trainingFeedback()||trainingContinuation()))return;
   if(room.cfg.training){
@@ -8408,22 +8424,22 @@ async function startTest(){const hand=num('hand',3,8,6),mode=val('mode'),cfg=mod
 /* ---------- 新手教學 ---------- */
 const TUTORIAL_LESSONS={
   basics:[
-    {player:'S5',opponent:'S3',title:'黑桃進攻',hint:'打出 ♠5。雙方都是黑桃時，小點數先出手。',result:'木人樁先打你 3 點。你用 ♠5 打回 5 點。'},
-    {player:'S4',opponent:'D4',title:'黑桃遇到方塊',hint:'打出 ♠4。注意方塊如何擋下攻擊並反擊。',result:'你的黑桃被擋下，並受到 4 點反擊傷害。'},
-    {player:'H4',opponent:'D2',title:'紅心回復生命',hint:'你剛受到反擊。打出 ♥4，把失去的生命補回來。',result:'你回復了 4 點生命。'},
-    {player:'H4',opponent:'C4',title:'紅心被斷補',hint:'打出 ♥4，看看對手的梅花如何阻止你回復。',result:'梅花斷補成功，你沒有回復生命，還受到 2 點傷害。'},
-    {player:'D4',opponent:'C4',title:'方塊反擊梅花',hint:'用 ♦4 擋住木人樁的梅花。',result:'你擋下梅花並反擊 4 點。'},
-    {player:'D3',opponent:'H2',title:'第一次空防',hint:'木人樁打出紅心。打出 ♦3，看看沒有攻擊可擋時會怎樣。',result:'紅心沒有攻擊，方塊沒有觸發反擊。'},
-    {player:'D3',opponent:'H2',title:'第二次空防',hint:'再打出 ♦3。連續兩回合空防，下回合會禁止出方塊。',result:'第二次空防成立。本回合的方塊已停用。'},
-    {player:'C6',opponent:'S6',title:'梅花與黑桃互攻',hint:'方塊已停用。打出 ♣6，和木人樁同為 6 點的 ♠6 比較傷害。',result:'黑桃打了 6 點，你的梅花打了 3 點。'},
-    {player:'C6',opponent:'H6',title:'梅花斷補',hint:'木人樁想用 ♥6 回復。用 ♣6 打斷它。',result:'你阻止了木人樁的回復，並造成 3 點傷害。'},
-    {redraw:true,title:'我牌太爛啦！',hint:'按「我牌太爛啦！」並確認。第一次會扣 5 點生命、重新抽取整手牌，並結束這個回合。',result:'你扣除了 5 點生命，並換了一手新牌。'}
+    {player:'S5',opponent:'S3',title:'黑桃進攻',hint:'選擇 ♠5，再按「出牌」。',result:'木人樁先打你 3 點。你用 ♠5 打回 5 點。'},
+    {player:'S4',opponent:'D4',title:'黑桃遇到方塊',hint:'選擇 ♠4，再按「出牌」。',result:'你的黑桃被擋下，並受到 4 點反擊傷害。'},
+    {player:'H4',opponent:'D2',title:'紅心回復生命',hint:'選擇 ♥4，再按「出牌」。',result:'你回復了 4 點生命。'},
+    {player:'H4',opponent:'C4',title:'紅心被斷補',hint:'選擇 ♥4，再按「出牌」。',result:'梅花斷補成功，你沒有回復生命，還受到 2 點傷害。'},
+    {player:'D4',opponent:'C4',title:'方塊反擊梅花',hint:'選擇 ♦4，再按「出牌」。',result:'你擋下梅花並反擊 4 點。'},
+    {player:'D3',opponent:'H2',title:'第一次空防',hint:'選擇 ♦3，再按「出牌」。',result:'紅心沒有攻擊，方塊沒有觸發反擊。'},
+    {player:'D3',opponent:'H2',title:'第二次空防',hint:'再選擇 ♦3，並按「出牌」。',result:'第二次空防成立。本回合的方塊已停用。'},
+    {player:'C6',opponent:'S6',title:'梅花與黑桃互攻',hint:'選擇 ♣6，再按「出牌」。',result:'黑桃打了 6 點，你的梅花打了 3 點。'},
+    {player:'C6',opponent:'H6',title:'梅花斷補',hint:'選擇 ♣6，再按「出牌」。',result:'你阻止了木人樁的回復，並造成 3 點傷害。'},
+    {redraw:true,title:'我牌太爛啦！',hint:'按「我牌太爛啦！」，再確認換牌。',result:'你扣除了 5 點生命，並換了一手新牌。'}
   ],
   clock:[
-    {player:'S5',opponent:'S5',title:'黑桃命中',hint:'和木人樁互打 ♠5。黑桃命中時，量表加上牌面的 5 點。',result:'你們各受到 5 點傷害。你的量表增加 5 點。'},
-    {player:'H10',opponent:'D2',title:'紅心看實際回血',hint:'打出 ♥10。你只少了 5 點生命，看看量表增加多少。',result:'紅心實際回復了 5 點，所以量表只加 5 點。'},
-    {player:'D5',opponent:'S5',title:'方塊成功反擊',hint:'用 ♦5 擋下 ♠5。方塊要反擊成功才會為量表加分。',result:'反擊成功，量表增加 5 點。'},
-    {player:'C10',opponent:'H6',title:'梅花成功斷補',hint:'用 ♣10 擋下 ♥6 的回復。梅花斷補成功才累積牌面點數。',result:'斷補成功，量表增加 10 點，剛好集滿 25 點。'}
+    {player:'S5',opponent:'S5',title:'黑桃命中',hint:'選擇 ♠5，再按「出牌」。',result:'你們各受到 5 點傷害。你的量表增加 5 點。'},
+    {player:'H10',opponent:'D2',title:'紅心看實際回血',hint:'選擇 ♥10，再按「出牌」。',result:'紅心實際回復了 5 點，所以量表只加 5 點。'},
+    {player:'D5',opponent:'S5',title:'方塊成功反擊',hint:'選擇 ♦5，再按「出牌」。',result:'反擊成功，量表增加 5 點。'},
+    {player:'C10',opponent:'H6',title:'梅花成功斷補',hint:'選擇 ♣10，再按「出牌」。',result:'斷補成功，量表增加 10 點，剛好集滿 25 點。'}
   ]
 };
 const TUTORIAL_ULTIMATE_POWER=20;
@@ -8438,6 +8454,7 @@ const tutorialTitle=mode=>mode==='clock'?'25之刻':'遊戲玩法教學';
 function startTutorial(mode){
   if(!Object.hasOwn(TUTORIAL_LESSONS,mode)||roomConnecting||code&&!room?.cfg.tutorial)return;
   setGuestSeat(null);cleanup();netClose();isHost=true;test=false;
+  trainingBriefingPages.clear();
   const cfg={n:2,hp:25,...TRAINING_HAND_SETTINGS,time:0,chars:false,events:false,plain:true,tutorial:mode,hostId:uid};
   const r=startRoom([{id:uid,name:myName||'玩家'},{id:'tutorial-opponent',name:'木人樁'}],cfg);
   const first=tutorialLesson(r);
@@ -8467,21 +8484,7 @@ function tutorialRevealCards(){
   const open=room.up[0],hidden=subtractCards(room.hands[0],open);
   return {open,hidden,keep:hidden.length-(room.oc[0]-open.length)};
 }
-function chooseTutorialDark(index){
-  if(room?.cfg.tutorial!=='basics'||room.phase!=='reveal'||combatActionLocked())return;
-  const {hidden,keep}=tutorialRevealCards();
-  if(!hidden[index])return;
-  if(hideSlots.includes(index))hideSlots=hideSlots.filter(slot=>slot!==index);
-  else if(hideSlots.length<keep)hideSlots=[...hideSlots,index];
-  else return;
-  render();
-  document.querySelector(`.tutorial-reveal-hand button[data-dark-slot="${index}"]`)?.focus({preventScroll:true});
-}
-function confirmTutorialDark(){
-  if(room?.cfg.tutorial!=='basics'||room.phase!=='reveal'||combatActionLocked())return;
-  const {hidden,keep}=tutorialRevealCards();
-  if(hideSlots.length!==keep)return;
-  const hide=hideSlots.map(slot=>hidden[slot]);
+function finishTutorialReveal(hide){
   const next=finishReveal(room,true,{['v'+room.round+'_0']:{hide}});
   if(!next)return;
   const [revealed]=subtractCards(next.up[0],room.up[0]);
@@ -8496,10 +8499,10 @@ function tutorialRevealUI(){
       <div><b>已公開的明牌</b><div class="hand tutorial-open-hand">${open.map(card=>`<div class="c up ${RED[card[0]]?'r':''}" role="img" aria-label="${cs(card)}，已公開">${cardFace(card)}</div>`).join('')}</div></div>
       <div><b>選擇要保留的暗牌</b><div class="hand tutorial-reveal-hand">${hidden.map((card,i)=>{
         const selected=hideSlots.includes(i);
-        return `<button type="button" class="c concealed ${RED[card[0]]?'r':''} ${selected?'sel':''}" aria-label="保留 ${cs(card)} 為暗牌" aria-pressed="${selected}" data-dark-slot="${i}" onclick="chooseTutorialDark(${i})">${cardFace(card)}</button>`;
+        return `<button type="button" class="c concealed ${RED[card[0]]?'r':''} ${selected?'sel':''}" aria-label="保留 ${cs(card)} 為暗牌" aria-pressed="${selected}" data-dark-slot="${i}" onclick="toggleHide('${card}',${i})">${cardFace(card)}</button>`;
       }).join('')}</div></div>
     </div>
-    <div class="row"><button type="button" class="pri" onclick="confirmTutorialDark()" ${hideSlots.length===keep?'':'disabled'}>確認暗牌</button><span role="status">已選 ${hideSlots.length} / ${keep} 張暗牌</span></div>
+    <p role="status">已選 ${hideSlots.length} / ${keep} 張暗牌</p>
   </div>`;
 }
 function finishTutorialRedraw(){
@@ -8526,24 +8529,25 @@ function useTutorialUltimate(skill){
 }
 function tutorialActionUI(){
   const mode=room.cfg.tutorial,steps=tutorialSteps(),step=shownRound(),done=room.status==='over';
-  const lesson=tutorialLesson(),previous=steps[step-2],revealing=!done&&room.phase==='reveal';
+  const lesson=tutorialLesson(),previous=steps[step-2],revealing=!done&&room.phase==='reveal',briefing=trainingBriefing();
   const heading=done?'教學完成':revealing?'明牌與暗牌':lesson?`${step} / ${steps.length} · ${lesson.title}`:'完美決鬥';
   const result=room.tutorialResult||previous?.result;
   const hint=done?`你已完成「${tutorialTitle(mode)}」。`:revealing
-    ?'角色下方的牌面是所有人都能看到的明牌，菱形牌背則代表暗牌。自己可以在手牌區看暗牌的花色與點數。剛才打掉一張明牌，請從下方選兩張保留為暗牌，剩下的一張會補到明牌槽。'
-    :lesson?.hint||'剛好 25 點才能取得完美決鬥資格，超過就會崩壞。多人同時到達時，以點擊爭奪加權輪盤決定。現在請從兩項絕技中選一項。';
+    ?'選擇兩張要保留的暗牌。選滿後，剩下的一張會自動公開。'
+    :lesson?.hint||'從兩項 25 絕技中選擇一項。';
   let action='';
-  if(done)action=`<div class="row"><button type="button" class="pri" onclick="returnToTrainingCamp()">返回訓練場</button><button type="button" onclick="startTutorial('${mode}')">再練一次</button></div>`;
+  if(briefing)action='';
+  else if(done)action=`<div class="row"><button type="button" class="pri" onclick="returnToTrainingCamp()">返回訓練場</button><button type="button" onclick="startTutorial('${mode}')">再練一次</button></div>`;
   else if(revealing)action=tutorialRevealUI();
   else if(lesson?.redraw)action=`<div class="row"><button type="button" class="redraw-button" onclick="finishTutorialRedraw()">我牌太爛啦！（扣 ${redrawCost(room,0)} 血）</button></div>`;
   return `<section class="tutorial-lesson" aria-labelledby="tutorialTitle">
     ${result?`<p class="tutorial-result" role="status">${result}${mode==='clock'?`（${room.d25[0].val} / 25）`:''}</p>`:''}
     <h2 id="tutorialTitle" tabindex="-1">${heading}</h2>
     ${mode==='basics'&&step===2&&!revealing&&room.tutorialRevealedCard?`<p class="tutorial-result" role="status">${cs(room.tutorialRevealedCard)} 已公開。現在角色下方有四張明牌及兩張暗牌。</p>`:''}
-    ${trainingCoachUI(`<p>${hint}</p>`)}
+    ${briefing?trainingBriefingUI(briefing):trainingCoachUI(`<p>${hint}</p>`)}
     ${action}
     ${done&&mode==='basics'?observationHandUI(0):''}
-  </section>${!done&&!revealing&&lesson?.player?playHandUI(0,room.hands[0],room.up[0],room.seats.map(seat=>seat.name)):''}`;
+  </section>${!done&&!revealing&&!briefing&&lesson?.player?playHandUI(0,room.hands[0],room.up[0],room.seats.map(seat=>seat.name)):''}`;
 }
 
 /* ---------- 畫面 ---------- */
@@ -8826,7 +8830,7 @@ function render(){document.body?.classList.toggle('training-active',!!(trainingR
     focusD25Dialog();
     return;
   }
-  if(trainingIntroActive()){
+  if(trainingIntroActive()||trainingRoom()&&trainingBriefing()){
     renderBattleApp(A,top+arena(trainingPracticeUI()));
     return;
   }
