@@ -792,6 +792,12 @@ details.box > summary + div { padding: 0 21px 21px; }
 .character-difficulty[data-difficulty="hard"]{--difficulty-bg:#4c2329;--difficulty-text:#ffd1cd;--difficulty-line:#ac6467}
 .character-difficulty[data-difficulty="expert"]{--difficulty-bg:#3a2753;--difficulty-text:#f0d8ff;--difficulty-line:#9974bd}
 .character-difficulty[data-difficulty="special"]{--difficulty-bg:#33383b;--difficulty-text:#f0f5f7;--difficulty-line:#899ba6}
+.character-browse,.character-browse-modes{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
+.character-browse{margin:10px 0 9px;min-width:0}
+.character-browse label{color:var(--mut);font-size:12px}
+.character-browse button,.character-browse select{min-height:32px;padding:5px 9px;font-size:12px}
+.character-browse button[aria-pressed="true"]{background:#33483b;border-color:#9cb196;color:#f2e8cf}
+.character-browse select{min-width:0;max-width:100%}
 .character-difficulty-guide{margin:0 0 9px;color:var(--mut);font-size:12px}
 .character-difficulty-guide summary{cursor:pointer;width:fit-content}
 .character-difficulty-guide p{margin:5px 0;max-width:66ch;line-height:1.5}
