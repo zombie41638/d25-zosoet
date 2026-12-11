@@ -4623,16 +4623,6 @@ function stTxt(i,member){if(!room.st)return'';if(envSilent(room)&&!member)return
     o.push(tip('◈',`眺望 ${ringGaze(st)}/${RING_GAZE_START}`,st.ringClosingUsed?'閉館已使用。':'自身及友方環指命中扣1層，持有作品改扣2層。牌攻擊與爆裂呈現命中但傷害為0時也會扣。觀戰猜牌不扣。歸零時解鎖閉館。'));
     if(st.ringAesthetic)o.push(tip('🔬','在現場獲取並加工材料的美學','【25絕技被動】活體材料同時提升自身最大生命值與當前生命值。'));
   }
-  if(c==='tkt'){
-    const H=tktHealth(hp,characterMaxHp(room,i,c,st),st);
-    const current=H.bars?'・'+tktStatusLabel(tktBarStatus(st)):'';
-    const order=room.seats[i]?.id===uid&&st.tktBarOrder
-      ?' 本局順序：'+st.tktBarOrder.map((status,index)=>`剩 ${5-index} 段 ${tktStatusLabel(status)}`).join(' → ')+'。'
-      :'';
-    const capacity=Math.max(0,H.cap-Math.floor((H.bars-1)*H.unit+1e-9));
-    o.push(tip('⏳',`血條 ${H.bars}/5・當前 ${H.current}/${capacity}${current}`,
-      '單次傷害最多打掉當前血條。治療只補當前血條，已滿時補回一段並從 1 點生命開始。'+order));
-  }
   if(c==='mat'){o.push(tip('🎁',`包裝紙×${st.wrap}`,room.cfg.warden?'方塊反擊成功時獲得；集滿3層獲得毅力，可搭配出牌對看守發動萊萬汀，不要求復仇層數。':'方塊反擊成功時獲得；集滿3層獲得毅力並可發動萊萬汀。')+'　'+(st.superRes?tip('💪','超毅力'+((st.superResTimer||0)>0?`（保護中 剩${st.superResTimer}回合）`:st.superResUsed?'（已生效過）':'（待觸發）'),'【25絕技被動】受到致命傷害後3回合內血量不低於1，全場僅限發動一次。'):tip('💪',`毅力×${st.res}`,'受到致命傷害時消耗1層並將生命固定為1；部分斬殺效果無法阻擋。')));
     if(st.hellFire)o.push(tip('🔥','地獄之火','【25絕技被動】每回合初對所有敵方施加3層炎傷。'));
   }
@@ -5799,6 +5789,88 @@ function battleEffectText(text,escape=esc){
 function formatBattleSkillNumbers(text){
   return typeof formatCharacterRuleNumbers==='function'?formatCharacterRuleNumbers(text,esc):esc(text);
 }
+const tktPocketWatchIcon='<span class="tkt-clock-icon" aria-hidden="true"><i></i><span class="tkt-mini-chain"><i></i><i></i><i></i><i></i></span></span>';
+function tktClockBadge(i){
+  const active=room.chars[i]==='tkt';
+  const member=active?-1:(room.team?.[i]?.findIndex(m=>m.c==='tkt')??-1);
+  if(active?envSilent(room):member<0)return '';
+  const slot=active?(room.act?.[i]??-1):member;
+  return `<button type="button" class="tkt-clock-badge" data-tkt-clock="${i}:${slot}" data-training-status="五段血條" aria-label="時間殺人魔的發條時鐘" aria-haspopup="dialog" onclick="openTktClock(${i},${slot})">${tktPocketWatchIcon}</button>`;
+}
+const TKT_CLOCK_STAGES=['第一段','第二段','第三段','第四段','第五段'];
+function tktClockContent(i,slot){
+  const member=room?.team?.[i]?.[slot];
+  const active=slot<0||slot===room?.act?.[i];
+  const c=active?room?.chars?.[i]:member?.c;
+  if(c!=='tkt')return '';
+  const st=active?room.st[i]:member.st,hp=active?room.hp[i]:member.hp;
+  const health=tktHealth(hp,characterMaxHp(room,i,c,st),st);
+  const {bars,current,cap,unit}=health;
+  const capacity=Math.max(0,cap-Math.floor((bars-1)*unit+1e-9));
+  const ownsClock=room.seats[i]?.id===uid;
+  const order=ownsClock?(st.tktBarOrder||TKT_BAR_STATES):null;
+  const status=bars?tktStatusLabel(tktBarStatus(st)):'血條已耗盡';
+  const stage=bars?TKT_CLOCK_STAGES.length-bars:null;
+  const stages=TKT_CLOCK_STAGES.map((name,index)=>{
+    const radians=2*Math.PI*index/TKT_CLOCK_STAGES.length;
+    const x=50+36*Math.sin(radians),y=50-36*Math.cos(radians);
+    const value=order?.[index];
+    const tone=value>0?'strong':value<0?'weak':'neutral';
+    return `<li style="left:${x}%;top:${y}%" ${index===stage?'aria-current="step"':''}>
+      <span>${name}</span>${value===undefined?'':`<strong data-tone="${tone}">${tktStatusLabel(value)}</strong>`}
+    </li>`;
+  }).join('');
+  const reading=`<span>剩餘血條 <b>${bars} / 5</b>${bars?`<small>此段生命 ${current} / ${capacity}</small>`:''}</span><strong>${status}</strong>`;
+  return {stage,stages,reading};
+}
+function syncTktClock(){
+  const panel=document.getElementById('tkt-clock-dialog');
+  if(!panel?.open)return;
+  const {seat,slot,room:match,roundBase}=panel.dataset;
+  const content=code===match&&String(room?.roundBase)===roundBase?tktClockContent(+seat,+slot):null;
+  if(!content){panel.close();return}
+  const {stage,stages,reading}=content;
+  const hand=panel.querySelector('.tkt-clock-hand');
+  if(stage!==null){
+    // Keep the angle increasing so the hand always travels clockwise.
+    const target=stage*360/TKT_CLOCK_STAGES.length;
+    const previous=panel.clockAngle??target;
+    panel.clockAngle=previous+(360+target-previous%360)%360;
+    hand.style.setProperty('--clock-angle',`${panel.clockAngle}deg`);
+  }
+  hand.hidden=stage===null;
+  if(panel.clockStages!==stages){
+    panel.querySelector('.tkt-clock-order').innerHTML=stages;
+    panel.clockStages=stages;
+  }
+  if(panel.clockReading!==reading){
+    panel.querySelector('.tkt-clock-reading').innerHTML=reading;
+    panel.clockReading=reading;
+  }
+}
+function openTktClock(i,slot){
+  if(document.getElementById('tkt-clock-dialog')||!tktClockContent(i,slot))return;
+  const panel=document.createElement('dialog');
+  panel.id='tkt-clock-dialog';
+  panel.className='tkt-clock-dialog';
+  panel.setAttribute('role','dialog');
+  panel.setAttribute('aria-labelledby','tkt-clock-title');
+  Object.assign(panel.dataset,{room:code,roundBase:room.roundBase,seat:i,slot});
+  panel.innerHTML=`<section class="tkt-clock-case"><header>${tktPocketWatchIcon}<h2 id="tkt-clock-title">時間階段</h2><button type="button" autofocus>關閉</button></header><div class="tkt-clock-face">
+    <div class="tkt-clock-hardware" aria-hidden="true">
+      <i class="tkt-clock-gear"></i><i class="tkt-clock-gear"></i><i class="tkt-clock-gear"></i>
+      <i class="tkt-clock-screw"></i><i class="tkt-clock-screw"></i>
+      <span class="tkt-pocket-crown"></span>
+      <span class="tkt-pocket-chain">${'<i></i>'.repeat(11)}</span>
+    </div>
+    <ol class="tkt-clock-order" aria-label="由第一段起順時針排列"></ol><span class="tkt-clock-hand" aria-hidden="true"></span></div><div class="tkt-clock-reading" aria-live="polite"></div></section>`;
+  panel.querySelector('button').addEventListener('click',()=>panel.close());
+  panel.addEventListener('click',event=>{if(event.target===panel)panel.close()});
+  panel.addEventListener('close',()=>panel.remove(),{once:true});
+  document.body.appendChild(panel);
+  panel.showModal();
+  syncTktClock();
+}
 function combatStatusUI(i,member){
   const rows=Array.from(stTxt(i,member).matchAll(/<span(?: class="([^"]*)")?(?: data-status-icon="([^"]*)")? title="([^"]*)">([\s\S]*?)<\/span>/g));
   const statuses=rows.map(([,style,iconKey,detail,label])=>{
@@ -5812,13 +5884,13 @@ function combatStatusUI(i,member){
     const detailName=iconKey?`<strong class="status-detail-name">${esc(name)}</strong>`:'';
     return `<details class="status-item ${style||''}${iconClass}" data-effect-kind="${kind}"${room.cfg.training?` data-training-status="${esc(name)}"`:''}>${summary}<div class="status-description">${detailName}${battleEffectText(detail,value=>value)}</div></details>`;
   });
-  const scroll=!member&&!room.pair?.includes(i)?xichnGrowthBadge(i):'';
-  return `<div class="status-items" aria-label="狀態與被動">${scroll}${statuses.join('')||(!scroll?'<span class="status-empty">狀態正常</span>':'')}</div>`;
+  const badge=!member&&!room.pair?.includes(i)?xichnGrowthBadge(i):'';
+  return `<div class="status-items" aria-label="狀態與被動">${badge}${statuses.join('')||(!badge?'<span class="status-empty">狀態正常</span>':'')}</div>`;
 }
 function healthBarUI(i,animated=false){const hp=Math.max(0,room.hp[i]),limit=maxHp(i),tkt=room.chars[i]==='tkt',unit=tkt?tktHealth(hp,limit,room.st[i]).unit:0;return`<div class="bar ${tkt?'tkt-bar':''}"><i ${animated?`data-bar="${i}"`:''} style="width:${Math.min(100,hp/limit*100)}%"></i>${tkt?[1,2,3,4].filter(n=>n*unit<limit).map(n=>`<span class="tkt-divider" style="left:${Math.floor(n*unit+1e-9)/limit*100}%" aria-hidden="true"></span>`).join(''):''}</div>`}
 function wardenFighter(i,pos,fallen=false){
   const viewer=rd(),k=room.chars[i],C=CHARS[k],name=k==='warden'?WARDEN_STAGES[wardenStage(room)].n:C.n,hp=Math.max(0,room.hp[i]),maximum=maxHp(i),shield=wardenShownShield(i),noise=i===1&&wardenEndingPending(room),art=i===1&&k==='warden'&&(wardenEndingCorpse(room)||fallen&&wardenStage(room)===2)?WARDEN_FINAL.dead:charArtSrc(imgK(k,room.st[i],hp),pos);
-  return `<section class="fighter warden-fighter ${i===1?'warden-keeper':'warden-ally'} ${fallen||!wardenSeatAlive(room,i)?'dead':''} ${i===viewer?'mine':'enemy'}" data-warden-seat="${i}"><div class="warden-public"><span>${esc(room.seats[i].name)}${i===viewer?'（你）':''}</span><div>${visibleHandUI(i)}${hiddenHandUI(i,{markedOnly:true})}</div></div><div data-damage-target="${i}:${room.act[i]}" class="art-wrap v3 ${pos}" ondragover="event.preventDefault()" ondrop="dropWardenAction(event,${i})">${i===1?wardenCandlesUI():resv(i,pos)}<div class="portrait-frame">${xichnGrowthBadge(i)}<img class="fighter-art ${pos}${room.st[i].wardenPulse?' warden-pulse-aura':''}${room.st[i].wardenStop||room.st[i].wardenCompleteStop?' warden-stop-aura':''}${room.st[i].wardenRapidPulse?' warden-rapid-pulse-aura':''}" alt="${esc(name)}" ${canCancel(i)?`onclick="cancelSw(${i})" title="點擊取消換人"`:''} data-k="${imgK(k,room.st[i],hp)}" data-p="${pos}" data-s="0" data-portrait-src="${art}" onerror="imgFb(this)"></div>${room.st[i].wardenCompleteStop?'<span class="warden-complete-stop-noise" aria-hidden="true"></span>':''}${wardenBoonsUI(i)}</div><div class="fighter-info"><div class="fighter-identity"><div><div class="fighter-name-with-sanity"><span class="fighter-name">${esc(name)}</span>${sanityBadgeUI(i)}</div></div><strong class="fighter-hp${noise?' warden-ending-hp-noise':''}" ${noise?'aria-label="生命訊號受干擾"':`data-hptext="${i}"`}>${noise?'??? / ???':hp+' / '+maximum}</strong></div>${noise?'<div class="bar warden-ending-hp-noise" aria-label="生命訊號受干擾"></div>':healthBarUI(i,true)}${shield?`<div class="shield-readout" role="group" aria-label="護盾" data-beam-shield="${i}"><strong>${shield}</strong></div>`:''}${cpBar(i)}${timeClockUI(i)}${combatStatusUI(i)}${i===1?'':teamInfo(i)}</div></section>`;
+  return `<section class="fighter warden-fighter ${i===1?'warden-keeper':'warden-ally'} ${fallen||!wardenSeatAlive(room,i)?'dead':''} ${i===viewer?'mine':'enemy'}" data-warden-seat="${i}"><div class="warden-public"><span>${esc(room.seats[i].name)}${i===viewer?'（你）':''}</span><div>${visibleHandUI(i)}${hiddenHandUI(i,{markedOnly:true})}</div></div><div data-damage-target="${i}:${room.act[i]}" class="art-wrap v3 ${pos}" ondragover="event.preventDefault()" ondrop="dropWardenAction(event,${i})">${i===1?wardenCandlesUI():resv(i,pos)}<div class="portrait-frame">${xichnGrowthBadge(i)}${tktClockBadge(i)}<img class="fighter-art ${pos}${room.st[i].wardenPulse?' warden-pulse-aura':''}${room.st[i].wardenStop||room.st[i].wardenCompleteStop?' warden-stop-aura':''}${room.st[i].wardenRapidPulse?' warden-rapid-pulse-aura':''}" alt="${esc(name)}" ${canCancel(i)?`onclick="cancelSw(${i})" title="點擊取消換人"`:''} data-k="${imgK(k,room.st[i],hp)}" data-p="${pos}" data-s="0" data-portrait-src="${art}" onerror="imgFb(this)"></div>${room.st[i].wardenCompleteStop?'<span class="warden-complete-stop-noise" aria-hidden="true"></span>':''}${wardenBoonsUI(i)}</div><div class="fighter-info"><div class="fighter-identity"><div><div class="fighter-name-with-sanity"><span class="fighter-name">${esc(name)}</span>${sanityBadgeUI(i)}</div></div><strong class="fighter-hp${noise?' warden-ending-hp-noise':''}" ${noise?'aria-label="生命訊號受干擾"':`data-hptext="${i}"`}>${noise?'??? / ???':hp+' / '+maximum}</strong></div>${noise?'<div class="bar warden-ending-hp-noise" aria-label="生命訊號受干擾"></div>':healthBarUI(i,true)}${shield?`<div class="shield-readout" role="group" aria-label="護盾" data-beam-shield="${i}"><strong>${shield}</strong></div>`:''}${cpBar(i)}${timeClockUI(i)}${combatStatusUI(i)}${i===1?'':teamInfo(i)}</div></section>`;
 }
 function wardenArena(act,fakeVictory=false){
   const L=room.last,viewer=rd(),phase=fakeVictory||room.status==='over'?'對戰結束':wardenEndingPending()?'最終交鋒':room.phase==='reveal'?'公開暗牌':room.phase==='answer'?'問答中':'出牌階段';
@@ -5857,7 +5929,7 @@ const phase=trainingEnded?'訓練結束':room.status!=='playing'?(room.cfg.tutor
     const k=room.chars[i],C=CHARS[k],hp=Math.max(0,room.hp[i]),maximum=maxHp(i),shield=room.st[i].shield||0;
     const publicCards=visibleHandUI(i),cardBacks=hiddenHandUI(i);
     const role=room.cfg.boss?bossRole(room.cfg,i):i===viewer?'你':'對手';
-    return`<section class="fighter ${hp<=0?'dead':''} ${i===viewer?'mine':'enemy'}"><div class="fighter-label"><span class="fighter-seat">玩家 ${String(i+1).padStart(2,'0')}</span><span class="fighter-player-name">${esc(room.seats[i].name)}</span><span class="fighter-role">${role}</span></div><div data-damage-target="${i}:${room.team?room.act[i]:-1}" class="art-wrap ${room.team?'v3':''} ${pos}" ondragover="event.preventDefault()" ondrop="dropSw(event,${i})">${resv(i,pos)}<div class="portrait-frame">${xichnGrowthBadge(i)}<img class="fighter-art ${pos}" alt="${esc(C?C.n:'木人樁')}" ${canCancel(i)?`onclick="cancelSw(${i})" title="點擊取消換人"`:''} data-k="${imgK(k,room.st[i],hp)}" data-p="${pos}" data-s="0" data-portrait-src="${charArtSrc(imgK(k,room.st[i],hp),pos)}" onerror="imgFb(this)"></div>${d25AuraUI(i)}${environmentTargetFxUI(i,room.team?room.act[i]:-1)}</div><div class="fighter-info"><div class="fighter-identity"><div><div class="fighter-name-with-sanity"><div class="fighter-name">${C?esc(C.n):'決鬥者'}</div>${sanityBadgeUI(i)}</div><span class="fighter-owner">${esc(room.seats[i].name)}${i===viewer?'（你）':''}</span></div><span class="fighter-faction">${C?FAC[C.f]:''}</span></div><div class="vital-row" role="group" aria-label="生命"><div class="fighter-hp" data-hptext="${i}">${hp} / ${maximum}</div></div>${healthBarUI(i,true)}${timeClockUI(i)}${shield?`<div class="shield-readout" role="group" aria-label="護盾"><strong>${shield}</strong><div class="shield-meter"><i style="width:${Math.min(100,shield/maximum*100)}%"></i></div></div>`:''}${cpBar(i)}${combatStatusUI(i)}${teamInfo(i)}<div class="fighter-cards" aria-label="手牌概況">${publicCards}${cardBacks}</div></div></section>`;
+    return`<section class="fighter ${hp<=0?'dead':''} ${i===viewer?'mine':'enemy'}"><div class="fighter-label"><span class="fighter-seat">玩家 ${String(i+1).padStart(2,'0')}</span><span class="fighter-player-name">${esc(room.seats[i].name)}</span><span class="fighter-role">${role}</span></div><div data-damage-target="${i}:${room.team?room.act[i]:-1}" class="art-wrap ${room.team?'v3':''} ${pos}" ondragover="event.preventDefault()" ondrop="dropSw(event,${i})">${resv(i,pos)}<div class="portrait-frame">${xichnGrowthBadge(i)}${tktClockBadge(i)}<img class="fighter-art ${pos}" alt="${esc(C?C.n:'木人樁')}" ${canCancel(i)?`onclick="cancelSw(${i})" title="點擊取消換人"`:''} data-k="${imgK(k,room.st[i],hp)}" data-p="${pos}" data-s="0" data-portrait-src="${charArtSrc(imgK(k,room.st[i],hp),pos)}" onerror="imgFb(this)"></div>${d25AuraUI(i)}${environmentTargetFxUI(i,room.team?room.act[i]:-1)}</div><div class="fighter-info"><div class="fighter-identity"><div><div class="fighter-name-with-sanity"><div class="fighter-name">${C?esc(C.n):'決鬥者'}</div>${sanityBadgeUI(i)}</div><span class="fighter-owner">${esc(room.seats[i].name)}${i===viewer?'（你）':''}</span></div><span class="fighter-faction">${C?FAC[C.f]:''}</span></div><div class="vital-row" role="group" aria-label="生命"><div class="fighter-hp" data-hptext="${i}">${hp} / ${maximum}</div></div>${healthBarUI(i,true)}${timeClockUI(i)}${shield?`<div class="shield-readout" role="group" aria-label="護盾"><strong>${shield}</strong><div class="shield-meter"><i style="width:${Math.min(100,shield/maximum*100)}%"></i></div></div>`:''}${cpBar(i)}${combatStatusUI(i)}${teamInfo(i)}<div class="fighter-cards" aria-label="手牌概況">${publicCards}${cardBacks}</div></div></section>`;
   };
   const clashNote=trainingEnded?'':room.status!=='playing'?(room.cfg.tutorial?'練習結束':'勝負已定'):
     room.phase==='answer'?'等待回答，完成後繼續出牌':room.phase==='reveal'?'選擇保持暗牌的卡片，其餘公開':'';
@@ -8850,7 +8922,7 @@ function syncGameToolbarActions(){
   if(action)trainingExit.textContent=label;
   document.getElementById('gameEffectExit').hidden=!room?.cfg.effectPreview;
 }
-function render(){syncGameToolbarActions();document.body?.classList.toggle('training-active',!!(trainingRoom()&&!trainingPractice.ended&&!trainingPractice.completed||room?.cfg.tutorial));syncCombatActionLock();syncTrainingSpotlight();document.getElementById('forceNextRound').hidden=!canForceNextRound();document.getElementById('resetTestBattleButton').hidden=!canResetTestBattle(room)||combatActionLocked();syncReserveStatus();syncXichnGrowthDialog();syncWardenRewrite();scheduleWardenJoint();syncWardenAudio();try{syncBgm()}catch(e){}
+function render(){syncGameToolbarActions();document.body?.classList.toggle('training-active',!!(trainingRoom()&&!trainingPractice.ended&&!trainingPractice.completed||room?.cfg.tutorial));syncCombatActionLock();syncTrainingSpotlight();document.getElementById('forceNextRound').hidden=!canForceNextRound();document.getElementById('resetTestBattleButton').hidden=!canResetTestBattle(room)||combatActionLocked();syncReserveStatus();syncXichnGrowthDialog();syncTktClock();syncWardenRewrite();scheduleWardenJoint();syncWardenAudio();try{syncBgm()}catch(e){}
   preloadBattleArt(room);
   syncWardenFinalFx();
   if(room?.cfg.warden){if(wardenIntroPending())preloadWardenStage(1);else if(room.st)preloadWardenStage(Math.min(3,wardenStage(room)+1))}
@@ -8911,7 +8983,7 @@ function render(){syncGameToolbarActions();document.body?.classList.toggle('trai
   const s=rd(),cfg=room.cfg,names=room.seats.map(p=>p.name),playing=room.status==='playing';
   const pls=room.seats.map((p,i)=>{
     const inPair=playing&&room.phase==='play'&&room.pair.includes(i),done=inPair&&moves[room.round+'_'+i]||room.phase==='reveal'&&moves['v'+room.round+'_'+i];
-    return`<div data-damage-target="${i}:summary" class="pl ${room.hp[i]<=0?'dead':''}">${!room.pair.includes(i)?environmentTargetFxUI(i,room.team?room.act[i]:-1):''}<div class="row" style="justify-content:space-between;margin:0"><b class="${i===s?'me':''}">${cfg.boss?(i===1?'👑 '+bossRole(cfg,i)+'｜':'🤝 挑戰者｜'):''}${esc(p.name)}${room.chars[i]?'【'+CHARS[room.chars[i]].n+'】':''}${i===s?'（你）':''}${playing&&room.turn===i&&cfg.n===3?' 🎯':''}${inPair?' ⚔️':''}</b><div class="fighter-identity-side"><span>${Math.max(0,room.hp[i])} / ${maxHp(i)} ${done?'✅':''}</span>${!inPair?sanityBadgeUI(i):''}</div></div>
+    return`<div data-damage-target="${i}:summary" class="pl ${room.hp[i]<=0?'dead':''}">${!room.pair.includes(i)?environmentTargetFxUI(i,room.team?room.act[i]:-1):''}<div class="row" style="justify-content:space-between;margin:0"><b class="${i===s?'me':''}">${cfg.boss?(i===1?'👑 '+bossRole(cfg,i)+'｜':'🤝 挑戰者｜'):''}${esc(p.name)}${room.chars[i]?'【'+CHARS[room.chars[i]].n+'】':''}${i===s?'（你）':''}${playing&&room.turn===i&&cfg.n===3?' 🎯':''}${inPair?' ⚔️':''}</b><div class="fighter-identity-side">${!room.pair.includes(i)?tktClockBadge(i):''}<span>${Math.max(0,room.hp[i])} / ${maxHp(i)} ${done?'✅':''}</span>${!inPair?sanityBadgeUI(i):''}</div></div>
     ${healthBarUI(i)}${timeClockUI(i)}${combatStatusUI(i)}${cfg.v3&&cfg.n===3&&!cfg.boss&&!room.pair.includes(i)?`<div class="spectator-team">${teamInfo(i)}${resv(i,'left')}</div>`:''}
     ${i!==s?`<div class="mut summary-cards">${visibleHandUI(i)}${hiddenHandUI(i)}</div>`:''}${!room.pair.includes(i)||(d25AuraOf(i)&&d25AuraOf(i).char!==room.chars[i])?d25AuraUI(i,true):''}</div>`}).join('');
   const timer=playing&&room.deadline?'<div class="mut" id="tm"></div>':'';
