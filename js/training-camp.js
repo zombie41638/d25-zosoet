@@ -87,7 +87,7 @@ const TRAINING_DRILLS={
   zilu:[['先施加破裂再觸發','先用攻擊施加破裂，再用牌面較小的牌命中，觀察破裂如何消耗。','S5','H4',{rounds:2}]],
   rufo:[['完成三種花色任務','試黑桃命中、梅花斷補、方塊反擊或紅心回血，完成任意三種。戴上狼面後勾選爆裂呈現再出牌。','S8','H4',{cards:['C6','D6','H5'],enemyCards:['H6','S7'],goal:'rufoSkillUses'}]],
   sad:[['累積淚鋒再出擊','用方塊應對黑牌，從零累積淚鋒。達3層並消耗後，用下一張黑牌觀察加成。','D6','S5',{cards:['D7','D8','S7'],rounds:4}]],
-  heathcliff:[['累積棺與觀察花色盾','用紅心迎接不同花色的攻擊，觀察棺如何增加，以及花色盾如何擋傷。','H4','S8',{cards:['H6','H7'],enemyCards:['C8','C9','S9'],rounds:3}]],
+  heathcliff:[['四種花色盾與累積棺','先觀察各種花色盾對傷害與回復的影響，再看對手打出不同花色時怎麼累積棺。','H2','S12',{rounds:5}]],
   verg:[['護盾破裂與 E.G.O.','從原本的開場護盾開始。讓木人樁攻擊，等護盾破裂，再觀察 E.G.O.。','H4','S8',{cards:['H6','H7'],enemyCards:['S9','S10'],goal:'vergEgo'}]],
   card_ish:[['組札與光斬','確認目前的組札花色，持續打出符合組札的牌累積光。達5層後勾選光斬。','C6','H4',{cards:['C7','C8','C9','C10'],result:'的【光斬】第'}]],
   yisang:[['第三回合的鏡世界','選擇想測試的場地。','S8','H4',{result:'選擇額外事件'}]],
@@ -218,7 +218,7 @@ const CHARACTER_BRIEFINGS={
   zilu:[['子路可以靠攻擊施加破裂。','有破裂時再用小點數牌命中，可以觸發並消耗破裂。']],
   rufo:[['魯弗的任務對應四種花色，分別是命中、斷補、反擊和回血。','完成任意三種會取得狼面，並解鎖可勾選的爆裂呈現。']],
   sad:[['羅佳出方塊會累積淚鋒。','淚鋒達到 3 層後會消耗，讓下一張牌得到加成。']],
-  heathcliff:[['希斯克利夫受攻擊可以累積棺。','花色盾只擋對應花色的攻擊。這課會讓木人樁用不同花色，方便比較。']],
+  heathcliff:[['魔王希斯克利夫每回合會換一種花色盾。盾的花色決定它影響哪一種傷害或回復。','黑桃盾讓你受到的黑桃傷害減半。方塊盾則要讓對手用方塊反擊你，才會減半那次反擊傷害。','梅花盾讓你的紅心被斷補時仍能回復一半。紅心盾會讓對手的回復量減半。','回合結束時，對手沒出和盾相同花色的牌，你就獲得 1 層棺。是否受傷和累積棺無關。']],
   verg:[['維吉里烏斯開場有護盾。護盾會先吸收攻擊傷害。','當護盾破裂後，對戰會出現 E.G.O. 的變化。']],
   card_ish:[['組札會指定一種花色。出這種花色可以累積光。','光達 5 層可勾選光斬，用完這張牌後還會追擊。']],
   yisang:[['鏡世界能在現有場地加上一種環境效果。','這課會在第三回合出現場地選項。先看每個效果，再選要使用的場地。']],
@@ -367,6 +367,13 @@ function trainingDeck(id,exclude){
 
 // These pairs teach the expected interactions. Repeating a prerequisite uses
 // the same sequence until the player actually triggers its effect.
+const HEATHCLIFF_TRAINING_ROUNDS=[
+  {shield:'S',pair:['H2','S12']},
+  {shield:'C',pair:['H6','C8']},
+  {shield:'D',pair:['S5','D8']},
+  {shield:'H',pair:['S7','H4']},
+  {shield:'H',pair:['H5','C6']}
+];
 const TRAINING_PLAY_PAIRS={
   umb:[[['H4','S4'],['H7','S2'],['H9','S3'],['S5','H6']]],
   val:[null,[['H4','S8']]],
@@ -375,7 +382,6 @@ const TRAINING_PLAY_PAIRS={
   drunk:[[['H4','S6'],['H7','S5'],['H9','S4'],['H11','S3'],['H6','S2']],[['H5','S8']]],
   rufo:[[['S8','H4'],['C6','H5'],['D6','S7'],['S5','H7']]],
   sad:[[['D6','S5'],['D7','S6'],['D8','S4'],['S4','H5']]],
-  heathcliff:[[['H4','S8'],['H6','C8'],['H7','D9'],['S9','H5']]],
 };
 function trainingIsoSkill(r=room){
   if(trainingPractice.ultimate)return null;
@@ -440,6 +446,7 @@ function trainingRoundPair(r){
     const opponent=r.pair.find(i=>i!==player);
     return r.st[player].yoshiCd||diamondBanned(r,opponent)?['C13','H6']:['S8','D6'];
   }
+  if(id==='heathcliff'&&HEATHCLIFF_TRAINING_ROUNDS[elapsed])return HEATHCLIFF_TRAINING_ROUNDS[elapsed].pair;
   const sequence=trainingDrills(id)[step][4]?.exchanges||TRAINING_PLAY_PAIRS[id]?.[step];
   if(sequence&&elapsed<sequence.length)return sequence[elapsed];
   if(goal==='drunkAwake')return ['H4','S3'];
@@ -533,7 +540,7 @@ function stageTrainingRound(r){
     }
   }
   if(trainingPractice.id==='heathcliff'&&!trainingPractice.ultimate&&next.st[player].shieldSuit){
-    const suit=(r.round-trainingPractice.startedRound)%2===0?pair[1][0]:'H';
+    const suit=HEATHCLIFF_TRAINING_ROUNDS[r.round-trainingPractice.startedRound]?.shield||next.st[player].shieldSuit;
     const st={...next.st[player],shieldSuit:suit};
     next.st=next.st.map((s,i)=>i===player?st:s);
     next.team=next.team.map((members,i)=>i===player?members.map((m,k)=>k===next.act[i]?{...m,st:{...st}}:m):members);
@@ -979,11 +986,29 @@ function trainingFeedbackSequence(r){
     ]};
     return null;
   }
+  if(id==='heathcliff'&&log.length){
+    const player=trainingPractice.player;
+    const beats=log.flatMap(line=>{
+      const shield=line.match(/的【(黑桃盾|梅花盾|方塊盾|紅心盾)】(.+)/u);
+      if(shield){
+        const [,name,effect]=shield;
+        return [{kind:'clash',side:name==='梅花盾'?'mine':'enemy',text:`${name}${effect}`}];
+      }
+      if(line.includes('獲得1層棺'))return [{kind:'status',label:'棺',text:'木人樁沒有打出和花色盾相同的牌，這回合獲得 1 層棺。'}];
+      return [];
+    });
+    const shield=HEATHCLIFF_TRAINING_ROUNDS[r.last.round-startedRound]?.shield;
+    if(r.last.plays.some(play=>play.i!==player&&play.card?.[0]===shield)&&!beats.some(beat=>beat.label==='棺')){
+      beats.push({kind:'status',label:'棺',text:`木人樁出了與${SU[shield]}盾相同花色的牌，這回合不增加棺。`});
+    }
+    const sequence={key:`${prefix}:shield:${r.last.round}`,beats};
+    if(trainingFeedbackPosition(sequence)<beats.length)return sequence;
+  }
   const profile=battleCharacterProfiles.get(id);
   const statuses=TRAINING_OPENING_STATUS[id]||[];
   const names=[...statuses,...[...(profile?.skills||[]),...(profile?.terms||[])].map(([name])=>name)];
   const triggered=line=>
-    /發動|觸發|耗盡|耗掉|消耗|獲得|累積|解除|解放|進入|倒下|退酒|覺醒|閃避|格擋|禁止|施加|封鎖|歸零|使用|轉為|無效|失去|減少|抵擋|恢復|清除|標記|生效|燒毀|受到攻擊|選擇額外事件/.test(line)&&
+    !(id==='heathcliff'&&/獲得(?:1層棺|花色盾)/u.test(line))&&/發動|觸發|耗盡|耗掉|消耗|獲得|累積|解除|解放|進入|倒下|退酒|覺醒|閃避|格擋|禁止|施加|封鎖|歸零|使用|轉為|無效|失去|減少|抵擋|恢復|清除|標記|生效|燒毀|受到攻擊|選擇額外事件/.test(line)&&
     names.some(name=>line.includes(name));
   const playerName=r.seats[trainingPractice.player].name+' ';
   const describe=lines=>[...new Set(lines.filter(triggered))].flatMap(line=>{
