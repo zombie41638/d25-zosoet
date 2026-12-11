@@ -59,7 +59,7 @@ const TRAINING_DRILLS={
   ],
   ailan:[['從創傷到追擊','先用梅花比較 5 點與 6 點傷害，再用方塊反擊累積第二層創傷。最後用黑桃確認追擊。','C10','H4',{exchanges:[['C10','H4'],['C12','H5'],['D6','S7'],['S3','H6']],rounds:4}]],
   firefu:[['第二次上場燒牌','觀察第二次自己上場時的牌槽、最大生命和強壯。','S8','H4',{goal:'firefuBurned'}]],
-  fsfu:[['使用高速粉碎彈','開場彈藥由角色規則決定。彈藥滿時勾選高速粉碎彈並出牌，觀察耗彈，再用攻擊補彈。','S8','H4',{rounds:2,goal:'fsfuShellUsed'}]],
+  fsfu:[['補彈與高速粉碎彈','用梅花命中或方塊反擊補充彈藥。補滿後，勾選高速粉碎彈並出牌。','C4','H5',{exchanges:[['C4','H5'],['D3','S4'],['S3','H6']],rounds:3,goal:'fsfuShellUsed'}]],
   fslu:[['消耗彈藥','選擇黑牌後，調整這次出牌消耗的彈藥。','S8','H4']],
   lucio:[
     ['黑牌不足5點','還沒有教材時，打出不足5點的黑牌，觀察這次不會拼點。','S4','C7',{goal:'lucioNoClash'}],
@@ -190,7 +190,7 @@ const CHARACTER_BRIEFINGS={
   ],
   ailan:[['艾蘭用創傷壓低對手的回復量。黑桃、梅花、方塊反擊等傷害都可以觸發。','要看單次實際傷害。剛好 5 點不會觸發，超過 5 點才會加 1 層創傷。','累積 2 層後，下回合會轉為深度創傷。艾蘭接下來參戰時會對這名對手發動夜錐追擊。']],
   firefu:[['浮士德會燃燒自己的牌槽，換取生命上限與強壯。','燒牌會在她第二次參戰時出現，第一場交鋒先走正常出牌流程。']],
-  fsfu:[['高速粉碎彈能提高這次出牌點數。','彈藥滿時可以勾選高速粉碎彈。它會消耗全部彈藥，之後可用攻擊補彈。']],
+  fsfu:[['句點浮士德每次對敵人造成傷害，都會補充 1 發彈藥。','彈藥滿 5 發時，可以勾選高速粉碎彈，消耗全部彈藥讓這次出牌點數加 10。每場只能使用一次。']],
   fslu:[['鴻璐能在出牌時花彈藥提高牌點數。','選好黑牌後，再調整要消耗的彈藥量。消耗的彈藥會在出牌時扣除。']],
   lucio:[
     ['盧西奧可以用黑牌與對手拼點，也就是比較雙方的出牌點數。','沒有教材時，低於 5 點的黑牌無法發動這項拼點。'],
@@ -379,7 +379,7 @@ const TRAINING_PLAY_PAIRS={
   val:[null,[['H4','S8']]],
   san:[[['S8','S5'],['H5','D4'],['S9','H6'],['H7','S4']]],
   mat:[[['H4','S8'],['D6','S5'],['D7','S6'],['D8','S7'],['S9','H6']]],
-  drunk:[[['H4','S6'],['H7','S5'],['H9','S4'],['H11','S3'],['H6','S2']],[['H5','S8']]],
+  drunk:[[['H4','S6'],['H7','S5'],['H11','S3'],['H6','S2']],[['H5','S8']]],
   rufo:[[['S8','H4'],['C6','H5'],['D6','S7'],['S5','H7']]],
   sad:[[['D6','S5'],['D7','S6'],['D8','S4'],['S4','H5']]],
 };
@@ -393,37 +393,50 @@ function trainingIsoSkill(r=room){
 
 // 只在訓練中略過已看過的累積過程，並保留觸發技能的最後一步。
 const TRAINING_SHORTCUTS={
-  umb:[[0,s=>s.stack===1&&{stack:2}]],
-  shi_faust:[[1,s=>s.bow&&s.arrow>0&&s.arrow<4&&{arrow:4}]],
-  val:[[2,s=>!s.heat&&s.eye>2&&{eye:2}],[2,s=>s.heat>1&&{heat:1}]],
+  umb:[[0,s=>s.stack===1&&{stack:2},'受傷累積神罰的方式相同，先略過第 2 層的累積。接下來演示達到第 3 層的效果。']],
+  drunk:[[0,s=>s.drunkSip===2&&{drunkSip:3},'接著略過一次用紅牌酌酒，直接從 3 層小酌繼續。再酌酒一次，留意第 4 層的暗牌變化。']],
+  shi_faust:[[1,s=>s.bow&&s.arrow>0&&s.arrow<4&&{arrow:4},'後續蓄矢的出牌方式相同，直接補滿 4 層矢。現在練習放矢。']],
+  val:[
+    [2,s=>!s.heat&&s.eye>2&&{eye:2},'預知眼的閃避方式相同，直接將層數調到 2，接著演示耗完預知眼時會發生什麼。'],
+    [2,s=>s.heat>1&&{heat:1},'略過中間的過熱倒數，保留最後一回合觀察預知眼重新充能。']
+  ],
   ring:[[1,(s,r)=>{
     if(r.round-trainingPractice.startedRound<2)return null;
     const lastHit=ringTibia(s)?2:1;
     return ringGaze(s)>lastHit&&{ringGaze:lastHit};
-  }]],
-  mat:[[0,s=>s.wrap===1&&{wrap:2}]],
-  sora:[[1,(s,r)=>r.round-trainingPractice.startedRound>=2&&s.soraEgo&&soraPressureCount(s)>0&&soraPressureCount(s)<SORA_PRESSURE_CAP-1&&{soraPressure:SORA_PRESSURE_CAP-1}]],
-  ren:[[1,s=>renBlue(s)<REN_BLUE_CAP&&{renBlue:REN_BLUE_CAP}],[2,s=>renBlue(s)<REN_BLUE_CAP&&{renBlue:REN_BLUE_CAP}]],
-  sinclair:[
-    [0,s=>s.endlessHunger>0&&s.endlessHunger<19&&{endlessHunger:19}],
-    [0,s=>s.noble&&s.endlessHunger<39&&{endlessHunger:39}]
+  },'已經看過不同花色的命中如何消耗目光。略過剩下的重複命中，下一次命中就會耗盡目光。']],
+  mat:[[0,s=>s.wrap===1&&{wrap:2},'略過一次用方塊累積包裝紙的過程。下一次反擊會推進到新效果。']],
+  fsfu:[[0,s=>!fsfuShellSpent(s)&&fsfuAmmo(s)>0&&fsfuAmmo(s)<4&&{fsfuAmmo:4},
+    s=>`每次造成傷害都補 1 發。中間的補彈方式相同，這裡從 ${fsfuAmmo(s)} 發補到 4 發。再造成一次傷害就能解鎖高速粉碎彈。`]],
+  sora:[[1,(s,r)=>r.round-trainingPractice.startedRound>=2&&s.soraEgo&&soraPressureCount(s)>0&&soraPressureCount(s)<SORA_PRESSURE_CAP-1&&{soraPressure:SORA_PRESSURE_CAP-1},
+    '略過中間重複的壓迫感累積。下一次造成傷害就會達到 5 層，可以演示代行。']],
+  lei:[[0,s=>s.leiInit&&!s.leiHeavyAmmo&&s.hu<8&&s.hu>3&&{hu:3,bulletSpent:bulletSpent('lei',s)+s.hu-3},
+    '剛才已經演練用虎標彈增加點數。略過重複耗彈，保留最後 3 枚。用完後會換成猛虎標彈。']],
+  ren:[
+    [1,s=>renBlue(s)<REN_BLUE_CAP&&{renBlue:REN_BLUE_CAP},'你已看過零傷害回合如何增加月下青刀。略過重複回合，直接累積到 10 層來練習劍痕。'],
+    [2,s=>renBlue(s)<REN_BLUE_CAP&&{renBlue:REN_BLUE_CAP},'略過再次累積月下青刀的回合，直接回到 10 層。這次觀察劍痕命中的效果。']
   ],
-  jia_qiu:[[0,s=>s.expectation===2&&{expectation:1}]],
-  verg:[[0,(s,r)=>!s.vergEgo&&s.shield>1&&s.shield<damageAmount(r.cfg.hp*.6)&&{shield:1}]],
-  card_ish:[[0,s=>s.light>0&&s.light<4&&{light:4}]]
+  sinclair:[
+    [0,s=>s.endlessHunger>0&&s.endlessHunger<19&&{endlessHunger:19},'略過中間累積飢餓的回合，先到 19 層。下一次增加飢餓就能觀察高貴品格。'],
+    [0,s=>s.noble&&s.endlessHunger<39&&{endlessHunger:39},'後續累積方式相同，直接來到 39 層。下一次增加飢餓就能解鎖 La Castration。']
+  ],
+  jia_qiu:[[0,s=>s.expectation===2&&{expectation:1},'已看過答錯會失去期待。略過一次答錯，保留最後 1 層來演示期待歸零。']],
+  verg:[[0,(s,r)=>!s.vergEgo&&s.shield>1&&s.shield<damageAmount(r.cfg.hp*.6)&&{shield:1},'你已看過護盾如何抵擋傷害。略過中間消耗護盾的攻擊，保留 1 點護盾來演示破裂。']],
+  card_ish:[[0,s=>s.light>0&&s.light<4&&{light:4},'接著略過數次符合組札的出牌，直接累積到 4 層光。再打出一張符合組札的牌就能解鎖光斬。']]
 };
 
 function trainingPreparedState(r){
   if(!trainingRoom(r)||trainingPractice.intro||trainingPractice.ultimate||r.phase!=='play')return r;
   const {id,step,player}=trainingPractice,used=r.trainingShortcuts||[];
   const shortcuts=TRAINING_SHORTCUTS[id]||[];
-  for(const [index,[lesson,prepare]] of shortcuts.entries()){
+  for(const [index,[lesson,prepare,explain]] of shortcuts.entries()){
     if(lesson!==step||used.includes(index))continue;
-    const changes=prepare(r.st[player],r);
+    const before=r.st[player],changes=prepare(before,r);
     if(!changes)continue;
     const st=r.st.map((s,i)=>i===player?{...s,...changes}:s);
     const team=r.team.map((members,i)=>i===player?members.map((member,k)=>k===r.act[i]?{...member,st:{...st[i]}}:member):members);
-    return {...r,st,team,trainingDeal:null,trainingShortcuts:[...used,index]};
+    const text=typeof explain==='function'?explain(before):explain;
+    return {...r,st,team,trainingDeal:null,trainingShortcuts:[...used,index],trainingSkip:{round:r.round,index,text}};
   }
   return r;
 }
@@ -808,15 +821,26 @@ function trainingSetupMove(r,i){
     return {card,visible:r.up[i].includes(card),skill:!!exercise?.skill?.(r,i),
       ...(marks.length?{renC4Detonations:marks.map(mark=>mark.id)}:{})};
   }
-  const {id,step}=trainingPractice;
-  const settlingCooldown=id==='yoshi'&&step===1&&
-    (r.st[i].yoshiCd||diamondBanned(r,battleOpponent(r,i)));
-  const waitingForMirror=id==='yisang'&&r.round-r.roundBase<2;
-  const waitingForQuestion=id==='jia_qiu'&&r.round<r.st[i].askReadyRound;
-  const waitingForEye=id==='val'&&step===2&&r.st[i].heat>0;
-  if(!settlingCooldown&&!waitingForMirror&&!waitingForQuestion&&!waitingForEye)return null;
+  if(!trainingSetupExplanation(r))return null;
   const card=trainingSuggestedCard(r);
   return card?{card,visible:r.up[i].includes(card)}:null;
+}
+function trainingSetupExplanation(r){
+  if(r.phase!=='play'||trainingPractice.ultimate||trainingPracticeFinished(r))return null;
+  const {id,step,player}=trainingPractice;
+  const st=r.st[player];
+  if(id==='yoshi'&&step===1&&(st.yoshiCd||diamondBanned(r,battleOpponent(r,player)))){
+    return '天殺還沒冷卻完畢。等待期間由訓練代為出牌，接著練習方塊格擋。';
+  }
+  if(id==='yisang'&&r.round-r.roundBase<2)return '鏡世界在第 3 回合開啟。前兩回合由訓練代為出牌，接著由你選擇場地。';
+  if(id==='jia_qiu'&&r.round<st.askReadyRound)return '再次提問前需要等待。這段由訓練代為出牌，準備好後再練習提問。';
+  if(id==='val'&&step===2&&st.heat>0)return '預知眼過熱期間由訓練代為出牌。請留意最後一回合的預知眼恢復。';
+  return null;
+}
+function trainingSkipSequence(key,text){
+  if(!text)return null;
+  const sequence={key,beats:[{kind:'skip',text}]};
+  return trainingFeedbackPosition(sequence)<sequence.beats.length?sequence:null;
 }
 function trainingOpponentPreview(r,i){
   if(r.status!=='playing'||r.phase!=='play'||combatActionLocked(r)||trainingBriefing(r))return null;
@@ -897,7 +921,7 @@ const TRAINING_OPENING_STATUS={
   ring:['眺望','活體材料'],albina:['鐵處女','活體材料'],san:['血宴'],mat:['包裝紙','中指'],
   spider:['赤曈','懺悔'],lkd:['反擊累積','償還'],kira:['反擊累積','熱絲'],teaflower:['開花','山茶花'],
   drunk:['小酌'],shi_faust:['拉弓','矢'],lei:['虎標彈','猛虎標彈'],dihui:['順行','逆行'],
-  ailan:['創傷'],firefu:['渴火','紅艷煞'],fsfu:['彈藥'],fslu:['彈藥'],lucio:['教材','決鬥高潮'],
+  ailan:['創傷'],firefu:['渴火','紅艷煞'],fsfu:['彈藥','高速粉碎彈'],fslu:['彈藥'],lucio:['教材','決鬥高潮'],
   sora:['指令牌','加護','業'],ren:['月下青刀'],xichn:['待'],sinclair:['迫切的飢餓','無盡的飢餓'],
   jia_qiu:['期待'],zilu:['破裂'],rufo:['任務','狼面'],sad:['淚鋒'],heathcliff:['棺','花色盾'],verg:['護盾','毅力'],
   card_ish:['組札','光'],yisang:['鏡世界'],bamboo:['捨吾皮肉'],moses:['紅煙','紫煙','白煙'],
@@ -942,7 +966,7 @@ function trainingFeedbackPosition({key,beats}){
 function trainingRepeatKey(text){
   return text
     .replace(/[（(](?:共|剩(?:餘)?|目前)?\s*[-×+]?\d+\s*(?:[／/]\s*\d+)?\s*(?:層|次|張|點)?\s*[）)]/g,'')
-    .replace(/[-+＋−]?\s*\d+(?=\s*(?:層|點|血|張))/g,'#')
+    .replace(/[-+＋−]?\s*\d+(?=\s*(?:層|點|血|張|發|枚))/g,'#')
     .replace(/×\s*\d+/g,'×#')
     .replace(/\s+/g,'');
 }
@@ -966,6 +990,12 @@ function trainingFeedbackSequence(r){
     if(trainingPractice.qualifiedRound!==r.round)return null;
     return {key:`${prefix}:qualified:${r.round}`,beats:[{kind:'status',label:'二十五之刻',text:'這張牌成功結算，二十五之刻剛好集滿25點。'}]};
   }
+  const skip=r.trainingSkip;
+  if(skip?.round===r.round&&!trainingPracticeFinished(r)){
+    const notice=trainingSkipSequence(`${prefix}:skip:${r.round}:${skip.index}`,skip.text);
+    if(notice)return notice;
+  }
+  const setupNotice=()=>trainingSkipSequence(`${prefix}:setup`,trainingSetupExplanation(r));
   const log=r.last?.round>=startedRound?r.last.log||[]:[];
   if(id==='yoshi'){
     const key=`${prefix}:turn:${r.last?.round}`;
@@ -984,7 +1014,7 @@ function trainingFeedbackSequence(r){
       {kind:'clash',side:'enemy',text:feast?'桑丘的血宴強化被天殺取消。':`${enemy}打出的牌失去效果。`},
       {kind:'slots',text:'雙方本次使用的牌槽被永久消除。'}
     ]};
-    return null;
+    return setupNotice();
   }
   if(id==='heathcliff'&&log.length){
     const player=trainingPractice.player;
@@ -1008,7 +1038,7 @@ function trainingFeedbackSequence(r){
   const statuses=TRAINING_OPENING_STATUS[id]||[];
   const names=[...statuses,...[...(profile?.skills||[]),...(profile?.terms||[])].map(([name])=>name)];
   const triggered=line=>
-    !(id==='heathcliff'&&/獲得(?:1層棺|花色盾)/u.test(line))&&/發動|觸發|耗盡|耗掉|消耗|獲得|累積|解除|解放|進入|倒下|退酒|覺醒|閃避|格擋|禁止|施加|封鎖|歸零|使用|轉為|無效|失去|減少|抵擋|恢復|清除|標記|生效|燒毀|受到攻擊|選擇額外事件/.test(line)&&
+    !(id==='heathcliff'&&/獲得(?:1層棺|花色盾)/u.test(line))&&/發動|觸發|耗盡|耗掉|消耗|獲得|累積|增加|就緒|解除|解放|進入|倒下|退酒|覺醒|閃避|格擋|禁止|施加|封鎖|歸零|使用|轉為|無效|失去|減少|抵擋|恢復|清除|標記|生效|燒毀|受到攻擊|選擇額外事件/.test(line)&&
     names.some(name=>line.includes(name));
   const playerName=r.seats[trainingPractice.player].name+' ';
   const describe=lines=>[...new Set(lines.filter(triggered))].flatMap(line=>{
@@ -1025,7 +1055,7 @@ function trainingFeedbackSequence(r){
   }
   const key=instantKey(r.round);
   const beats=describe(r.sLog||[]);
-  return trainingFeedbackPosition({key,beats})<beats.length?{key,beats}:null;
+  return trainingFeedbackPosition({key,beats})<beats.length?{key,beats}:setupNotice();
 }
 function trainingFeedback(r=room){
   if(trainingBriefing(r))return null;

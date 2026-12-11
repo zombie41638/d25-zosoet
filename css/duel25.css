@@ -791,6 +791,7 @@ details.box > summary + div { padding: 0 21px 21px; }
 .character-difficulty[data-difficulty="normal"]{--difficulty-bg:#463710;--difficulty-text:#ffe4a1;--difficulty-line:#a88a48}
 .character-difficulty[data-difficulty="hard"]{--difficulty-bg:#4c2329;--difficulty-text:#ffd1cd;--difficulty-line:#ac6467}
 .character-difficulty[data-difficulty="expert"]{--difficulty-bg:#3a2753;--difficulty-text:#f0d8ff;--difficulty-line:#9974bd}
+.character-difficulty[data-difficulty="special"]{--difficulty-bg:#33383b;--difficulty-text:#f0f5f7;--difficulty-line:#899ba6}
 .character-difficulty-guide{margin:0 0 9px;color:var(--mut);font-size:12px}
 .character-difficulty-guide summary{cursor:pointer;width:fit-content}
 .character-difficulty-guide p{margin:5px 0;max-width:66ch;line-height:1.5}
@@ -1266,6 +1267,11 @@ details.box > summary + div { padding: 0 21px 21px; }
 .tea-camellia{display:inline-block;width:1em;height:1em;vertical-align:-.12em;overflow:visible}
 .card-corner{position:absolute!important;top:7px;left:8px;display:flex;flex-direction:column;align-items:center;gap:2px;font-size:17px!important;line-height:1;font-weight:500}.card-corner b{font-weight:500}.card-corner i{font-style:normal;font-size:12px}.card-corner.reverse{top:auto;left:auto;right:8px;bottom:7px;transform:rotate(180deg)}
 .card-pip{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:36px!important;font-weight:400!important}.card-visibility{position:absolute;left:0;right:0;bottom:7px;text-align:center;font:500 8px/1 system-ui,sans-serif;letter-spacing:.1em;color:#787366}.combat-shell .c.up .card-visibility{color:#8b7042}
+.rage-king-marker{
+  position:absolute;z-index:2;inset-block-start:4px;inset-inline-end:3px;padding:2px 3px;
+  border:1px solid #b69755;border-radius:4px;background:#293144;color:#fff0bb;
+  font:700 9px/1 system-ui,sans-serif;white-space:nowrap;pointer-events:none;
+}
 .selection-row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:22px;align-items:center;border-top:1px solid #344034;padding-top:12px;margin-top:2px}
 .selection-preview{min-width:0;font-size:12px;line-height:1.7;color:#c8cbbd}.selection-preview>span{display:block;font-size:10px;letter-spacing:.08em;color:var(--duel-gold);margin-bottom:3px}.selection-preview p{margin:0;overflow-wrap:anywhere}.selection-preview.empty p{color:var(--duel-muted)}
 .combat-shell button:not(.c){border:1px solid #515d4c;border-radius:4px;background:#202b22;color:#d4d8ca;box-shadow:none;font-weight:500;text-shadow:none;min-height:34px;padding:7px 12px;font-size:12px}.combat-shell button:not(.c):hover:not(:disabled){background:#2b382c;border-color:#918360;transform:none;filter:none;box-shadow:none}.combat-shell button.pri{background:#c9ae78;color:#19201a;border-color:#c9ae78;font-weight:650}.combat-shell button.pri:hover:not(:disabled){background:#dec58f;color:#19201a}

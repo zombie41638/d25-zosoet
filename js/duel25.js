@@ -1561,17 +1561,18 @@ const characterPickSummary=c=>battleCharacterProfiles.get(c)?.summary||CHARS[c]?
 // 選牌與時機、對手應對、失誤代價。每項1至4分，評估玩家在一般實戰中的操作。
 const CHARACTER_DIFFICULTY_SCORES={
   nut:[1,1,1],wood:[2,1,1],sunflower:[2,2,1],
-  umb:[1,1,1],yoshi:[2,2,2],ailan:[1,1,1],verg:[1,1,1],
+  umb:[1,1,1],yoshi:[2,2,2],ailan:[1,1,1],
   sad:[2,2,2],bamboo:[2,3,2],firefu:[3,3,3],lkd:[2,2,1],fsfu:[2,1,2],
   fslu:[3,1,2],lei:[3,1,2],heathcliff:[1,1,1],tkt:[2,1,2],
   card_ish:[2,2,2],yisang:[2,3,2],estelle:[2,3,2],rien:[2,2,3],
-  ring:[2,2,2],kira:[2,2,1],sinclair:[3,2,3],lucio:[2,3,2],
+  ring:[2,2,2],kira:[2,2,1],lucio:[2,3,2],
   albina:[2,2,2],mat:[2,2,1],shi_faust:[3,3,3],spider:[3,2,2],
   dihui:[3,3,3],rufo:[2,3,2],rean:[3,3,2],san:[2,3,2],drunk:[3,3,3],
   leo:[3,3,4],xichn:[2,3,3],ren:[3,4,3],
-  val:[3,3,2],sora:[4,3,3],teaflower:[4,4,3],jia_qiu:[3,4,3],moses:[4,3,2],iso:[4,4,3],
+  val:[3,3,2],sora:[4,3,3],teaflower:[4,4,3],moses:[4,3,2],iso:[4,4,3],
   leoc:[2,3,2],zilu:[2,3,2],warden:[4,4,4]
 };
+const SPECIAL_CHARACTERS=['verg','jia_qiu','sinclair'];
 const VERY_EASY_CHARACTERS=new Set(['ailan','umb','heathcliff']);
 const VERY_EASY_DIFFICULTY={key:'very-easy',label:'非常簡單'};
 const CHARACTER_DIFFICULTY_LEVELS=[
@@ -1583,8 +1584,10 @@ const CHARACTER_DIFFICULTY_LEVELS=[
 const characterDifficultyTotal=scores=>scores.reduce((total,score)=>total+score,0);
 function sortCharacterChoices(ids){
   return [...ids].sort((a,b)=>{
-    const left=CHARACTER_DIFFICULTY_SCORES[a],right=CHARACTER_DIFFICULTY_SCORES[b];
     if(a===TEST_DUMMY||b===TEST_DUMMY)return Number(b===TEST_DUMMY)-Number(a===TEST_DUMMY);
+    const specialA=SPECIAL_CHARACTERS.indexOf(a),specialB=SPECIAL_CHARACTERS.indexOf(b);
+    if(specialA!==-1||specialB!==-1)return specialA-specialB;
+    const left=CHARACTER_DIFFICULTY_SCORES[a],right=CHARACTER_DIFFICULTY_SCORES[b];
     if(!left||!right)return Number(!!right)-Number(!!left);
     return Number(VERY_EASY_CHARACTERS.has(b))-Number(VERY_EASY_CHARACTERS.has(a))||
       characterDifficultyTotal(left)-characterDifficultyTotal(right)||left[0]-right[0]||
@@ -1592,6 +1595,7 @@ function sortCharacterChoices(ids){
   });
 }
 function characterDifficultyBadge(id){
+  if(SPECIAL_CHARACTERS.includes(id))return '<span class="character-difficulty" data-difficulty="special">特殊</span>';
   const scores=CHARACTER_DIFFICULTY_SCORES[id];
   if(!scores)return '';
   const total=characterDifficultyTotal(scores);
@@ -1601,7 +1605,7 @@ function characterDifficultyBadge(id){
 function characterChoiceName(id){
   return `<span class="draft-card-heading"><span class="draft-card-name">${esc(CHARS[id].n)}</span>${characterDifficultyBadge(id)}</span>`;
 }
-const characterDifficultyGuide=()=>`<details class="character-difficulty-guide"><summary>操作難度評分方式</summary><p>依一般實戰由易到難排列。選牌與時機看何時出牌、何時開技。對手應對看需要多常根據敵方手牌與行動改變打法。失誤代價看出錯後能否補救。單純自動生效的效果不另外加分。</p><p>每項1至4分，同分依序看選牌與時機、對手應對。非常簡單為入門角色 · 簡單 3–5分 · 普通 6–8分 · 困難 9–10分 · 極度困難 11–12分</p></details>`;
+const characterDifficultyGuide=()=>`<details class="character-difficulty-guide"><summary>操作難度評分方式</summary><p>依一般實戰由易到難排列。選牌與時機看何時出牌、何時開技。對手應對看需要多常根據敵方手牌與行動改變打法。失誤代價看出錯後能否補救。單純自動生效的效果不另外加分。</p><p>每項1至4分，同分依序看選牌與時機、對手應對。非常簡單為入門角色 · 簡單 3–5分 · 普通 6–8分 · 困難 9–10分 · 極度困難 11–12分。特殊角色排在最後。</p></details>`;
 function bossDraftUI(s){const D=room.draft,nm=room.seats.map(p=>esc(p.name)),step=D.step||0,cur=D.order[step],mine=s===cur,taken=D.picks.flat(),done=step>=D.order.length,opts=sortCharacterChoices(draftRoster(room).filter(c=>!room.cfg.factions||room.cfg.factions[CHARS[c].f]!==false)).map(c=>{const locked=taken.includes(c),ok=mine&&!done&&bossDraftCanPick(D,c,cur),status=locked?'已選':isPvz(c)?cur===1?'Boss後備植物（最多2名）':'挑戰者僅1槽':cur===1?'Boss可選':'挑戰者首發';return `<button class="draft-option ${locked?'picked':''}" ${ok?'':'disabled'} onclick="pickBossChar('${c}')" title="${esc(characterPickSummary(c))}"><div class="draft-art"><img loading="lazy" decoding="async" src="${charCardSrc(imgK(c),'left')}" data-k="${imgK(c)}" data-p="left" data-s="0" onerror="imgFb(this)"></div><div class="draft-card-info">${characterTitleUI(CHARS[c])}${characterChoiceName(c)}<div class="draft-card-tag"><span class="draft-badge">${esc(FAC[CHARS[c].f]||'其他')}陣營</span><span class="draft-badge">${status}</span></div><span class="draft-desc">${formatBattleSkillNumbers(characterPickSummary(c))}</span></div></button>`}).join(''),order=D.order.map((x,k)=>`<span class="chip ${k===step?'cmd':''}">${k+1}. ${nm[x]}</span>`).join('');return `<div class="box draft-box"><div class="draft-head"><div><div class="draft-title">Boss 挑戰賽選角</div><div class="mut">挑戰者（1槽）→ Boss（3槽）→ 挑戰者（1槽）→ Boss 選滿3槽</div><div class="draft-order">${order}</div></div><div class="draft-turn">${done?'選角完成，準備開戰':mine?'👉 輪到你選角':'等待 '+nm[cur]+' 選角'}</div></div><div class="draft-teams">${room.seats.map((p,i)=>`<section class="draft-team ${i===cur&&!done?'active':''}"><div class="draft-team-name"><span>${i===1?'Boss':'挑戰者'}：${esc(p.name)}${i===s?'（你）':''}</span><span class="mut">已選 ${bossDraftUsed(D,i)}/${i===1?3:1} 槽　${i===1?'PVZ '+D.picks[i].filter(isPvz).length+'/2':''}</span></div><div class="draft-team-slots">${D.picks[i].map(c=>`<div class="draft-pick"><img loading="lazy" decoding="async" src="${charCardSrc(imgK(c),'left')}" data-k="${imgK(c)}" data-p="left" data-s="0" onerror="imgFb(this)"><div class="draft-pick-name">${esc(CHARS[c].n)}<span class="draft-pick-role">${isPvz(c)?'後備植物':i===1?'Boss':'挑戰者'}</span></div></div>`).join('')||'<div class="draft-empty">尚未選擇角色</div>'}</div></section>`).join('')}</div><div class="draft-section-title"><span>選擇角色</span><span class="mut">挑戰者固定1槽；Boss可將植物作為後備，最多2名</span></div>${randomPickUI(s)}${characterDifficultyGuide()}<div class="draft-grid">${opts}</div></div>`}
 function pickBossChar(c){const D=room.draft,step=D.step||0,s=rd(),cur=D.order[step];if(s!==cur||!bossDraftCanPick(D,c,s))return;submitCharacterChoice(c,s)}
 function draftUI(s){if(room.cfg.boss)return bossDraftUI(s);const D=room.draft,nm=room.seats.map(p=>esc(p.name)),taken=D.picks.flat(),step=D.step||0,cur=D.order[step%D.order.length],done=D.picks.every((_,x)=>dfull(D,x)),mine=s===cur,available=c=>draftCharVisible(c,room)&&singleSlotDraftAllowed(room,c)&&!(room.bans||[]).includes(c)&&(!room.cfg.factions||room.cfg.factions[CHARS[c].f]!==false),charArt=c=>`<img loading="lazy" decoding="async" src="${charCardSrc(imgK(c),'left')}" data-k="${imgK(c)}" data-p="left" data-s="0" onerror="imgFb(this)" alt="${esc(CHARS[c].n)}">`;
@@ -5813,7 +5817,7 @@ function wardenArena(act,fakeVictory=false){
     if(i===1&&(old?.judgment||wardenJudgmentArmed()&&m))return `<div class="clash-slot" data-clash-seat="${i}" data-clash-target="${target}"><div class="pc warden-cross-card"><img src="${esc(WARDEN_JUDGMENT.cross)}" alt="金光十字架"></div><small>特殊攻擊</small></div>`;
     const label=m?'已提交':selected?'選牌中':old?.card?(old.gebura?'特殊攻擊':'上回合'):'';
     const marked=face===old&&old?.dihuiMarked;
-    return `<div class="clash-slot" data-clash-seat="${i}" data-clash-target="${target}">${face?.card?`<div class="pc ${selected?'selecting':old?.eff&&!m?'glow':'old'} ${RED[face.card[0]]?'r':''}${marked?' dihui-marked':''}">${marked?dihuiAfterimageMark:''}${cardFace(face.card)}${joint?'<b class="warden-joint-bonus">＋3</b>':''}</div>`:m?'<div class="pc back" aria-label="已出牌，尚未揭曉">🂠</div>':hidden?'<div class="pc hidden-card-back" aria-label="牌面隱藏"></div>':'<div class="pc empty"><span>等待出牌</span></div>'}${label?`<small class="${selected?'selection-label':''}">${label}${face?.candleTarget?' → 刑罰之燭台':face?.target!==undefined?' → '+esc(room.seats[face.target].name):''}</small>`:''}</div>`};
+    return `<div class="clash-slot" data-clash-seat="${i}" data-clash-target="${target}">${face?.card?`<div class="pc ${selected?'selecting':old?.eff&&!m?'glow':'old'} ${RED[face.card[0]]?'r':''}${marked?' dihui-marked':''}">${marked?dihuiAfterimageMark:''}${cardFace(face.card)}${face.rageConverted?rageKingMarker:''}${joint?'<b class="warden-joint-bonus">＋3</b>':''}</div>`:m?'<div class="pc back" aria-label="已出牌，尚未揭曉">🂠</div>':hidden?'<div class="pc hidden-card-back" aria-label="牌面隱藏"></div>':'<div class="pc empty"><span>等待出牌</span></div>'}${label?`<small class="${selected?'selection-label':''}">${label}${face?.candleTarget?' → 刑罰之燭台':face?.target!==undefined?' → '+esc(room.seats[face.target].name):''}</small>`:''}</div>`};
   const notes=[...(room.sLog||[]),...(L?.log||[])];
   return `<main class="combat-shell warden-shell" style="background-image:linear-gradient(#0b131a66,#0b131aa8),url('${WARDEN_STAGES[wardenVisualStage(room)].bg}')"><section class="warden-stage"><div class="warden-round room-exit-available"><span>回合 ${String(shownRound()).padStart(2,'0')} · ${phase}</span></div><div class="warden-allies">${wardenFighter(0,'left')}${wardenFighter(2,'left')}</div><div class="warden-clashes">${[0,2].map(i=>`<div class="warden-clash ${room.hp[i]<=0?'inactive':''}"><span class="warden-clash-name">${esc(room.seats[i].name)}</span><div class="battle-mid">${slot(i,1)}<span class="versus">VS</span>${slot(1,i)}</div></div>`).join('')}</div>${wardenFighter(1,'right',fakeVictory)}</section><div class="combat-actions"><div class="act">${act||''}</div></div>${notes.length?`<details class="warden-record"><summary>戰鬥紀錄</summary><div>${notes.map(x=>`<p>${battleEffectText(x)}</p>`).join('')}</div></details>`:''}</main>${!fakeVictory&&battleConfirm?battleConfirmUI():''}`;
 }
@@ -5837,7 +5841,7 @@ const phase=trainingEnded?'訓練結束':room.status!=='playing'?(room.cfg.tutor
     }
     const label=m?'已出牌':lc&&lc.card?'上一回合':'';
     const hiddenLast=lc&&lc.card&&!drunkCanSee(room,viewer,oldSeat,true);
-    const face=m?'<div class="pc back" aria-label="已出牌，尚未揭曉">25</div>':hiddenLast?'<div class="pc hidden-card-back" aria-label="牌面隱藏"></div>':lc&&lc.card?`<div class="pc ${lc.eff?'glow':'old'} ${RED[lc.card[0]]?'r':''}${lc.dihuiMarked?' dihui-marked':''}" title="${esc(room.seats[oldSeat].name)} 上回合：${cs(lc.card)}${lc.eff?'，效果已發動':'，效果未發動'}${lc.dihuiMarked?'，已被地彗星標記':''}">${lc.dihuiMarked?dihuiAfterimageMark:''}${cardFace(lc.card)}</div>`:`<div class="pc empty"><span>${trainingEnded?'尚未交鋒':'等待出牌'}</span></div>`;
+    const face=m?'<div class="pc back" aria-label="已出牌，尚未揭曉">25</div>':hiddenLast?'<div class="pc hidden-card-back" aria-label="牌面隱藏"></div>':lc&&lc.card?`<div class="pc ${lc.eff?'glow':'old'} ${RED[lc.card[0]]?'r':''}${lc.dihuiMarked?' dihui-marked':''}" title="${esc(room.seats[oldSeat].name)} 上回合：${cs(lc.card)}${lc.eff?'，效果已發動':'，效果未發動'}${lc.dihuiMarked?'，已被地彗星標記':''}${lc.rageConverted?'，神怒轉為 K':''}">${lc.dihuiMarked?dihuiAfterimageMark:''}${cardFace(lc.card)}${lc.rageConverted?rageKingMarker:''}</div>`:`<div class="pc empty"><span>${trainingEnded?'尚未交鋒':'等待出牌'}</span></div>`;
     return`<div class="clash-slot">${face}${label?`<small>${label}</small>`:''}</div>`;
   };
   const side=(i,pos)=>{
@@ -7292,9 +7296,11 @@ const fxStart=damage.length,combatStart=combat.length,n=nut[t];const finish=()=>
   }
   if(wardenFinalPriest(rm0)&&extra?.wardenLeg)rm.pair.forEach(i=>{const e=wardenMaintenance(st[i]);if(i!==1&&e.kind==='Breakpoint'&&e.n&&'SC'.includes(submittedMv[i]?.[0])&&!(extra.wardenExecution||extra.wardenShiftDelete)){const dealt=takeBody(hp,i,e.n*2,undefined,undefined,'fixed');log.push(`【釘-Breakpoint】${nm(i)} 出黑牌，受到${e.n*2}點固定傷害（實際${dealt}）`);guard0();if(hp[i]<=0){mv[i]=null;sk={...sk,[i]:false}}}});
   rm.pair.forEach(i=>{if(!mv[i])return;const card=lucioCard(rm.chars[i],st[i],mv[i]);if(card!==mv[i]){log.push(`${nm(i)} 的教材${st[i].lucioLesson}使${cs(mv[i])}基礎點數轉換為${lucioBase(st[i],mv[i])}`);mv[i]=card}});
+  const rageConverted=new Set();
   rm.pair.forEach(i=>{
     const card=umbRageCard(rm.chars[i],st[i],mv[i]);
     if(card===mv[i])return;
+    rageConverted.add(i);
     log.push(`${nm(i)} 的【神怒】將 ${cs(mv[i])} 轉為 ${cs(card)}`);
     mv[i]=card;
   });
@@ -7819,7 +7825,7 @@ const fxStart=damage.length,combatStart=combat.length,n=nut[t];const finish=()=>
     if(c==='albina'&&hits.includes(i))soundCues.push({seat:i,file:albinaAttackFile(rm0.st[i]),replaceAttack:true});
   });
   let nx={...rm,...(valorantEconomy?{valorantEconomy}:{}),cp,sLog:null,rdw:rdwN,team:nteam,act:nact,swapsLeft:nsw,chars:nchars,hp,st,hands:rm.teaflower?rm.hands:hands,up:rm.teaflower?rm.up:up,oc,deck,pend,round:rm.round+1,d25:d25List,d25Claimed,d25Banner:d25JustTriggered||(rm.d25Banner&&rm.d25Banner.round===rm.round+1?rm.d25Banner:null),
-    last:{round:rm.round,...(redrawDo===undefined?{}:{redraw:redrawDo}),...(rm.cfg.training?{trainingSlots:rm0.seats.map((_,i)=>rm0.hands[i].length)}:{}),pair:[...rm.pair],chars:[...rm0.chars],weapons:valorantWeaponSnapshot(rm0).map((g,i)=>Object.hasOwn(attackWeapons,i)?attackWeapons[i]:g),firefuSounds:firefuSoundSnapshot(rm0),soundCues,plays:rm.pair.filter(i=>mv[i]||bombPass[i]).map(i=>({i,card:bombPass[i]?'B0':mv[i],...(mv[i]!==submittedMv[i]?{originalCard:submittedMv[i]}:{}),eff:bombPass[i]?!!bombPassed[i]:!!effd[i],...(!bombPass[i]&&!sunUsed[i]&&markedFor(i,submittedMv[i],rm0)?{dihuiMarked:true}:{}),...(sunUsed[i]?{sunId:sunUsed[i]}:{}),...(P[i]?.s==='H'?{healTarget:P[i].healTarget}:{}),rank:P[i]?.r??0,...(P[i]?.gebura?{gebura:true}:{})})),...(Object.keys(valDodgeSun).length?{consumedSun:Object.values(valDodgeSun).flat()}:{}),hits:[...new Set(hits)],damage,combat,healing,log:log.length?log:['本回合沒有造成影響']}};
+    last:{round:rm.round,...(redrawDo===undefined?{}:{redraw:redrawDo}),...(rm.cfg.training?{trainingSlots:rm0.seats.map((_,i)=>rm0.hands[i].length)}:{}),pair:[...rm.pair],chars:[...rm0.chars],weapons:valorantWeaponSnapshot(rm0).map((g,i)=>Object.hasOwn(attackWeapons,i)?attackWeapons[i]:g),firefuSounds:firefuSoundSnapshot(rm0),soundCues,plays:rm.pair.filter(i=>mv[i]||bombPass[i]).map(i=>({i,card:bombPass[i]?'B0':mv[i],...(mv[i]!==submittedMv[i]?{originalCard:submittedMv[i]}:{}),...(rageConverted.has(i)?{rageConverted:true}:{}),eff:bombPass[i]?!!bombPassed[i]:!!effd[i],...(!bombPass[i]&&!sunUsed[i]&&markedFor(i,submittedMv[i],rm0)?{dihuiMarked:true}:{}),...(sunUsed[i]?{sunId:sunUsed[i]}:{}),...(P[i]?.s==='H'?{healTarget:P[i].healTarget}:{}),rank:P[i]?.r??0,...(P[i]?.gebura?{gebura:true}:{})})),...(Object.keys(valDodgeSun).length?{consumedSun:Object.values(valDodgeSun).flat()}:{}),hits:[...new Set(hits)],damage,combat,healing,log:log.length?log:['本回合沒有造成影響']}};
   if(!extra?.wardenLeg)initTeaflower(nx);
   if(extra?.wardenLeg)return {...nx,status:'playing',winner:null,round:rm.round};
   if(!extra?.wardenFinish){startWardenEnding(nx);if(wardenEndingPending(nx))return nx}
@@ -8675,6 +8681,11 @@ function drawWardenJoint(){
 }
 window.addEventListener?.('resize',scheduleWardenJoint);
 const teaFlowerIcon=(status=false)=>`<img class="tea-camellia${status?' status-icon':''}" src="assets/images/effects/status/camellia-gold.svg" alt="${status?'':'黃色山茶花'}">`;
+const rageKingMarker='<small class="rage-king-marker" title="神怒轉為 K" aria-hidden="true">→ K</small>';
+function willConvertToRageKing(r,owner,card){
+  return r.chars[owner]==='umb'&&!(r.st[owner].sealT>0)&&!envSilent(r)&&
+    umbRageCard('umb',r.st[owner],card)!==card;
+}
 function cardFace(c,tag='',bloom=false){
   if(c==='P0')return'<span class="card-pip">0</span><small class="card-visibility">淨化・無花色</small>';
   if(c==='R0')return'<span class="card-pip">0</span><small class="card-visibility">復活・無花色</small>';
@@ -8691,9 +8702,10 @@ function cardBtn(c,h,up,owner,slot=null){
   }
   const teaRecord=teaCardRecord(room,owner,c,up,slot),bloom=!!teaRecord&&teaBlooms(room,owner).some(m=>m.id===teaRecord.id),thirst=owner!==undefined&&firefuThirstCard(room,owner,c);
   const U=room.env?.ultimatums?.[owner],ultimatum=owner!==undefined&&U?.card===c&&!U.sunId&&(slot===null||up&&room.up[owner].indexOf(c)===slot),marked=visibleHandMark(owner,c,up),disabled=blocked||!!(h==='pick'&&owner!==undefined&&!wardenJudgmentArmed()&&diamondBanned(room,owner)&&c[0]==='D');
-  return`<button ${h==='pick'&&(room.cfg.training||room.cfg.tutorial)?`data-training-card="${esc(c)}"`:''} class="c ${RED[c[0]]?'r':''} ${h==='pick'&&tutorialLesson()?.player===c?'tutorial-card':''} ${sel===c&&(selUp===null||selUp===up)&&(!teaSelId||teaSelId===teaRecord?.id)?'sel':''} ${up?'up':'concealed'} ${cmdCard(c,owner)?'cmd':''} ${ultimatum?'marked':''} ${marked?'dihui-marked':''} ${h==='pick'&&environmentFateCard(c)?'fate-card':''} ${disabled?'disabled':''}" ${disabled?'disabled':''} ${h==='pick'?wardenCardDragAttrs(c,up,owner):''} aria-label="${cs(c)}，${up?'明牌':'暗牌'}${bloom?'，開花':''}${marked?'，地彗星標記':''}" aria-pressed="${sel===c&&(selUp===null||selUp===up)&&(!teaSelId||teaSelId===teaRecord?.id)}" title="${esc((thirst?'🔥渴火：牌面10點，仍受加成，永久暗牌｜':'')+(disabled?(teaClubBlocked(room,owner,c)?'🚫 春風爛漫：本回合無法出梅花牌｜':blocked?'🚫 抹殺姿態：本回合無法出指令牌｜':'🚫 連續防守懲罰：本回合無法出方塊牌｜'):'')+(ultimatum?'📜最後通牒標記｜':'')+(marked?'☄已被地彗星標記｜':'')+estimate(c,h,up))}" onclick="${disabled?'':h==='pick'&&consoleMark?`pickWardenMarkedCard('${c}',${!!up},${slot??'null'},${teaRecord?.id||'null'})`:h+'(\''+c+'\''+(h==='pick'?','+up+','+(teaRecord?.id||'null'):'')+')'}">${marked?dihuiAfterimageMark:''}${cardFace(c,thirst?'渴火 · 暗牌':ultimatum?'最後通牒':'',bloom)}${h==='pick'?environmentCardMark(c)+environmentHandFxUI(c,owner,ultimatum)+wardenConsoleIcon(consoleMark):''}</button>`;
+  const rageKing=h==='pick'&&!disabled&&willConvertToRageKing(room,owner,c);
+  return`<button ${h==='pick'&&(room.cfg.training||room.cfg.tutorial)?`data-training-card="${esc(c)}"`:''} class="c ${RED[c[0]]?'r':''} ${h==='pick'&&tutorialLesson()?.player===c?'tutorial-card':''} ${sel===c&&(selUp===null||selUp===up)&&(!teaSelId||teaSelId===teaRecord?.id)?'sel':''} ${up?'up':'concealed'} ${cmdCard(c,owner)?'cmd':''} ${ultimatum?'marked':''} ${marked?'dihui-marked':''} ${h==='pick'&&environmentFateCard(c)?'fate-card':''} ${disabled?'disabled':''}" ${disabled?'disabled':''} ${h==='pick'?wardenCardDragAttrs(c,up,owner):''} aria-label="${cs(c)}，${up?'明牌':'暗牌'}${bloom?'，開花':''}${marked?'，地彗星標記':''}${rageKing?'，神怒轉為同花色的 K':''}" aria-pressed="${sel===c&&(selUp===null||selUp===up)&&(!teaSelId||teaSelId===teaRecord?.id)}" title="${esc((thirst?'🔥渴火：牌面10點，仍受加成，永久暗牌｜':'')+(disabled?(teaClubBlocked(room,owner,c)?'🚫 春風爛漫：本回合無法出梅花牌｜':blocked?'🚫 抹殺姿態：本回合無法出指令牌｜':'🚫 連續防守懲罰：本回合無法出方塊牌｜'):'')+(ultimatum?'📜最後通牒標記｜':'')+(marked?'☄已被地彗星標記｜':'')+estimate(c,h,up))}" onclick="${disabled?'':h==='pick'&&consoleMark?`pickWardenMarkedCard('${c}',${!!up},${slot??'null'},${teaRecord?.id||'null'})`:h+'(\''+c+'\''+(h==='pick'?','+up+','+(teaRecord?.id||'null'):'')+')'}">${marked?dihuiAfterimageMark:''}${cardFace(c,thirst?'渴火 · 暗牌':ultimatum?'最後通牒':'',bloom)}${rageKing?rageKingMarker:''}${h==='pick'?environmentCardMark(c)+environmentHandFxUI(c,owner,ultimatum)+wardenConsoleIcon(consoleMark):''}</button>`;
 }
-function tempSunButtons(s){return(s===rd()?privateSunCards:[]).map(x=>{const consoleMark=wardenConsoleMark(room,s,x.card,false,null,x.id),bloom=teaCardMark(room,s,x.card,false,null,x.id),marked=room.env?.ultimatums?.[s]?.sunId===x.id,publicCard=publicTemporaryCards(room,s).some(c=>c.id===x.id);const blocked=cardSelectionBlocked(room,s,x.card,true);if(!drunkCanSee(room,s,s,publicCard))return`<button class="c sun hidden-card-back ${sunCardSel===x.id?'sel':''}" aria-label="隱藏暫時手牌" aria-pressed="${sunCardSel===x.id}" title="下回合結束時消失" ${blocked?'disabled':''} onclick="pickSunCard('${x.id}')"></button>`;return`<button class="c sun ${publicCard?'up':'concealed'} ${marked?'marked':''} ${environmentFateCard(x.card)?'fate-card':''} ${RED[x.card[0]]?'r':''} ${sunCardSel===x.id?'sel':''}" ${wardenCardDragAttrs(x.card,publicCard,s,x.id)} aria-label="${cs(x.card)}，向日葵暫時手牌${bloom?'，開花':''}" aria-pressed="${sunCardSel===x.id}" ${blocked?'disabled':''} title="${esc('向日葵暫時手牌，點數'+(+x.card.slice(1))+'；下回合結束時消失。'+estimate(x.card,'pick',publicCard))}" onclick="pickSunCard('${x.id}')">${cardFace(x.card,marked?'最後通牒':publicCard?'公開暫時手牌':'暫時手牌',bloom)}${environmentCardMark(x.card)}${environmentHandFxUI(x.card,s,marked)}${wardenConsoleIcon(consoleMark)}</button>`}).join('')}
+function tempSunButtons(s){return(s===rd()?privateSunCards:[]).map(x=>{const consoleMark=wardenConsoleMark(room,s,x.card,false,null,x.id),bloom=teaCardMark(room,s,x.card,false,null,x.id),marked=room.env?.ultimatums?.[s]?.sunId===x.id,publicCard=publicTemporaryCards(room,s).some(c=>c.id===x.id);const blocked=cardSelectionBlocked(room,s,x.card,true),rageKing=!blocked&&willConvertToRageKing(room,s,x.card);if(!drunkCanSee(room,s,s,publicCard))return`<button class="c sun hidden-card-back ${sunCardSel===x.id?'sel':''}" aria-label="隱藏暫時手牌" aria-pressed="${sunCardSel===x.id}" title="下回合結束時消失" ${blocked?'disabled':''} onclick="pickSunCard('${x.id}')"></button>`;return`<button class="c sun ${publicCard?'up':'concealed'} ${marked?'marked':''} ${environmentFateCard(x.card)?'fate-card':''} ${RED[x.card[0]]?'r':''} ${sunCardSel===x.id?'sel':''}" ${wardenCardDragAttrs(x.card,publicCard,s,x.id)} aria-label="${cs(x.card)}，向日葵暫時手牌${bloom?'，開花':''}${rageKing?'，神怒轉為同花色的 K':''}" aria-pressed="${sunCardSel===x.id}" ${blocked?'disabled':''} title="${esc('向日葵暫時手牌，點數'+(+x.card.slice(1))+'；下回合結束時消失。'+estimate(x.card,'pick',publicCard))}" onclick="pickSunCard('${x.id}')">${cardFace(x.card,marked?'最後通牒':publicCard?'公開暫時手牌':'暫時手牌',bloom)}${rageKing?rageKingMarker:''}${environmentCardMark(x.card)}${environmentHandFxUI(x.card,s,marked)}${wardenConsoleIcon(consoleMark)}</button>`}).join('')}
 function handSelectionUI(s){
   if(sel&&!drunkCanSee(room,s,s,sunCardSel?publicTemporaryCards(room,s).some(x=>x.id===sunCardSel):!!selUp))return '<div class="selection-preview"><span>已選隱藏牌</span><p>牌面隱藏，出牌時依實際卡牌結算。</p></div>';
   const temp=sunCardSel&&privateSunCards.find(x=>x.id===sunCardSel),card=temp?temp.card:sel;
@@ -8876,7 +8888,7 @@ function render(){syncGameToolbarActions();document.body?.classList.toggle('trai
   let act='';
   if(cfg.effectPreview)act=`<div class="row"><strong>${CombatEffects.catalog[cfg.effectPreview].label}</strong><button type="button" class="pri" onclick="replayCombatEffect()">播放特效</button></div>`;
   else if(cfg.tutorial)act=tutorialActionUI();
-  else if(trainingPracticeFinished()||trainingContinuation()||trainingUltimateStage(room)||trainingSetupMove(room,s)||cfg.training&&valorantShopPending())act='';
+  else if(trainingPracticeFinished()||trainingContinuation()||trainingUltimateStage(room)||trainingSetupMove(room,s)||cfg.training&&(valorantShopPending()||trainingFeedback()?.kind==='skip'))act='';
   else if(!playing)act=`<b style="font-size:18px">${room.winner>=0?'🏆 '+(cfg.boss?bossSideName(cfg,room.winner)+'（'+esc(names[room.winner])+'）':esc(names[room.winner]))+' 獲勝！':'平手！全員倒下'}</b><div class="row" style="justify-content:center"><button class="pri" onclick="rematch()">再來一場</button></div>`;
   else if(battleObservationActive())act=observationHandUI(s);
   else if(valorantShopPending())act='<span class="mut">等待 Valorant 玩家確認裝備，回合尚未開始…</span>';
