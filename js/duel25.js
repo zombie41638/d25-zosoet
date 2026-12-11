@@ -5843,6 +5843,7 @@ function formatBattleSkillNumbers(text){
 }
 const tktPocketWatchIcon='<span class="tkt-clock-icon" aria-hidden="true"><i></i><span class="tkt-mini-chain"><i></i><i></i><i></i><i></i></span></span>';
 function tktClockBadge(i){
+  if(i<0||rd()!==i)return '';
   const active=room.chars[i]==='tkt';
   const member=active?-1:(room.team?.[i]?.findIndex(m=>m.c==='tkt')??-1);
   if(active?envSilent(room):member<0)return '';
@@ -5851,25 +5852,25 @@ function tktClockBadge(i){
 }
 const TKT_CLOCK_STAGES=['第一段','第二段','第三段','第四段','第五段'];
 function tktClockContent(i,slot){
+  if(i<0||rd()!==i)return null;
   const member=room?.team?.[i]?.[slot];
   const active=slot<0||slot===room?.act?.[i];
   const c=active?room?.chars?.[i]:member?.c;
-  if(c!=='tkt')return '';
+  if(c!=='tkt')return null;
   const st=active?room.st[i]:member.st,hp=active?room.hp[i]:member.hp;
   const health=tktHealth(hp,characterMaxHp(room,i,c,st),st);
   const {bars,current,cap,unit}=health;
   const capacity=Math.max(0,cap-Math.floor((bars-1)*unit+1e-9));
-  const ownsClock=room.seats[i]?.id===uid;
-  const order=ownsClock?(st.tktBarOrder||TKT_BAR_STATES):null;
+  const order=st.tktBarOrder||TKT_BAR_STATES;
   const status=bars?tktStatusLabel(tktBarStatus(st)):'血條已耗盡';
   const stage=bars?TKT_CLOCK_STAGES.length-bars:null;
   const stages=TKT_CLOCK_STAGES.map((name,index)=>{
     const radians=2*Math.PI*index/TKT_CLOCK_STAGES.length;
     const x=50+36*Math.sin(radians),y=50-36*Math.cos(radians);
-    const value=order?.[index];
+    const value=order[index];
     const tone=value>0?'strong':value<0?'weak':'neutral';
     return `<li style="left:${x}%;top:${y}%" ${index===stage?'aria-current="step"':''}>
-      <span>${name}</span>${value===undefined?'':`<strong data-tone="${tone}">${tktStatusLabel(value)}</strong>`}
+      <span>${name}</span><strong data-tone="${tone}">${tktStatusLabel(value)}</strong>
     </li>`;
   }).join('');
   const reading=`<span>剩餘血條 <b>${bars} / 5</b>${bars?`<small>此段生命 ${current} / ${capacity}</small>`:''}</span><strong>${status}</strong>`;
