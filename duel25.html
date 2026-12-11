@@ -6,7 +6,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <title>決鬥25點</title>
 <script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"></script>
-<link rel="stylesheet" href="css/duel25.css?v=training-auto-reveal">
+<link rel="stylesheet" href="css/duel25.css?v=fixed-game-toolbar">
 <link rel="stylesheet" href="css/character-guides.css?v=xichun-scroll">
 <style>
 .lobby-shell .lobby-title-with-logo{display:block;width:min(100%,440px)}
@@ -30,7 +30,8 @@
 </div>
 </details>
 <button type="button" id="gameRoomExit" onclick="leave()">離開</button>
-<button type="button" id="trainingExit" onclick="endTrainingPractice()">結束訓練</button>
+<button type="button" id="trainingExit" hidden>結束訓練</button>
+<a id="gameEffectExit" href="tools/effects/" hidden>返回特效編輯器</a>
 </div>
 </header>
 <div id="gameView">
@@ -49,7 +50,7 @@
 <div id="combatPlaybackStatus" role="status" hidden>戰鬥動畫播放中 · 暫停操作與倒數</div>
 <script src="js/combat-effects.js?v=3"></script>
 <script src="js/character-rules.js?v=heathcliff-shield-training"></script>
-<script src="js/training-camp.js?v=heathcliff-shield-training"></script>
-<script src="js/duel25.js?v=heathcliff-shield-training"></script>
+<script src="js/training-camp.js?v=fixed-game-toolbar"></script>
+<script src="js/duel25.js?v=fixed-game-toolbar"></script>
 </body>
 </html>

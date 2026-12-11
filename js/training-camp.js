@@ -269,7 +269,7 @@ function startTrainingBasics(mode){
 }
 function trainingBasicsUI(){
   return `<section class="box draft-box training-camp" aria-labelledby="trainingTitle">
-    <header class="training-header"><h1 id="trainingTitle" class="draft-title" tabindex="-1">新手教學</h1><button type="button" onclick="backToTrainingCatalog()">返回訓練場</button></header>
+    <header class="training-header"><h1 id="trainingTitle" class="draft-title" tabindex="-1">新手教學</h1></header>
     <div class="training-basic-options">
       <button type="button" onclick="startTrainingBasics('basics')"><b>遊戲玩法教學</b><span>練習四種花色、明牌與暗牌，以及換牌。</span></button>
       <button type="button" onclick="startTrainingBasics('clock')"><b>25之刻</b><span>練習累積到 25 點並發動一項絕技。</span></button>
@@ -315,7 +315,7 @@ function trainingCampUI(){
     </button>`);
   }
   return `<section class="box draft-box training-camp" aria-labelledby="trainingTitle">
-    <header class="training-header"><h1 id="trainingTitle" class="draft-title" tabindex="-1">新手訓練營 &amp; 角色訓練營</h1><button type="button" onclick="closeTrainingCamp()">回主選單</button></header>
+    <header class="training-header"><h1 id="trainingTitle" class="draft-title" tabindex="-1">新手訓練營 &amp; 角色訓練營</h1></header>
     <div class="training-catalog-heading"><h2>新手訓練營</h2></div>
     <div class="draft-grid">
       <button type="button" class="draft-option" onclick="openTrainingBasics()">
@@ -1080,7 +1080,6 @@ function trainingPracticeUI(){
   if(trainingPractice.ended||trainingPractice.completed)return `<section class="training-practice" aria-labelledby="trainingPracticeTitle">
     <h2 id="trainingPracticeTitle" tabindex="-1">訓練結束</h2>
     ${trainingPractice.completed?trainingCoachUI('<p role="status">25 絕技演示完畢。</p>'):''}
-    <div class="row"><button type="button" class="pri" onclick="returnToTrainingCamp()">返回訓練場</button></div>
   </section>`;
   if(trainingPractice.intro){
     return `<section class="training-practice training-opening" aria-labelledby="trainingPracticeTitle">

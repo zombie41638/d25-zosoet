@@ -2485,9 +2485,9 @@ body{
 }
 body.in-menu{--game-view-width:1180px}
 body.warden-battle{--game-view-width:none}
-#gameView{position:relative;max-width:var(--game-view-width);margin-inline:auto}
+#gameView{position:relative;max-width:var(--game-view-width);margin-inline:auto;padding-block-start:var(--toolbar-height)}
 #gameTopbar{
-  position:relative;z-index:40;
+  position:fixed;inset-block-start:env(safe-area-inset-top,0px);inset-inline:0;z-index:100100;pointer-events:none;
 }
 #gameToolbar{
   --toolbar-gutter:clamp(12px,2.5vw,38px);
@@ -2497,7 +2497,8 @@ body.warden-battle{--game-view-width:none}
   padding:var(--toolbar-padding) var(--toolbar-right) var(--toolbar-padding) max(var(--toolbar-gutter),env(safe-area-inset-left));
   color:#eee7d9;font:500 12px/1.4 system-ui,sans-serif;
 }
-#gameSettings>summary,#gameRoomExit,#trainingExit{
+#gameToolbar>:not([hidden]){pointer-events:auto}
+#gameSettings>summary,#gameRoomExit,#trainingExit,#gameEffectExit{
   display:grid;place-items:center;box-sizing:border-box;flex:none;
   width:42px;height:var(--toolbar-button-height);min-height:var(--toolbar-button-height);
   margin:0;padding:0;font:600 12px/1 system-ui,sans-serif;white-space:nowrap;
@@ -2505,13 +2506,12 @@ body.warden-battle{--game-view-width:none}
   box-shadow:none;
 }
 #gameRoomExit{display:none}
-#trainingExit{display:none;width:auto;padding-inline:9px}
-body.training-active #trainingExit{display:grid}
-body.training-active #gameTopbar{position:sticky;top:env(safe-area-inset-top);z-index:100100}
-body:has(#app .room-exit-available:not([inert] *)) #gameRoomExit{display:grid}
-#gameRoomExit:hover:not(:disabled){transform:none;border-color:#b8a16c}
+#trainingExit,#gameEffectExit{width:auto;padding-inline:9px;text-decoration:none}
+#gameToolbar>[hidden]{display:none}
+body:has(#app .room-exit-available) #gameRoomExit{display:grid}
+:is(#gameRoomExit,#trainingExit,#gameEffectExit):hover:not(:disabled){transform:none;border-color:#b8a16c}
 #gameSettings>summary::-webkit-details-marker{display:none}
-#gameSettings>summary:focus-visible,#gameRoomExit:focus-visible,#gameSettingsPanel input:focus-visible{outline:2px solid #b9d4c1;outline-offset:2px}
+#gameSettings>summary:focus-visible,#gameRoomExit:focus-visible,#trainingExit:focus-visible,#gameEffectExit:focus-visible,#gameSettingsPanel input:focus-visible{outline:2px solid #b9d4c1;outline-offset:2px}
 #gameSettings[open]>summary{border-color:#b8a16c;background:#29382d;color:#f1e4bf}
 #gameSettingsPanel{
   position:absolute;top:calc(100% + 5px);right:var(--toolbar-right);display:grid;gap:8px;box-sizing:border-box;

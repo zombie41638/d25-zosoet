@@ -5680,7 +5680,7 @@ function perfectDuelBannerUI(){
   if(lastSeenD25Round!==room.round||lastSeenD25Key!==bannerKey){lastSeenD25Round=room.round;lastSeenD25Key=bannerKey;d25BannerDismissed=false;try{sfx('skill')}catch(e){}if(!canUseNow)setTimeout(()=>{if(lastSeenD25Key===bannerKey&&!battleObservationActive())dismissD25Banner()},5000)}
   if(d25BannerDismissed)return'';
   const c=room.chars&&room.chars[caster],C=CHARS[c],art=imgK(c,undefined,room.hp[caster]),charSkills=room.cfg.tutorial==='clock'?TUTORIAL_ULTIMATES:C&&C.d25Skills||[{id:1,name:'崩滅之刃',type:'進攻型',desc:'對敵方造成15點直接傷害'},{id:2,name:'天命之泉',type:'輔助型',desc:'自身回復15點生命'}];
-  return presentBattlePopup(`<div id="pdModal" class="perfect-duel-modal combat-ultimate" role="dialog" aria-modal="true" aria-labelledby="pdTitle" onkeydown="d25DialogKey(event)" onclick="${canUseNow?'':'dismissD25Banner()'}"><div class="pd-content" onclick="event.stopPropagation()"><div class="ultimate-portrait"><img alt="${esc(C?C.n:'決鬥者')}" data-k="${art}" data-p="left" data-s="0" src="${charArtSrc(art,'left')}" onerror="imgFb(this)"><div class="ultimate-owner">${C?esc(C.n)+' · ':''}${esc(room.d25Banner.name)}</div></div><div class="ultimate-body"><button type="button" class="ultimate-close" aria-label="${trainingRoom()||room.cfg.tutorial==='clock'?'關閉彈窗，保留絕技選擇':'不發動絕技，關閉彈窗'}" onclick="closeD25Popup()">×</button><div class="pd-sub">二十五之刻 · 25 / 25</div><h2 id="pdTitle" class="pd-title">完美決鬥</h2><div class="pd-desc"><b>${esc(room.d25Banner.name)}</b> 的二十五之刻剛好集滿25點。<br>${room.cfg.tutorial==='clock'?'剛好 25 點才有資格選絕技，超過會崩壞。多人同回合達成時，以點擊爭奪加權輪盤決定。<br>選擇絕技後，演示會先將你的生命設為 5 點、木人樁設為滿血，完整展現 20 點效果。':canUseNow?'選擇一項專屬絕技，立即發動。':'全場唯一的絕技資格已達成。'}</div>${canUseNow?`<div class="ultimate-options">${charSkills.map((sk,idx)=>sk.id===1&&c==='fsfu'?fsfuSnipeUI(room,caster):sk.id===1&&c==='drunk'?drunkLegacyUI(room,caster):`<button type="button" class="pd-btn" ${d25SkillAvailable(room,caster,sk.id||idx+1)&&trainingUltimateAllowed(room,caster,sk.id||idx+1)?'':'disabled'} onclick="triggerD25(${sk.id||idx+1})"><span class="ultimate-type ${sk.type==='輔助型'?'support':''}">${esc(sk.type||(idx?'輔助型':'進攻型'))}</span><b>${esc(sk.name)}</b><span class="ultimate-effect">${battleEffectText(sk.desc,formatBattleSkillNumbers)}</span><span class="ultimate-activate">發動絕技 →</span></button>`).join('')}</div>${room.cfg.tutorial?'':trainingRoom()?'<div class="ultimate-footer"><button type="button" class="ultimate-skip" onclick="endTrainingPractice()">結束訓練</button></div>':'<div class="ultimate-footer"><button type="button" class="ultimate-skip" onclick="dismissD25Banner()">不發動絕技，直接出牌</button><span class="ultimate-note">絕技僅限於此彈窗出現時發動，關閉後出牌階段將無法再使用。</span></div>'}`:'<button type="button" class="pd-btn pd-enter" onclick="dismissD25Banner()">進入決鬥 →</button>'}</div></div></div>`,'ultimate');
+  return presentBattlePopup(`<div id="pdModal" class="perfect-duel-modal combat-ultimate" role="dialog" aria-modal="true" aria-labelledby="pdTitle" onkeydown="d25DialogKey(event)" onclick="${canUseNow?'':'dismissD25Banner()'}"><div class="pd-content" onclick="event.stopPropagation()"><div class="ultimate-portrait"><img alt="${esc(C?C.n:'決鬥者')}" data-k="${art}" data-p="left" data-s="0" src="${charArtSrc(art,'left')}" onerror="imgFb(this)"><div class="ultimate-owner">${C?esc(C.n)+' · ':''}${esc(room.d25Banner.name)}</div></div><div class="ultimate-body"><button type="button" class="ultimate-close" aria-label="${trainingRoom()||room.cfg.tutorial==='clock'?'關閉彈窗，保留絕技選擇':'不發動絕技，關閉彈窗'}" onclick="closeD25Popup()">×</button><div class="pd-sub">二十五之刻 · 25 / 25</div><h2 id="pdTitle" class="pd-title">完美決鬥</h2><div class="pd-desc"><b>${esc(room.d25Banner.name)}</b> 的二十五之刻剛好集滿25點。<br>${room.cfg.tutorial==='clock'?'剛好 25 點才有資格選絕技，超過會崩壞。多人同回合達成時，以點擊爭奪加權輪盤決定。<br>選擇絕技後，演示會先將你的生命設為 5 點、木人樁設為滿血，完整展現 20 點效果。':canUseNow?'選擇一項專屬絕技，立即發動。':'全場唯一的絕技資格已達成。'}</div>${canUseNow?`<div class="ultimate-options">${charSkills.map((sk,idx)=>sk.id===1&&c==='fsfu'?fsfuSnipeUI(room,caster):sk.id===1&&c==='drunk'?drunkLegacyUI(room,caster):`<button type="button" class="pd-btn" ${d25SkillAvailable(room,caster,sk.id||idx+1)&&trainingUltimateAllowed(room,caster,sk.id||idx+1)?'':'disabled'} onclick="triggerD25(${sk.id||idx+1})"><span class="ultimate-type ${sk.type==='輔助型'?'support':''}">${esc(sk.type||(idx?'輔助型':'進攻型'))}</span><b>${esc(sk.name)}</b><span class="ultimate-effect">${battleEffectText(sk.desc,formatBattleSkillNumbers)}</span><span class="ultimate-activate">發動絕技 →</span></button>`).join('')}</div>${room.cfg.tutorial||trainingRoom()?'':'<div class="ultimate-footer"><button type="button" class="ultimate-skip" onclick="dismissD25Banner()">不發動絕技，直接出牌</button><span class="ultimate-note">絕技僅限於此彈窗出現時發動，關閉後出牌階段將無法再使用。</span></div>'}`:'<button type="button" class="pd-btn pd-enter" onclick="dismissD25Banner()">進入決鬥 →</button>'}</div></div></div>`,'ultimate');
 }
 function focusD25Dialog(){
   const modal=battleObservationActive()?null:battleConfirm?document.getElementById('battleConfirmModal'):mirrorPending()?document.getElementById('mirrorModal'):document.getElementById('pdModal');if(document.body)document.body.classList.toggle('d25-dialog-open',!!modal);
@@ -8546,7 +8546,7 @@ function tutorialActionUI(){
     :lesson?.hint||'從兩項 25 絕技中選擇一項。';
   let action='';
   if(briefing)action='';
-  else if(done)action=`<div class="row"><button type="button" class="pri" onclick="returnToTrainingCamp()">返回訓練場</button><button type="button" onclick="startTutorial('${mode}')">再練一次</button></div>`;
+  else if(done)action=`<div class="row"><button type="button" onclick="startTutorial('${mode}')">再練一次</button></div>`;
   else if(revealing)action=tutorialRevealUI();
   else if(lesson?.redraw)action=`<div class="row"><button type="button" class="redraw-button" onclick="finishTutorialRedraw()">我牌太爛啦！（扣 ${redrawCost(room,0)} 血）</button></div>`;
   return `<section class="tutorial-lesson" aria-labelledby="tutorialTitle">
@@ -8792,7 +8792,23 @@ function renderBattleApp(app,html){
   }
   previous.forEach(node=>node.remove());
 }
-function render(){document.body?.classList.toggle('training-active',!!(trainingRoom()&&!trainingPractice.ended&&!trainingPractice.completed||room?.cfg.tutorial));syncCombatActionLock();syncTrainingSpotlight();document.getElementById('forceNextRound').hidden=!canForceNextRound();document.getElementById('resetTestBattleButton').hidden=!canResetTestBattle(room)||combatActionLocked();syncReserveStatus();syncXichnGrowthDialog();syncWardenRewrite();scheduleWardenJoint();syncWardenAudio();try{syncBgm()}catch(e){}
+function syncGameToolbarActions(){
+  const trainingExit=document.getElementById('trainingExit');
+  let action=null,label='';
+  if(trainingCamp){
+    action=trainingCamp.basics?backToTrainingCatalog:closeTrainingCamp;
+    label=trainingCamp.basics?'返回訓練場':'回主選單';
+  }else if(trainingRoom()||room?.cfg.tutorial){
+    const ended=trainingPractice?.ended||trainingPractice?.completed||room.cfg.tutorial&&room.status==='over';
+    action=ended?returnToTrainingCamp:endTrainingPractice;
+    label=ended?'返回訓練場':'結束訓練';
+  }
+  trainingExit.hidden=!action;
+  trainingExit.onclick=action;
+  if(action)trainingExit.textContent=label;
+  document.getElementById('gameEffectExit').hidden=!room?.cfg.effectPreview;
+}
+function render(){syncGameToolbarActions();document.body?.classList.toggle('training-active',!!(trainingRoom()&&!trainingPractice.ended&&!trainingPractice.completed||room?.cfg.tutorial));syncCombatActionLock();syncTrainingSpotlight();document.getElementById('forceNextRound').hidden=!canForceNextRound();document.getElementById('resetTestBattleButton').hidden=!canResetTestBattle(room)||combatActionLocked();syncReserveStatus();syncXichnGrowthDialog();syncWardenRewrite();scheduleWardenJoint();syncWardenAudio();try{syncBgm()}catch(e){}
   preloadBattleArt(room);
   syncWardenFinalFx();
   if(room?.cfg.warden){if(wardenIntroPending())preloadWardenStage(1);else if(room.st)preloadWardenStage(Math.min(3,wardenStage(room)+1))}
@@ -8820,7 +8836,7 @@ function render(){document.body?.classList.toggle('training-active',!!(trainingR
     if(!trainingCamp)updateLobbyOptions();
     return;
   }
-  const top=trainingRoom()?'':room?.cfg.tutorial?'<div class="combat-room-strip row"><button type="button" onclick="returnToTrainingCamp()">返回訓練場</button></div>':room?.cfg.effectPreview?'<div class="combat-room-strip row"><a href="tools/effects/">返回特效編輯器</a></div>':room?.cfg.warden?'':`<div class="combat-room-strip room-exit-available row"><span class="mut match-room-code">房間代碼 <b class="code">${esc(code)}</b></span></div>`;
+  const top=trainingRoom()||room?.cfg.tutorial||room?.cfg.effectPreview||room?.cfg.warden?'':`<div class="combat-room-strip room-exit-available row"><span class="mut match-room-code">房間代碼 <b class="code">${esc(code)}</b></span></div>`;
   if(!room){
     const j=sortedJoins(),cfg=j[0]&&j[0].cfg,host=j[0]&&j[0].id===uid;
     if(!cfg){A.innerHTML=top+`<div class="box">找不到這個房間（或正在連線…）</div>`;return}
@@ -8861,7 +8877,7 @@ function render(){document.body?.classList.toggle('training-active',!!(trainingR
   if(cfg.effectPreview)act=`<div class="row"><strong>${CombatEffects.catalog[cfg.effectPreview].label}</strong><button type="button" class="pri" onclick="replayCombatEffect()">播放特效</button></div>`;
   else if(cfg.tutorial)act=tutorialActionUI();
   else if(trainingPracticeFinished()||trainingContinuation()||trainingUltimateStage(room)||trainingSetupMove(room,s)||cfg.training&&valorantShopPending())act='';
-  else if(!playing)act=`<b style="font-size:18px">${room.winner>=0?'🏆 '+(cfg.boss?bossSideName(cfg,room.winner)+'（'+esc(names[room.winner])+'）':esc(names[room.winner]))+' 獲勝！':'平手！全員倒下'}</b><div class="row" style="justify-content:center"><button class="pri" onclick="rematch()">再來一場</button><button onclick="leave()">離開房間</button></div>`;
+  else if(!playing)act=`<b style="font-size:18px">${room.winner>=0?'🏆 '+(cfg.boss?bossSideName(cfg,room.winner)+'（'+esc(names[room.winner])+'）':esc(names[room.winner]))+' 獲勝！':'平手！全員倒下'}</b><div class="row" style="justify-content:center"><button class="pri" onclick="rematch()">再來一場</button></div>`;
   else if(battleObservationActive())act=observationHandUI(s);
   else if(valorantShopPending())act='<span class="mut">等待 Valorant 玩家確認裝備，回合尚未開始…</span>';
   else if(mirrorPending())act='<span class="mut">🪞 等待李箱選擇鏡世界，全員行動與倒數暫停…</span>';
