@@ -1115,27 +1115,25 @@ function learnXichn(r,events,log,blocked=[]){
     if(m.c!=='xichn'||m.st.sealT>0||blocked.includes(`${m.i}:${member}`))continue;
     const pending=m.st.xichnReserveProgress||[0,0,0,0];
     const stages=xichnStages(m.st);
-    // 每場交鋒獨立計算，同一張牌的多次觸發在各路線只計一次。
-    const seen=new Set();
+    // 每場交鋒各花色只計一次。自身成功優先於觀摩他人的結果。
+    const qualified=[0,0,0,0];
     for(const {route,seat,member:source,selfOnly} of events){
       if(stages[route]>=6)continue;
       const ownPlay=m.k<0&&seat===m.i&&source===member;
       if(!ownPlay&&(selfOnly||source!==(r.act?.[seat]??-1)))continue;
-      const key=`${route}:${seat}:${source}`;
-      if(seen.has(key))continue;
-      seen.add(key);
-      const gain=ownPlay?2:1;
-      if(!ownPlay&&route!==3){
+      qualified[route]=Math.max(qualified[route],ownPlay?2:1);
+    }
+    const steps=qualified.map((gain,route)=>{
+      if(!gain)return 0;
+      if(gain===1&&route!==3){
         pending[route]=(pending[route]||0)+1;
-        if(pending[route]<2)continue;
+        if(pending[route]<2)return 0;
         pending[route]=0;
       }
-      const steps=[0,0,0,0];
-      steps[route]=gain;
-      xichnAdvance(r,m.i,m.k,steps,log);
-      stages[route]=xichnStages(m.st)[route];
-      if(stages[route]===6)pending[route]=0;
-    }
+      if(stages[route]+gain>=6)pending[route]=0;
+      return gain;
+    });
+    if(steps.some(Boolean))xichnAdvance(r,m.i,m.k,steps,log);
     m.st.xichnReserveProgress=pending;
   }
 }

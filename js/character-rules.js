@@ -718,7 +718,7 @@ function characterSkillDescription(profile,name,text,escape){
     ['♦','方塊','方塊反擊成功','0.5','易損3／2／1 → 無 → 守護1／2／3'],
     ['♣','梅花','成功斷補','1','所有回復量 −3／−2／−1 → 無 → ＋1／＋2／＋3']
   ];
-  const rules='四路各自從第0階起步，最高第6階。每場交鋒中，同一角色的一張牌即使觸發多次，每條路線也只計一次。他人出牌的半階累積滿1階後，才會套用下一階效果。生命上限向上取整，提升時同步補足差額。技能封鎖與沉默期間暫停成長。';
+  const rules='四路各自從第0階起步，最高第6階。每場交鋒每種花色只計一次。雙方同花色都達成條件時，優先計入惜春自身的2階。他人出牌的半階累積滿1階後，才會套用下一階效果。生命上限向上取整，提升時同步補足差額。技能封鎖與沉默期間暫停成長。';
   return `${formatted}<div class="xichn-skill-details"><table class="xichn-skill-table">
     <caption>切磋琢春升階表</caption>
     <thead><tr><th scope="col">花色</th><th scope="col">升階條件</th><th scope="col">第0至6階效果</th></tr></thead>
