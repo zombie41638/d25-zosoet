@@ -1096,7 +1096,7 @@ function applyRenActive(r,i,key,choice){
   log.push(`${name} 發動【${c4?REN_C4:REN_SLASH}】，消耗${cost}層月下青刀，對 ${r.seats[target].name} 施加〔${renMarkName(mark)}〕`);
   return log;
 }
-CHARS.xichn={n:'賈惜春',t:'鴻源家主',f:'bus',img:'xichun',sfx:'xichun',d25Bgm:'drunk',d:'【Limbus陣營】【余桓】有存活且可上場的後備時，受到非斬殺傷害後生命低於目前最大生命50%，本次生命固定為50%（向上取整），立即隨機換上後備，不耗換人次數，每場一次；連擊後續打到接替角色。【始動】3v3中，玩家參與戰鬥的回合結束時，後備惜春獲得1層待，上限5。登場消耗全部待，對目前對手發動一次min(待,3)點固定傷害單方面攻擊，不受威力增減影響；5層改攻擊全體敵人含後備，只剩一名敵人時沿用群攻翻倍。【切磋琢春】惜春靠自己達成條件，或在後備時觀摩他人而成長。25絕技：【醉睡浪浪春】（對全體存活敵人含後備造成5點基礎傷害兩次，單敵每擊翻倍。每名敵方玩家永久失去1個暗牌槽，最低0）、【智 勇 仁】（四條成長路線各前進3階）。',
+CHARS.xichn={n:'賈惜春',t:'鴻源家主',f:'bus',img:'xichun',sfx:'xichun',d25Bgm:'drunk',d:'【Limbus陣營】【余桓】有存活且可上場的後備時，受到非斬殺傷害後生命低於目前最大生命50%，本次生命固定為50%（向上取整），立即隨機換上後備，不耗換人次數，每場一次；連擊後續打到接替角色。【始動】3v3中，玩家參與戰鬥的回合結束時，後備惜春獲得1層待，上限5。登場消耗全部待，對目前對手發動一次min(待,3)點固定傷害單方面攻擊，不受威力增減影響；5層改攻擊全體敵人含後備，只剩一名敵人時沿用群攻翻倍。【切磋琢春】惜春靠自己達成條件或觀摩場上其他角色的出牌結果而成長。25絕技：【醉睡浪浪春】（對全體存活敵人含後備造成5點基礎傷害兩次，單敵每擊翻倍。每名敵方玩家永久失去1個暗牌槽，最低0）、【智 勇 仁】（四條成長路線各前進3階）。',
   d25Skills:[
     {id:1,name:'醉睡浪浪春',type:'進攻型',desc:'對全體存活敵人（含後備）造成5點基礎傷害兩次，單敵每擊翻倍。每名敵方玩家永久失去1個暗牌槽，最低0。',instantFx:(r,i)=>{const next=resolve(r,{},null,null,null,{xichnUltimate:i}),result=next.instantResult;delete next.instantResult;Object.assign(r,next);return result;}},
     {id:2,name:'智 勇 仁',type:'輔助型',desc:'切磋琢春四條路線各前進3階；生命上限提升時同步增加目前生命差額',instantFx:(r,i)=>{const log=[];xichnAdvance(r,i,r.act?.[i]??-1,[3,3,3,3],log);syncEnvironmentTeam(r);return {log};}}
@@ -1117,22 +1117,33 @@ function learnXichn(r,events,log,blocked=[]){
     const stages=xichnStages(m.st);
     const reserve=m.k>=0;
     for(const {route,seat,member:source,selfOnly} of events){
-      if(stages[route]>=6||(reserve?selfOnly:seat!==m.i||source!==member))continue;
-      const previous=quota[route]?.round===r.round?quota[route]:null;
-      const steps=[0,0,0,0];
-      if(reserve&&route!==3){
-        const key=`${seat}:${source}`,seen=previous?.seen||[];
-        if(seen.includes(key))continue;
-        quota[route]={round:r.round,earned:1,seen:[...seen,key]};
-        if(++pending[route]<2)continue;
-        pending[route]=0;
-        steps[route]=1;
+      if(stages[route]>=6)continue;
+      const ownPlay=!reserve&&seat===m.i&&source===member;
+      if(!ownPlay&&(selfOnly||source!==(r.act?.[seat]??-1)))continue;
+      const entry=quota[route]?.round===r.round?quota[route]:{round:r.round};
+      let gain;
+      if(ownPlay){
+        if(entry.self||entry.earned===2)continue;
+        entry.self=true;
+        gain=2;
       }else{
-        const wanted=reserve?1:2;
-        if(wanted<=(previous?.earned||0))continue;
-        steps[route]=wanted-(previous?.earned||0);
-        quota[route]={round:r.round,earned:wanted};
+        const key=`${seat}:${source}`,seen=entry.seen||[];
+        // 後備的梅花維持每回合最多一次，其他觀摩進度按出牌角色計算。
+        if(seen.includes(key)||(reserve&&route===3&&(seen.length||entry.earned===1)))continue;
+        entry.seen=[...seen,key];
+        gain=route===3?1:0;
+        if(route!==3){
+          pending[route]=(pending[route]||0)+1;
+          if(pending[route]>=2){
+            pending[route]=0;
+            gain=1;
+          }
+        }
       }
+      quota[route]=entry;
+      if(!gain)continue;
+      const steps=[0,0,0,0];
+      steps[route]=gain;
       xichnAdvance(r,m.i,m.k,steps,log);
       stages[route]=xichnStages(m.st)[route];
       if(stages[route]===6)pending[route]=0;
@@ -2347,7 +2358,7 @@ function xichnGrowthBadge(i){
   const title=`${esc(room.seats[i].name)}的切磋琢春`;
   return `<button type="button" class="xichn-scroll-badge" data-xichn-scroll="${i}" aria-label="${title}" aria-haspopup="dialog" onclick="showXichnGrowth(${i})"><span class="xichn-scroll-roll" aria-hidden="true"></span></button>`;
 }
-function xichnGrowthScroll(st,reserve=false){
+function xichnGrowthScroll(st){
   const stages=xichnStages(st),recovery=xichnHealBonus(st);
   const values=[
     stages[0]<3?`虛弱${3-stages[0]}`:stages[0]>3?`強壯${stages[0]-3}`:'威力無增減',
@@ -2359,7 +2370,7 @@ function xichnGrowthScroll(st,reserve=false){
   const numerals=['初','一','二','三','四','五','六'];
   return `<ul class="xichn-scroll-routes">
     ${suits.map(([suit,suitName,condition],i)=>{
-      const stage=stages[i],half=reserve&&i!==3&&stage<6&&st.xichnReserveProgress?.[i]===1;
+      const stage=stages[i],half=i!==3&&stage<6&&st.xichnReserveProgress?.[i]===1;
       const progress=stage+(half?0.5:0),progressText=`第${stage}階${half?'，已積半階':''}`;
       return `<li class="xichn-scroll-row">
         <span class="xichn-scroll-suit" role="img" aria-label="${suitName}"><b aria-hidden="true">${suit}</b></span>
@@ -2376,7 +2387,7 @@ function syncXichnGrowthDialog(){
   const member=code===panel.dataset.room&&String(room?.roundBase)===panel.dataset.roundBase?xichnGrowthMember(room,i):null;
   if(!member){panel.close();return}
   const body=panel.querySelector('.xichn-scroll-body');
-  const content=xichnGrowthScroll(member.st,member.reserve);
+  const content=xichnGrowthScroll(member.st);
   if(content!==panel.growthContent){body.innerHTML=content;panel.growthContent=content}
 }
 function showXichnGrowth(i){
