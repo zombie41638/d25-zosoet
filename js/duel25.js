@@ -2261,7 +2261,7 @@ function resolveWardenBattle(rm0,mv,sk={},swaps=null,extra={}){
   results.push(r.last);
   const log=[...(rm0.sLog||[]),...reviveLog,...(joint?['挑戰者同花色連攜：兩張牌點數各＋3']:[])],damage=[],combat=[],healing=[],plays=[...revivePlays],soundCues=[],hits=new Set();
   results.forEach(L=>{const offset=damage.length;damage.push(...L.damage);combat.push(...L.combat.map(e=>({...e,...(Number.isInteger(e.damageIndex)?{damageIndex:e.damageIndex+offset}:{})})));healing.push(...L.healing.map(e=>({...e,afterDamage:e.afterDamage+offset})));plays.push(...L.plays);soundCues.push(...L.soundCues);L.hits.forEach(i=>hits.add(i));log.push(...L.log.filter(x=>x!=='本回合沒有造成影響'))});
-  r.last={...r.last,round:rm0.round,pair:participants,chars:[...rm0.chars],plays,damage,combat,healing,soundCues,hits:[...hits],log:log.length?log:['本回合沒有造成影響']};
+  r.last={...r.last,counters:results.flatMap(L=>L.counters||[]),round:rm0.round,pair:participants,chars:[...rm0.chars],plays,damage,combat,healing,soundCues,hits:[...hits],log:log.length?log:['本回合沒有造成影響']};
   if(punishment||shift||forced)r.last.soundCues.push({seat:1,file:forced?WARDEN_SOUND.forcedExit:shift?WARDEN_SOUND.shiftDelete:WARDEN_SOUND.punishment,replaceAttack:true});
   gainWardenSave(r,plays.filter(p=>p.i===1).map(p=>p.originalCard||p.card));finishWardenTurn(r,rm0.round);startWardenEnding(r);
   if(wardenEndingPending(r))return r;
@@ -6996,7 +6996,12 @@ function resolveBattle(rm0,mv,gs,sk,swaps,extra){if(wardenEndingPending(rm0))ret
       if(execution)arr[i]=protectLife(rm.chars[i],st[i],arr[i],nm(i),log);
       addDamageFx(damage,rm0,i,recordHpLoss(rm0.chars[i],st[i],before,arr[i]));dealt=Math.max(0,before-arr[i])}
     const redirectedHits=(transferred!==null||nt!==null)&&(profile?.c||rm.chars[source])==='albina'?damage.slice(fxStart):null;
-    const combatStart=combat.length;addCombatDamage(combat,rm0,source,damage,fxStart,kind,beforeShield);if(profile)combat.slice(combatStart).forEach(e=>{e.sourceMember=profile.member;e.sourceChar=profile.c});
+    const combatStart=combat.length;addCombatDamage(combat,rm0,source,damage,fxStart,kind,beforeShield);
+    if(combat[combatStart]&&transferred===null&&nt===null){
+      Object.assign(combat[combatStart],{incoming:tidyHp(incoming),adjusted:tidyHp(a+v),hpBefore:tidyHp(priorHp)});
+      if(a&&combat[combatStart+1])combat[combatStart+1].overflow=true;
+    }
+    if(profile)combat.slice(combatStart).forEach(e=>{e.sourceMember=profile.member;e.sourceChar=profile.c});
     environmentThorns(rm0,source,damage.slice(fxStart),log,damage,arr,st);
     if(!execution)registerXichnExit(i,arr);dealt+=a;loseValorantGun(rm.chars[i],st[i],nt===null?dealt:a,kind,log,nm(i)); // 護盾是臨時生命；實際扣盾亦算攻擊命中。
     if(dealt>0){if(source!==undefined&&source!==null)hits.push(source);cpAdd(source,15);cpAdd(i,10);
@@ -7976,7 +7981,7 @@ const fxStart=damage.length,combatStart=combat.length,n=nut[t];const finish=()=>
     if(c==='albina'&&hits.includes(i))soundCues.push({seat:i,file:albinaAttackFile(rm0.st[i]),replaceAttack:true});
   });
   let nx={...rm,...(valorantEconomy?{valorantEconomy}:{}),cp,sLog:null,rdw:rdwN,team:nteam,act:nact,swapsLeft:nsw,chars:nchars,hp,st,hands:rm.teaflower?rm.hands:hands,up:rm.teaflower?rm.up:up,oc,deck,pend,round:rm.round+1,d25:d25List,d25Claimed,d25Banner:d25JustTriggered||(rm.d25Banner&&rm.d25Banner.round===rm.round+1?rm.d25Banner:null),
-    last:{round:rm.round,...(redrawDo===undefined?{}:{redraw:redrawDo}),...(rm.cfg.training?{trainingSlots:rm0.seats.map((_,i)=>rm0.hands[i].length)}:{}),pair:[...rm.pair],chars:[...rm0.chars],weapons:valorantWeaponSnapshot(rm0).map((g,i)=>Object.hasOwn(attackWeapons,i)?attackWeapons[i]:g),firefuSounds:firefuSoundSnapshot(rm0),soundCues,plays:rm.pair.filter(i=>mv[i]||bombPass[i]).map(i=>({i,card:bombPass[i]?'B0':mv[i],...(mv[i]!==submittedMv[i]?{originalCard:submittedMv[i]}:{}),...(rageConverted.has(i)?{rageConverted:true}:{}),eff:bombPass[i]?!!bombPassed[i]:!!effd[i],...(!bombPass[i]&&!sunUsed[i]&&markedFor(i,submittedMv[i],rm0)?{dihuiMarked:true}:{}),...(sunUsed[i]?{sunId:sunUsed[i]}:{}),...(P[i]?.s==='H'?{healTarget:P[i].healTarget}:{}),rank:P[i]?.r??0,...(P[i]?.gebura?{gebura:true}:{})})),...(Object.keys(valDodgeSun).length?{consumedSun:Object.values(valDodgeSun).flat()}:{}),hits:[...new Set(hits)],damage,combat,healing,log:log.length?log:['本回合沒有造成影響']}};
+    last:{round:rm.round,counters:rm.pair.filter(i=>cntd[i]),...(redrawDo===undefined?{}:{redraw:redrawDo}),...(rm.cfg.training?{trainingSlots:rm0.seats.map((_,i)=>rm0.hands[i].length)}:{}),pair:[...rm.pair],chars:[...rm0.chars],weapons:valorantWeaponSnapshot(rm0).map((g,i)=>Object.hasOwn(attackWeapons,i)?attackWeapons[i]:g),firefuSounds:firefuSoundSnapshot(rm0),soundCues,plays:rm.pair.filter(i=>mv[i]||bombPass[i]).map(i=>({i,card:bombPass[i]?'B0':mv[i],...(mv[i]!==submittedMv[i]?{originalCard:submittedMv[i]}:{}),...(rageConverted.has(i)?{rageConverted:true}:{}),eff:bombPass[i]?!!bombPassed[i]:!!effd[i],...(!bombPass[i]&&!sunUsed[i]&&markedFor(i,submittedMv[i],rm0)?{dihuiMarked:true}:{}),...(sunUsed[i]?{sunId:sunUsed[i]}:{}),...(P[i]?.s==='H'?{healTarget:P[i].healTarget}:{}),rank:P[i]?.r??0,...(P[i]?.gebura?{gebura:true}:{})})),...(Object.keys(valDodgeSun).length?{consumedSun:Object.values(valDodgeSun).flat()}:{}),hits:[...new Set(hits)],damage,combat,healing,log:log.length?log:['本回合沒有造成影響']}};
   if(!extra?.wardenLeg)initTeaflower(nx);
   if(extra?.wardenLeg)return {...nx,status:'playing',winner:null,round:rm.round};
   if(!extra?.wardenFinish){startWardenEnding(nx);if(wardenEndingPending(nx))return nx}
@@ -8413,6 +8418,8 @@ function specView(s){const gm=moves['g'+room.round+'_'+s]||(room.env?.support?.r
 function applyD25Effect(r,i,skillId,forced=false,target){
   armXichn(r);
   if(!d25SkillAvailable(r,i,skillId))return {log:['隊伍需有存活馬蒂亞斯才可發動此技能。'],hits:[],damage:[],combat:[],healing:[],soundCues:[]};
+  r.reportCasts??=r.seats.map(()=>0);
+  r.reportCasts[i]++;
   const d=r.d25[i];
   const o=r.pair.find(x=>x!==i&&environmentEnemies(r,i).includes(x)&&r.hp[x]>0)??environmentEnemies(r,i).find(x=>r.hp[x]>0),nm=n=>r.seats[n].name;
   const c=r.chars&&r.chars[i],originalChars=[...(r.chars||[])],originalWeapons=valorantWeaponSnapshot(r),originalFirefuSounds=firefuSoundSnapshot(r),attackHits=[],attackDamage=[],attackCombat=[],attackHealing=[],soundCues=[];
@@ -8459,6 +8466,7 @@ function applyD25Effect(r,i,skillId,forced=false,target){
       }else if(transferred>0)attackHits.push(i);
     }
     addCombatDamage(attackCombat,r,i,attackDamage,0,'',shieldBefore);
+    if(attackCombat[0]?.shield&&attackCombat[1]?.seat===attackCombat[0].seat)attackCombat[1].overflow=true;
   }else if(skillId===2){
     const healAmt=envHeal(r,healingGain(r.st[i],power)),before=r.hp[i],mHp=characterMaxHp(r,i,r.chars[i],r.st[i]);
     r.hp[i]=healedHp(before,mHp,healAmt,r.chars[i],r.st[i],L,nm(i));addHealingFx(attackHealing,r,i,r.hp[i]-before);
@@ -8488,7 +8496,7 @@ function activateCrisis(r,log){
   const damage=[],healing=[],hits=[],combat=[],soundCues=[],chars=[...r.chars],weapons=valorantWeaponSnapshot(r),pair=[...r.pair];
   log.push(`🌟【危機就是轉機】${r.seats[i].name} 同時啟用兩種25絕技！`);
   // 先啟用輔助招，再施放進攻招；離索兩招都完成後才建立決滅快照。
-  for(const skill of (['kira','spider'].includes(chars[i])?[1,2]:[2,1])){const result=applyD25Effect(r,i,skill,true);log.push(...result.log);damage.push(...result.damage);healing.push(...result.healing);hits.push(...result.hits);combat.push(...result.combat);soundCues.push(...(result.soundCues||[]))}
+  for(const skill of (['kira','spider'].includes(chars[i])?[1,2]:[2,1])){const result=applyD25Effect(r,i,skill,true);log.push(...result.log);const offset=damage.length;damage.push(...result.damage);healing.push(...result.healing);hits.push(...result.hits);combat.push(...result.combat.map(e=>Number.isInteger(e.damageIndex)?{...e,damageIndex:e.damageIndex+offset}:e));soundCues.push(...(result.soundCues||[]))}
   r.d25[i].aura.crisis=true;
   if(trade)r.env.trade=trade;silence.forEach(e=>{if(['mirror','skyfall'].includes(e.source))r.env.extraEvents.push(e);else r.env.event=e});
   r.env.deferredD25=null;r.d25Banner=null;if(r.env.trade)delete r.env.trade.banner;
@@ -8508,7 +8516,7 @@ function activateFrenzy(r,log){
   if(r.env.event?.id==='silence')r.env.event=null;r.env.extraEvents=(r.env.extraEvents||[]).filter(e=>e.id!=='silence');
   // 原角色全數施放完畢後，才一起判定倒下、復活與換人；離索決滅最後啟動。
   r.d25Batch={iso:[]};log.push('🔥【發瘋啦!!】所有存活玩家同時啟用兩種25絕技！');
-  for(const skill of [2,1])for(const i of seats){const result=applyD25Effect(r,i,['kira','spider'].includes(chars[i])?3-skill:skill,true);log.push(...result.log);damage.push(...result.damage);healing.push(...result.healing);hits.push(...result.hits);combat.push(...result.combat);soundCues.push(...(result.soundCues||[]))}
+  for(const skill of [2,1])for(const i of seats){const result=applyD25Effect(r,i,['kira','spider'].includes(chars[i])?3-skill:skill,true);log.push(...result.log);const offset=damage.length;damage.push(...result.damage);healing.push(...result.healing);hits.push(...result.hits);combat.push(...result.combat.map(e=>Number.isInteger(e.damageIndex)?{...e,damageIndex:e.damageIndex+offset}:e));soundCues.push(...(result.soundCues||[]))}
   const autoZilu=r.d25Batch.autoZilu||{},spk=r.d25Batch.spk||{};r.isoUltimateQueue=[...(r.isoUltimateQueue||[]),...r.d25Batch.iso];delete r.d25Batch;
   seats.forEach(i=>r.d25[i].aura={char:chars[i],start,crisis:true});
   if(trade)r.env.trade=trade;silence.forEach(e=>{if(['mirror','skyfall'].includes(e.source))r.env.extraEvents.push(e);else r.env.event=e});
@@ -9074,6 +9082,8 @@ function render(){syncGameToolbarActions();document.body?.classList.toggle('trai
     if(controls)act=`<section class="battle-test-tools" aria-label="單人測試工具"><div class="mut">🧪 測試工具 · ${esc(names[s])}</div>${controls}</section>`+act;
   }
   let h=top+battleObservationUI()+arena(timer+(trainingRoom()?trainingPracticeUI():'')+act);
+  const reportPanel=A.querySelector('.br-history'),reportScroll=reportPanel?.querySelector('.br-scroll')?.scrollTop;
+  h+=BattleReport.ui(room,reportPanel?.open);
   if(test&&!cfg.warden)h+=`<div class="box mut">🧪 全部手牌（有底線＝已公開）${room.seats.map((p,i)=>`<div>${esc(p.name)}：${room.hands[i].map(c=>chip(c,i,room.up[i].includes(c))).join('')}</div>`).join('')}</div>`;
   if(!cfg.warden)h+=cfg.n===3?`<div class="box players-summary"><b>全場玩家狀態</b>${pls}</div>`:`<div class="players-summary players-summary-hidden">${pls}</div>`;
   if(room.last&&!cfg.warden&&!cfg.training&&!cfg.tutorial){const L=room.last;
@@ -9086,6 +9096,8 @@ function render(){syncGameToolbarActions();document.body?.classList.toggle('trai
     previousHand=A.querySelector('.hand-workspace .hand'),
     handOffset=previousHand?.dataset.handKey===handKey?previousHand.scrollLeft:0;
   renderBattleApp(A,battleObservationActive()?`<div onkeydown="if(event.key==='Escape'){event.preventDefault();returnBattlePopup()}">${h}</div>`:h);
+  const reportBody=A.querySelector('.br-scroll');
+  if(reportBody&&reportScroll&&reportPanel.dataset.key===reportBody.parentElement.dataset.key)reportBody.scrollTop=reportScroll;
   const currentHand=A.querySelector('.hand-workspace .hand');
   if(currentHand){currentHand.dataset.handKey=handKey;currentHand.scrollLeft=handOffset}
   mountWardenFinalLight();animHp();flushCombatFx();syncCombatRecoil();flushHealingFx();flushDamageFx();syncWardenFinalCues();syncWardenBeamQuake();focusD25Dialog()}
@@ -9131,7 +9143,7 @@ const peerPacket=(m,viewerId)=>m.full
 const bcast=m=>conns.forEach(c=>{try{c.send(peerPacket(m,c.uid))}catch(e){}});
 function send(p,d){if(wardenPaused()&&!wardenContinuePending()&&!wardenJudgmentChoicePending()&&typeof p==='string'&&p.startsWith(`rooms/${code}/moves/`))return;if(((isoPending()&&d!==null)||valorantShopPending()||mirrorPending())&&typeof p==='string'&&p.startsWith(`rooms/${code}/moves/`))return;d=JSON.parse(JSON.stringify(d));
   // 訂閱回呼可能立即推進階段，只傳送仍為最新狀態的一次寫入。
-  if(isHost){if(p===`rooms/${code}`)d=attachCombatActionLock(d,room);if(!allowTimeMove(p,d)){setTimeout(tick,0);return}store[p]=d;notify(p);if(store[p]===d)bcast({p,d,hostTime:Date.now()})}else if(hostConn?.open)hostConn.send({w:1,p,d})}
+  if(isHost){if(p===`rooms/${code}`)d=attachCombatActionLock(BattleReport.attach(d,store[p]),room);if(!allowTimeMove(p,d)){setTimeout(tick,0);return}store[p]=d;notify(p);if(store[p]===d)bcast({p,d,hostTime:Date.now()})}else if(hostConn?.open)hostConn.send({w:1,p,d})}
 const sub=(t,p,fn)=>{const x={t,p,fn};subs.push(x);fn(t==='d'?snapDoc(p):snapCol(p));return()=>{const i=subs.indexOf(x);if(i>=0)subs.splice(i,1)}};
 db={doc:p=>({set:async d=>send(p,d),onSnapshot:fn=>sub('d',p,fn)}),collection:p=>({onSnapshot:fn=>sub('c',p,fn)})};
 const readJoins=snapshot=>snapshot.docs.map(doc=>({id:doc.id,...doc.data()}));

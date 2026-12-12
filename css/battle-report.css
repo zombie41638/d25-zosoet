@@ -1,0 +1,27 @@
+.br-panel{margin:12px 0;background:#141d19;color:#ece9dd;border:1px solid #435348;border-radius:8px;overflow:hidden;font:14px/1.55 system-ui,sans-serif;font-variant-numeric:tabular-nums;overflow-wrap:anywhere;text-align:left}
+.br-panel h2,.br-panel summary{margin:0;padding:12px 16px;font-weight:700;letter-spacing:.06em;color:#ebcf93;font-size:16px;background:linear-gradient(100deg,#24392e,#18251f)}
+.br-panel summary{cursor:pointer}
+.br-panel summary span{float:right;color:#bec9be;font-size:12px;line-height:25px}
+.br-panel p{margin:8px 14px 12px;font-size:12px;color:#b8c4b9}
+.br-panel table{width:100%;table-layout:fixed;border-collapse:collapse;font-size:14px}
+.br-panel th,.br-panel td{text-align:center;padding:7px 4px;border-top:1px solid #344439}
+.br-panel th:first-child{text-align:left;width:32%;padding-left:14px}
+.br-panel tbody th{font-weight:400;color:#c4d0c4}
+.br-panel tbody tr:nth-child(odd){background:#1a2721}
+.br-panel .br-best{color:#f1d095;font-weight:bold}
+.br-awards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,245px),1fr));gap:12px;padding:14px}
+.br-awards:empty{display:none}
+.br-awards strong{display:block;margin-bottom:5px}
+.br-awards span{display:block;font-size:12px;color:#c4d0c4;margin:5px 0}
+.br-awards b{display:inline-block;padding:1px 7px;border:1px solid #8b744d;background:#352e20;border-radius:4px;color:#f3d492;margin-right:7px;font-size:13px}
+.br-scroll{max-height:60vh;overflow:auto;overscroll-behavior:contain}
+.br-panel h4{margin:0;padding:7px 14px;background:#233029;color:#d0dfd0;font-size:13px}
+.br-hit,.br-note{padding:9px 14px;border-top:1px solid #324137}
+.br-note{color:#eaca8a}
+.br-hit{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.br-hit small{display:inline-block;color:#b8c4b9;margin-right:10px}
+.br-hit small:first-of-type{display:block}
+.br-hit b{display:block;white-space:nowrap;text-align:right;color:#f5a396}
+.br-hit .br-green{color:#90dfad}
+.br-hit .br-blue{color:#97ccf2}
+@media(max-width:520px){.br-panel,.br-panel table{font-size:13px}.br-panel th:first-child{padding-left:9px}.br-hit{padding:8px 10px}.br-panel summary{font-size:14px}}
