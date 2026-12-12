@@ -1096,7 +1096,7 @@ function applyRenActive(r,i,key,choice){
   log.push(`${name} 發動【${c4?REN_C4:REN_SLASH}】，消耗${cost}層月下青刀，對 ${r.seats[target].name} 施加〔${renMarkName(mark)}〕`);
   return log;
 }
-CHARS.xichn={n:'賈惜春',t:'鴻源家主',f:'bus',img:'xichun',sfx:'xichun',d25Bgm:'drunk',d:'【Limbus陣營】【余桓】有存活且可上場的後備時，受到非斬殺傷害後生命低於目前最大生命50%，本次生命固定為50%（向上取整），立即隨機換上後備，不耗換人次數，每場一次；連擊後續打到接替角色。【始動】3v3中，玩家參與戰鬥的回合結束時，後備惜春獲得1層待，上限5。登場消耗全部待，對目前對手發動一次min(待,3)點固定傷害單方面攻擊，不受威力增減影響；5層改攻擊全體敵人含後備，只剩一名敵人時沿用群攻翻倍。【切磋琢春】惜春靠自己達成條件或觀摩場上其他角色的出牌結果而成長。25絕技：【醉睡浪浪春】（對全體存活敵人含後備造成5點基礎傷害兩次，單敵每擊翻倍。每名敵方玩家永久失去1個暗牌槽，最低0）、【智 勇 仁】（四條成長路線各前進3階）。',
+CHARS.xichn={n:'賈惜春',t:'鴻源家主',f:'bus',img:'xichun',sfx:'xichun',d25Bgm:'drunk',d:'【Limbus陣營】【余桓】有存活且可上場的後備時，受到非斬殺傷害後生命低於目前最大生命50%，本次生命固定為50%（向上取整），立即隨機換上後備，不耗換人次數，每場一次；連擊後續打到接替角色。【始動】3v3中，玩家參與戰鬥的回合結束時，後備惜春獲得1層待，上限5。登場消耗全部待，對目前對手發動一次min(待,3)點固定傷害單方面攻擊，不受威力增減影響；5層改攻擊全體敵人含後備，只剩一名敵人時沿用群攻翻倍。【切磋琢春】惜春自己成功出牌可升2階。每場交鋒中，惜春在場上或後備都會觀摩其他角色符合條件的結果。25絕技：【醉睡浪浪春】（對全體存活敵人含後備造成5點基礎傷害兩次，單敵每擊翻倍。每名敵方玩家永久失去1個暗牌槽，最低0）、【智 勇 仁】（四條成長路線各前進3階）。',
   d25Skills:[
     {id:1,name:'醉睡浪浪春',type:'進攻型',desc:'對全體存活敵人（含後備）造成5點基礎傷害兩次，單敵每擊翻倍。每名敵方玩家永久失去1個暗牌槽，最低0。',instantFx:(r,i)=>{const next=resolve(r,{},null,null,null,{xichnUltimate:i}),result=next.instantResult;delete next.instantResult;Object.assign(r,next);return result;}},
     {id:2,name:'智 勇 仁',type:'輔助型',desc:'切磋琢春四條路線各前進3階；生命上限提升時同步增加目前生命差額',instantFx:(r,i)=>{const log=[];xichnAdvance(r,i,r.act?.[i]??-1,[3,3,3,3],log);syncEnvironmentTeam(r);return {log};}}
@@ -1113,42 +1113,29 @@ function learnXichn(r,events,log,blocked=[]){
   for(const m of environmentMembers(r)){
     const member=m.k<0?r.act?.[m.i]??-1:m.k;
     if(m.c!=='xichn'||m.st.sealT>0||blocked.includes(`${m.i}:${member}`))continue;
-    const quota=m.st.xichnGrowth||{},pending=m.st.xichnReserveProgress||[0,0,0,0];
+    const pending=m.st.xichnReserveProgress||[0,0,0,0];
     const stages=xichnStages(m.st);
-    const reserve=m.k>=0;
+    // 每場交鋒獨立計算，同一張牌的多次觸發在各路線只計一次。
+    const seen=new Set();
     for(const {route,seat,member:source,selfOnly} of events){
       if(stages[route]>=6)continue;
-      const ownPlay=!reserve&&seat===m.i&&source===member;
+      const ownPlay=m.k<0&&seat===m.i&&source===member;
       if(!ownPlay&&(selfOnly||source!==(r.act?.[seat]??-1)))continue;
-      const entry=quota[route]?.round===r.round?quota[route]:{round:r.round};
-      let gain;
-      if(ownPlay){
-        if(entry.self||entry.earned===2)continue;
-        entry.self=true;
-        gain=2;
-      }else{
-        const key=`${seat}:${source}`,seen=entry.seen||[];
-        // 後備的梅花維持每回合最多一次，其他觀摩進度按出牌角色計算。
-        if(seen.includes(key)||(reserve&&route===3&&(seen.length||entry.earned===1)))continue;
-        entry.seen=[...seen,key];
-        gain=route===3?1:0;
-        if(route!==3){
-          pending[route]=(pending[route]||0)+1;
-          if(pending[route]>=2){
-            pending[route]=0;
-            gain=1;
-          }
-        }
+      const key=`${route}:${seat}:${source}`;
+      if(seen.has(key))continue;
+      seen.add(key);
+      const gain=ownPlay?2:1;
+      if(!ownPlay&&route!==3){
+        pending[route]=(pending[route]||0)+1;
+        if(pending[route]<2)continue;
+        pending[route]=0;
       }
-      quota[route]=entry;
-      if(!gain)continue;
       const steps=[0,0,0,0];
       steps[route]=gain;
       xichnAdvance(r,m.i,m.k,steps,log);
       stages[route]=xichnStages(m.st)[route];
       if(stages[route]===6)pending[route]=0;
     }
-    m.st.xichnGrowth=quota;
     m.st.xichnReserveProgress=pending;
   }
 }
@@ -6573,7 +6560,7 @@ function beginRoundState(rm){if(valorantShopPending(rm)||mirrorPending(rm))retur
   return beginLucioTurn(beginFirefuTurn({...rm,...(team?{team}:{}),st,sLog:dhLog.length?[...(rm.sLog||[]),...dhLog]:rm.sLog,phase:'play',pair,spin,pend:[],deadline:!environmentTradePending(rm)&&rm.cfg.time?Date.now()+rm.cfg.time*1000:0}))}
 function advance(rm){if(wardenJudgmentArmed(rm))return markWardenFinalPlay({...rm,turn:0,phase:'play',deadline:rm.cfg.time?Date.now()+rm.cfg.time*1000:0});if(rm.cfg.warden)return beginRound({...rm,turn:0});if(rm.cfg.boss){let t=rm.turn===0?2:0;if(rm.hp[t]<=0)t=rm.hp[0]>0?0:2;return beginRound({...rm,turn:t})}let t=rm.turn;for(let k=1;k<=rm.seats.length;k++){const j=(rm.turn+k)%rm.seats.length;if(rm.hp[j]>0){t=j;break}}
   return beginRound({...rm,turn:t})}
-const newSt=()=>({teaPetals:0,teaClubCd:0,teaClubUsedRound:0,teaClubTickRound:0,teaInner:0,teaFragrance:0,nineTea:0,spiderEye:0,spiderPenitence:0,spiderEyeSpent:0,spiderPenitenceSpent:0,spiderGain:1,drunkSip:0,drunkWakeRound:0,artOn:0,art:null,sRound:0,sealT:0,burn:0,shin:0,musouShin:0,artCpHalf:0,fx:[],stun:0,wall:0,cpg:0,asura:0,revived:0,stack:0,rage:0,eye:6,heat:0,sw:0,grace:0,karma:0,noKarma:false,cmd:null,lm:0,mdec:0,wrap:0,rv:{},res:1,superRes:0,superResTimer:0,superResUsed:0,hellFire:0,feast:0,feastBoost:0,shield:0,shieldPersistent:0,shNew:false,san:0,bow:0,arrow:0,rarrow:0,fastBow:0,paralysis:0,divineAnnihilation:0,hu:0,mhu:0,leiInit:0,xinLei:0,leiHpLost:0,cl:0,shunxing:0,nixing:0,dihuiNext:null,afterimage:0,afterimageRampage:0,xinDihui:0,markedCards:[],markTarget:null,dihuiBuff:null,dihuiMarkedRound:0,trauma:0,traumaPending:0,deepTrauma:0,superDeepTrauma:0,superChase:0,shieldSuit:null,coffin:0,will:0,dullahan:0,endlessHunger:0,laDemande:0,resolve:0,asuraStrong:0,noble:0,laCastrationUsed:false,torchUses:0,sun:0,torchRound:0,expectation:0,notExpecting:0,timeUpTurns:0,xinTiangang:0,egoStanding:0,rupture:0,ziluStrong:0,ziluFast:0,ziluFastRound:0,askReadyRound:0,askLastRound:0,ishSet:null,ishExtra:null,ishExtraRound:0,dualColor:0,light:0,ishSlashPending:false,vergSword:0,vergEgo:0,vergEgoTurns:0,vergShieldStack:0,rufoTasks:{S:false,C:false,H:false,D:false},rufoQuest:null,rufoWolf:0,rufoReady:false,rufoSkillUses:0,rufoColor:0,rufoBlastPending:false,rufoBleed:0,fingerRevenge:{},xichnInit:0,xichnStages:[0,0,0,0],xichnGrowth:{},xichnWait:0,xichnWaitRound:0,xichnYuhuanUsed:0,xichnExitPending:0,xichnCanExit:false,kiraHeat:0,kiraCounters:0,kiraDadUses:0,lkdCounters:0,lkdHaircuts:0,lkdRedraws:0,lkdAssembled:0,sadTears:0,sadNext:0,sadCounters:0,sadPride:0,mirrorSearch:0,mirrorHp:0,bambooAny:0,bambooEgo:0,smoke:newSmoke(),smokeRound:0,smokeCrimson:0,smokeSeq:0,crimsonBreathRound:0,tktBars:5,tktUnit:0,gun:null,gunShield:0,isoSkills:newIsoSkills(),isoSeq:0,isoDual:0,isoDualRefresh:0,isoCut:0,isoAdapt:0});
+const newSt=()=>({teaPetals:0,teaClubCd:0,teaClubUsedRound:0,teaClubTickRound:0,teaInner:0,teaFragrance:0,nineTea:0,spiderEye:0,spiderPenitence:0,spiderEyeSpent:0,spiderPenitenceSpent:0,spiderGain:1,drunkSip:0,drunkWakeRound:0,artOn:0,art:null,sRound:0,sealT:0,burn:0,shin:0,musouShin:0,artCpHalf:0,fx:[],stun:0,wall:0,cpg:0,asura:0,revived:0,stack:0,rage:0,eye:6,heat:0,sw:0,grace:0,karma:0,noKarma:false,cmd:null,lm:0,mdec:0,wrap:0,rv:{},res:1,superRes:0,superResTimer:0,superResUsed:0,hellFire:0,feast:0,feastBoost:0,shield:0,shieldPersistent:0,shNew:false,san:0,bow:0,arrow:0,rarrow:0,fastBow:0,paralysis:0,divineAnnihilation:0,hu:0,mhu:0,leiInit:0,xinLei:0,leiHpLost:0,cl:0,shunxing:0,nixing:0,dihuiNext:null,afterimage:0,afterimageRampage:0,xinDihui:0,markedCards:[],markTarget:null,dihuiBuff:null,dihuiMarkedRound:0,trauma:0,traumaPending:0,deepTrauma:0,superDeepTrauma:0,superChase:0,shieldSuit:null,coffin:0,will:0,dullahan:0,endlessHunger:0,laDemande:0,resolve:0,asuraStrong:0,noble:0,laCastrationUsed:false,torchUses:0,sun:0,torchRound:0,expectation:0,notExpecting:0,timeUpTurns:0,xinTiangang:0,egoStanding:0,rupture:0,ziluStrong:0,ziluFast:0,ziluFastRound:0,askReadyRound:0,askLastRound:0,ishSet:null,ishExtra:null,ishExtraRound:0,dualColor:0,light:0,ishSlashPending:false,vergSword:0,vergEgo:0,vergEgoTurns:0,vergShieldStack:0,rufoTasks:{S:false,C:false,H:false,D:false},rufoQuest:null,rufoWolf:0,rufoReady:false,rufoSkillUses:0,rufoColor:0,rufoBlastPending:false,rufoBleed:0,fingerRevenge:{},xichnInit:0,xichnStages:[0,0,0,0],xichnWait:0,xichnWaitRound:0,xichnYuhuanUsed:0,xichnExitPending:0,xichnCanExit:false,kiraHeat:0,kiraCounters:0,kiraDadUses:0,lkdCounters:0,lkdHaircuts:0,lkdRedraws:0,lkdAssembled:0,sadTears:0,sadNext:0,sadCounters:0,sadPride:0,mirrorSearch:0,mirrorHp:0,bambooAny:0,bambooEgo:0,smoke:newSmoke(),smokeRound:0,smokeCrimson:0,smokeSeq:0,crimsonBreathRound:0,tktBars:5,tktUnit:0,gun:null,gunShield:0,isoSkills:newIsoSkills(),isoSeq:0,isoDual:0,isoDualRefresh:0,isoCut:0,isoAdapt:0});
 function shuffledSeats(seats){const order=seats.map((_,i)=>i);for(let i=order.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[order[i],order[j]]=[order[j],order[i]]}return order}
 function startNormalPick(rm,bans=[]){return{...rm,status:'pick',bans:bans.filter(Boolean),selection:{order:shuffledSeats(rm.seats),step:0,picks:rm.seats.map(()=>null)}}}
 function finishBan(rm){return rm.cfg.v3?startDraft(rm,rm.ban.picks):startNormalPick(rm,rm.ban.picks)}
