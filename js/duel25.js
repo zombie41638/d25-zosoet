@@ -410,6 +410,10 @@ function fatherFeastHeal(r,i){
     if(used<=0||potential<=0)continue;
     available=tidyHp(Math.max(0,available*(1-used/potential)));
     setEnvironmentHp(r,m,after);
+    if(m.c==='san'&&gained>0){
+      const feast=m.st.feastBoost?Math.round(gained*1.5):gained;
+      m.st.feast=tidyHp((m.st.feast||0)+feast);
+    }
     addHealingFx(healing,r,m.i,gained,m.k,i);
     if(gained>0)log.push(`${name} 回復 ${gained} 點生命。`);
   }
@@ -5089,17 +5093,17 @@ const BGM_PRIORITY={'assets/audio/bgm/battle/silverwill.mp3':1,'assets/audio/bgm
 const BGM_FAILED=new Set();
 const bgmPri=u=>BGM_PRIORITY[u]??(u&&u.includes('ex.mp3')?2:3);
 function bgmTrack(){if(!room||!['playing','wardenShift','wardenJudgment','wardenContinue','wardenEnding'].includes(room.status)||!room.chars||!room.st)return null;if(room.cfg.warden){if(wardenJudgmentPending()&&wardenJudgmentStep(d25Now()-room.wardenJudgment.startedAt)==='speech')return null;return WARDEN_STAGES[wardenVisualStage(room)].bgm}let t=BATTLE_BGM.includes(room.battleBgm)?room.battleBgm:BATTLE_BGM[0],p=3;const offer=(u,n)=>{if(n<=p){t=u;p=n}};
-  if(room.chars.some((c,i)=>c==='father'&&room.hp[i]>0))offer(FATHER_BATTLE_BGM,2);
   room.chars.forEach((c,i)=>{if(c!=='leo'&&c!=='leoc')return;const lm=c==='leo'?null:(room.team&&room.team[i]&&room.team[i].find(m=>m.c==='leo')),
     rev=c==='leo'?room.st[i].revived:!!(lm&&lm.st&&lm.st.revived);if(rev)offer('assets/audio/bgm/battle/silverwill.mp3',1);else offer('assets/audio/bgm/battle/enforcer.mp3',2)});
   if(room.team){const v=room.team.flat().find(m=>m.c==='verg');if(v)offer(v.st&&v.st.vergEgo?'assets/audio/bgm/battle/verg2.mp3':'assets/audio/bgm/battle/verg.mp3',v.st&&v.st.vergEgo?1:2)}
   if(room.chars&&room.st){const i=room.chars.findIndex(c=>c==='verg');if(i>=0)offer(room.st[i].vergEgo?'assets/audio/bgm/battle/verg2.mp3':'assets/audio/bgm/battle/verg.mp3',room.st[i].vergEgo?1:2)}
   if(room.team&&room.team.some(team=>team.some(m=>m.c==='sinclair'&&m.st&&m.st.noble)))offer('assets/audio/bgm/battle/red_god.mp3',2);
+  if(room.d25?.some(d=>d.used&&d.aura?.char==='father'))offer(FATHER_BATTLE_BGM,2);
   if(room.team&&room.team.some(team=>team.some(m=>m.c==='jia_qiu')&&team.some(m=>m.c==='zilu'&&m.dead)))offer('assets/audio/bgm/battle/jia_qiu.mp3',1);return t}
 function crisisBgmEvent(){
   if(room?.cfg.warden)return null;
   const crisisSeat=Number.isInteger(room?.env?.frenzyBgmSeat)?room.env.frenzyBgmSeat:(room?.d25||[]).findIndex(d=>d.used&&d.aura?.crisis);
-  if(['playing','over'].includes(room?.status)&&crisisSeat>=0){const aura=room.d25?.[crisisSeat]?.aura,track=D25_BGM[aura?.char];if(track)return{...track,crisis:true,key:`${code}:${room.roundBase||1}:${crisisSeat}:crisis:${aura.start}`}}return null;
+  if(['playing','over'].includes(room?.status)&&crisisSeat>=0){const aura=room.d25?.[crisisSeat]?.aura,track=D25_BGM[aura?.char];if(aura?.char==='father'&&track?.src===bgmTrack())return null;if(track)return{...track,crisis:true,key:`${code}:${room.roundBase||1}:${crisisSeat}:crisis:${aura.start}`}}return null;
 }
 function d25BgmEvent(){
   if(room?.cfg.warden)return null;
@@ -5107,7 +5111,9 @@ function d25BgmEvent(){
   if(!room||isoPending()||valorantShopPending()||mirrorPending()||envSilent(room)||room.status!=='playing'||d25DrawPending())return null;
   const seat=room.d25Banner&&room.d25Banner.round===room.round?room.d25Banner.seat:(room.d25||[]).findIndex(d=>d&&d.ready&&!d.used);
   if(seat<0)return null;
-  const track=D25_BGM[room.chars&&room.chars[seat]];
+  const char=room.chars?.[seat];
+  if(char==='father')return null;
+  const track=D25_BGM[char];
   return track&&track.src!==bgmTrack()?{...track,key:`${code}:${room.roundBase||1}:${seat}`}:null;
 }
 function clearBattleBgm(){
@@ -5855,7 +5861,7 @@ function d25SkillUI(s){
 function clock25UI(seat){
   if (!room || seat === undefined || seat < 0 || !room.seats[seat]) return '';
   const d = d25Of(seat);
-  const val = d.val || 0;
+  const val = wholeD25Points(d.val);
   const pct = Math.min(100, Math.max(0, (val / 25) * 100));
   const isBust = !!d.bust;
   const isReady = !!d.ready;
@@ -5864,7 +5870,7 @@ function clock25UI(seat){
 
   let stateClass = '';
   let statusText = '';
-  let tip = `二十五之刻：${val} / 25 點。\n♠攻擊命中、♣斷補成功、♦反擊成功時增加卡牌原始點數；♥以實際回復自身的生命量累積。\n剛好 25 點達成完美決鬥，超過則爆牌崩壞！`;
+  let tip = `二十五之刻：${val} / 25 點。\n♠攻擊命中、♣斷補成功、♦反擊成功時增加卡牌原始點數；♥以實際回復自身的生命量累積，小數無條件捨去。\n剛好 25 點達成完美決鬥，超過則爆牌崩壞！`;
 
   if (isBust) {
     stateClass = 'bust';
@@ -6225,6 +6231,7 @@ const envEvent=(r,id)=>environmentEvents(r).find(e=>e.id===id);
 const envActive=(r,id)=>!!envEvent(r,id);
 // 血條以開場生命上限五等分；最大生命降低不會重新分段、憑空補回血條。
 const tidyHp=n=>Math.round(n*1e6)/1e6;
+const wholeD25Points=n=>Math.floor(tidyHp(n||0));
 // 傷害與新獲得的護盾最後才取整；正值最低1，免疫、抵擋及零值保持0。
 function damageAmount(n){return Number.isFinite(n)&&n>0?Math.max(1,Math.floor(n+1e-9)):0}
 function normalizeShield(s){s.shield=Math.max(0,Math.floor((s.shield||0)+1e-9));s.shieldPersistent=Math.min(s.shield,Math.max(0,Math.floor((s.shieldPersistent||0)+1e-9)));if(s.renShield)s.renShield=Math.min(s.renShield,s.shieldPersistent);return s}
@@ -6396,7 +6403,7 @@ function acceptEnvironmentTrade(cn,req){
   if(T.kind){if(trade.seats.every(j=>trade.choices[j]!==undefined)){settleEnvironmentChoice(r,trade);beginNextEnvironmentChoice(r)}save(r);return true}
   if(trade.seats.every(j=>trade.choices[j]!==undefined)){
     const log=[],damage=[],before=environmentFxSnapshot(r),clockBefore=r.d25.map(d=>d.val);trade.settled=true;
-    trade.seats.forEach(j=>{const n=trade.choices[j],d=r.d25[j];if(n>0){environmentLoseLife(r,j,n,log,damage);if(!d.used){d.val+=n;d.ready=false;if(d.val>25)d.bust=true}}log.push(`🩸【命運交易】${r.seats[j].name} ${n?'消耗'+n+'點生命，二十五之刻'+(d.bust?'崩壞（'+d.val+'點）':d.val+'點'):'選擇不交易'}`)});
+    trade.seats.forEach(j=>{const n=trade.choices[j],d=r.d25[j];if(n>0){environmentLoseLife(r,j,n,log,damage);if(!d.used){d.val=wholeD25Points(d.val)+n;d.ready=false;if(d.val>25)d.bust=true}}log.push(`🩸【命運交易】${r.seats[j].name} ${n?'消耗'+n+'點生命，二十五之刻'+(d.bust?'崩壞（'+d.val+'點）':d.val+'點'):'選擇不交易'}`)});
     syncEnvironmentTeam(r);settleInstantBattle(r,log);
     queueEnvironmentFx(r,'trade','impact',before,trade.seats.filter(j=>trade.choices[j]>0).map(seat=>({seat,delta:r.d25[seat].val-clockBefore[seat]})));
     if(trade.banner){const D=trade.banner.draw;if(D&&!D.settled&&(!D.phase||D.phase!=='spin')){r.d25Claimed=false;resetEnvironmentD25Banner(r)}else{r.d25Banner={...trade.banner,round:r.round};if(D&&!D.settled){const now=Date.now();r.d25Banner.draw={...D,startedAt:now,endsAt:now+3600}}}}
@@ -6454,7 +6461,7 @@ function applyEnvironmentEvent(rm,id,extra=false,source=null){if(rm.cfg.warden)r
   if(id==='quake')environmentMembers(r).forEach(m=>{m.st.shield=(m.st.shield||0)+3;m.st.shieldPersistent=(m.st.shieldPersistent||0)+3});
   if(id==='supply')r.seats.forEach((_,i)=>{if(r.hp[i]>0)r.env.supply[i]++});
   if(id==='chaos'){
-    const used=r.d25.some(d=>d.used);r.d25.forEach((d,i)=>{if(r.hp[i]<=0||d.used)return;const delta=(Math.random()<.5?-1:1)*(1+Math.floor(Math.random()*10));d.val=Math.max(0,d.val+delta);d.ready=false;if(d.val>25)d.bust=true;log.push(`${r.seats[i].name} 二十五之刻${delta>0?'+':''}${delta}，目前${d.val}點${d.bust?'（崩壞）':''}`)});
+    const used=r.d25.some(d=>d.used);r.d25.forEach((d,i)=>{if(r.hp[i]<=0||d.used)return;const delta=(Math.random()<.5?-1:1)*(1+Math.floor(Math.random()*10));d.val=Math.max(0,wholeD25Points(d.val)+delta);d.ready=false;if(d.val>25)d.bust=true;log.push(`${r.seats[i].name} 二十五之刻${delta>0?'+':''}${delta}，目前${d.val}點${d.bust?'（崩壞）':''}`)});
     if(!used){r.d25Claimed=false;r.d25Banner=null;r.env.deferredD25=null;claimEnvironmentD25(r,r.seats.map((_,i)=>i))}
   }
   if(id==='duel'&&!r.d25.some(d=>d.used)){
@@ -6818,6 +6825,8 @@ function resolveBattle(rm0,mv,gs,sk,swaps,extra){if(wardenEndingPending(rm0))ret
   const cblk={},mx=i=>characterMaxHp(rm0,i,rm0.chars[i],st[i]),hd=a=>0;
   const recordHeal=(seat,amount,source=seat,kind='heal',arr=hp)=>{amount=tidyHp(amount);addHealingFx(healing,rm0,seat,amount,undefined,source,kind,damage.length-1);shareEnvironmentHealing(rm0,seat,amount,log,healing,arr,st,lock)};
   const d25Success={},d25HeartGain={},d25List=JSON.parse(JSON.stringify(rm.d25||rm.seats.map(()=>({val:0,bust:false,ready:false,used:false}))));
+  d25List.forEach(d=>{d.val=wholeD25Points(d.val)});
+  const fatherCounterDamage={};
   const recordHeartHeal=(seat,amount,source=seat)=>{amount=tidyHp(amount);recordHeal(seat,amount,source);
     if(amount>0&&!combat.some(e=>e.effectKey===CombatEffects.actionKey(rm.chars[source]||'plain','heal')&&e.source===source&&e.seat===seat)){
       recordCombatEffect(rm,combat,source,seat,'heal');
@@ -6859,8 +6868,8 @@ function resolveBattle(rm0,mv,gs,sk,swaps,extra){if(wardenEndingPending(rm0))ret
     rm.chars.forEach((c,i)=>{
       if(c!=='father')return;
       if(cntd[i])st[i].fatherCounterRound=rm.round+1;
-      const dealt=combat.filter(e=>e.source===i&&e.seat!==i&&enemies(i).includes(e.seat)&&!e.candle&&e.amount>0&&e.attackKind!=='spectatorGuess')
-        .reduce((n,e)=>n+e.amount,0);
+      const dealt=combat.filter(e=>e.source===i&&e.sourceMember===(rm.team?rm.act[i]:-1)&&enemies(i).includes(e.seat)&&!e.candle&&e.amount>0&&e.attackKind!=='spectatorGuess'&&e.attackKind!=='counter')
+        .reduce((n,e)=>n+e.amount,fatherCounterDamage[i]||0);
       if(!(dealt>0))return;
       const before=hp[i],cost=tidyHp(dealt*.5);
       let paid=cost;
@@ -7844,6 +7853,7 @@ const fxStart=damage.length,combatStart=combat.length,n=nut[t];const finish=()=>
     act.forEach(a=>{const growthStart=combat.length,tg=extra?.wardenCandleTargets?.[a.i]?{...P[a.o],s:'N'}:P[a.o],rk=rm.chars[a.i]==='rean'&&artNow[a.i]==='roku'&&'SC'.includes(a.s),lk=!!(leiU[a.i]&&leiU[a.i].quick)&&a.s==='S',lh=lk&&(rm.cfg.boss&&a.i===1||enemyGroup(a.i)),lfm=lk?(lh?.6:1.2):undefined;
       const reflect=()=>{if(!rk)addCounterGuard(combat,rm0,a.i,a.o,a.s);const count=gunCount(tg),start=combat.length;let total=0;
         for(let hit=0;hit<count&&(hit===0||d[a.i]>0);hit++){const gun=valorantGun(rm.chars[tg.i],st[tg.i]),base=(isA(tg)?mx(tg.i)-hp[tg.i]:gunRank(tg)),v=dm(tg.i,base*(gun===VALORANT_GUNS.judge?2:1)),dealt=cardAttack(tg.i,'counter',()=>take(d,a.i,v,tg.i,undefined,'counter'));total+=dealt;if(dealt>0){hits.push(a.o);if(rm.chars[a.o]==='rufo')rufoTaskEvents[a.o].D=true}if(rm.chars[tg.i]==='san')ls({i:tg.i,s:'D'},v,d);if(count>1)guard0(d)}
+        if(rm.chars[tg.i]==='father')fatherCounterDamage[tg.i]=(fatherCounterDamage[tg.i]||0)+total;
         got[a.i]=a.o;refl[a.i]=1;cntd[a.o]=1;effd[a.o]=1;d25Success[a.o]=true;if(rm.chars[tg.i]==='mat'){wrapUp[tg.i]=1;addMatScene('matCounter',tg.i,a.i,start)}log.push(`${nm(a.o)} 的方塊${rk?'無法擋下六連疾風，但仍':'免疫攻擊並'}反擊 ${nm(a.i)} ${total} 點${count>1?'（'+count+'次效果分開結算）':''}${isA(tg)?'（♦A：損失的生命量）':''}`);if(a.bambooSkin)bambooSlash(a,d)};
       if(a.fatherPenance){
         st[a.i].fatherPenanceUsed=true;
@@ -7920,7 +7930,7 @@ const fxStart=damage.length,combatStart=combat.length,n=nut[t];const finish=()=>
     if(s0.sadTears===3&&!s0.sadPride){s0.sadTears=0;s0.sadNext=1;log.push(`${nm(i)} 消耗全部淚鋒，恢復虛弱1、移除淚鋒強壯；下一張牌點數+6，命中使敵方理智-20或追加3點固定傷害`)}
   });
   rm.pair.forEach(i=>{const card=mv[i];if(rm.chars[i]!=='moses'||!card)return;const color='SC'.includes(card[0])?'red':card[0]==='D'?'purple':card[0]==='H'?'white':null;if(color)addMosesSmoke(st[i],color,+submittedMv[i].slice(1),log,nm(i),'基本點數'+submittedMv[i].slice(1))});
-  if(!rm.cfg.warden&&!extra?.noD25)rm.pair.forEach(i=>{if(hp[i]<=0||!mv[i])return;const d=d25List[i];if(d.bust||d.ready||d.used)return;const earned=mv[i][0]==='H'?(d25HeartGain[i]||0):d25Success[i]?+mv[i].slice(1):0,gain=trainingScoreGain(rm,i,d.val,earned);if(gain>0){d.val=tidyHp(d.val+gain);if(d.val===25){if(!d25Claimed){d25Candidates.push(i);log.push(`🌟【二十五之刻】${nm(i)} 累積 +${gain} 點，剛好集滿25點！`)}else log.push(`⏳【二十五之刻】${nm(i)} 累積 +${gain} 點（達到25點，但全場已有一位達成完美決鬥）`)}else if(d.val>25){d.bust=true;log.push(`💥【二十五之刻】${nm(i)} 累積 +${gain} 點，達到 ${d.val} 點（超過25點），爆牌崩壞！`)}else log.push(`⏳【二十五之刻】${nm(i)} 累積 +${gain} 點（目前 ${d.val} / 25 點）`)}});
+  if(!rm.cfg.warden&&!extra?.noD25)rm.pair.forEach(i=>{if(hp[i]<=0||!mv[i])return;const d=d25List[i];if(d.bust||d.ready||d.used)return;const earned=mv[i][0]==='H'?wholeD25Points(d25HeartGain[i]):d25Success[i]?+mv[i].slice(1):0,gain=trainingScoreGain(rm,i,d.val,earned);if(gain>0){d.val+=gain;if(d.val===25){if(!d25Claimed){d25Candidates.push(i);log.push(`🌟【二十五之刻】${nm(i)} 累積 +${gain} 點，剛好集滿25點！`)}else log.push(`⏳【二十五之刻】${nm(i)} 累積 +${gain} 點（達到25點，但全場已有一位達成完美決鬥）`)}else if(d.val>25){d.bust=true;log.push(`💥【二十五之刻】${nm(i)} 累積 +${gain} 點，達到 ${d.val} 點（超過25點），爆牌崩壞！`)}else log.push(`⏳【二十五之刻】${nm(i)} 累積 +${gain} 點（目前 ${d.val} / 25 點）`)}});
   rm.pair.forEach(i=>{if(!mv[i])return;if(rm.chars[i]==='sad'||extra?.forcedCards?.[i]&&st[i].noD&&mv[i][0]==='D'){st[i].noD=0;st[i].dDefFail=0;return}const suit=mv[i][0];if(suit==='D'){if(cntd[i]){st[i].dDefFail=0;}else{st[i].dDefFail=(st[i].dDefFail||0)+1;if(st[i].dDefFail>=2){st[i].noD=1;st[i].dDefFail=0;log.push(`🛡️【連續防守懲罰】${nm(i)} 連續兩回合出方塊且未反擊成功，第三回合無法出方塊牌！`);}else{log.push(`🛡️【防守警告】${nm(i)} 出方塊未反擊成功（連續 1 回合；若連續 2 回合未反擊成功，下回合將無法出方塊）`);}}}else{st[i].dDefFail=0;if(st[i].noD)st[i].noD=0;}});
   rm.pair.forEach(i=>{if(rm.chars[i]!=='rufo'||rufoUsed[i]||st[i].rufoReady)return;const task=st[i].rufoTasks||(st[i].rufoTasks={S:false,C:false,H:false,D:false}),quest=st[i].rufoQuest;
     if(quest){if(!rufoTaskEvents[i][quest])return;st[i].rufoReady=true;st[i].rufoQuest=null;st[i].rufoTasks={S:false,C:false,H:false,D:false};log.push(`${nm(i)} 完成追加任務【${rufoTaskSuit[quest]}】，重新解鎖【爆裂呈現】`);return}
