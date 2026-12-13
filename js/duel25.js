@@ -2445,18 +2445,21 @@ function showXichnGrowth(i){
   panel.showModal();
   syncXichnGrowthDialog();
 }
-function reserveStatusContent(i,k){
+function reserveStatusContent(i,k,guideOpen=false){
   const m=room?.team?.[i]?.[k];
   if(!m||room.act[i]===k)return '';
   const name=esc(CHARS[m.c].n),hp=`${Math.max(0,m.hp)} / ${characterMaxHp(room,i,m.c,m.st)}`;
   const pending=pendSw(i)?.to===k&&canCancel(i);
   const swap=(pending||canSw(i,k))?`<button type="button" onclick="this.closest('dialog').close();clickSw(${i},${k})">${pending?'取消換人':'換上此角色'}</button>`:'';
-  return `<header><strong id="reserve-status-title">${name}</strong><span>${m.dead?'已倒下':'生命 '+hp}</span>${sanityBadgeUI(i,m)}</header>${combatStatusUI(i,m)}<footer>${swap}<button type="button" onclick="this.closest('dialog').close()">關閉</button></footer>`;
+  const skills=skillGuideOpponents(room,rd()).includes(i)
+    ?`<details class="reserve-skill-guide"${guideOpen?' open':''}><summary>角色技能</summary><div class="battle-guide-content">${characterTitleUI(CHARS[m.c])}${battleCharacterGuideContent(m.c)}</div></details>`
+    :'';
+  return `<header><strong id="reserve-status-title">${name}</strong><span>${m.dead?'已倒下':'生命 '+hp}</span>${sanityBadgeUI(i,m)}</header>${combatStatusUI(i,m)}${skills}<footer>${swap}<button type="button" onclick="this.closest('dialog').close()">關閉</button></footer>`;
 }
 function syncReserveStatus(){
   const panel=document.getElementById('reserve-status-panel');
   if(!panel)return;
-  const content=code===panel.dataset.room&&String(room?.roundBase)===panel.dataset.roundBase?reserveStatusContent(+panel.dataset.seat,+panel.dataset.member):'';
+  const content=code===panel.dataset.room&&String(room?.roundBase)===panel.dataset.roundBase?reserveStatusContent(+panel.dataset.seat,+panel.dataset.member,!!panel.querySelector('.reserve-skill-guide[open]')):'';
   if(!content)panel.close();
   else if(content!==panel.reserveStatusContent){panel.reserveStatusContent=content;panel.innerHTML=content}
 }
@@ -9052,19 +9055,33 @@ function battleGuideList(title,entries,profile,tone){
     `<li><strong>${ultimate?formatBattleSkillNumbers(name):formatCharacterRule(name,profile,esc)}</strong>${!ultimate&&profile.id==='xichn'&&name==='切磋琢春'?'<div class="battle-guide-skill-text">'+characterSkillDescription(profile,name,description,esc)+'</div>':'<p>'+formatCharacterRule(description,profile,esc)+'</p>'}</li>`).join('')}</ul>`;
   return `<section class="battle-guide-group${panelClass}"${toneAttr}><h3${headingClass}>${characterRuleTitle(title,tone)}</h3>${guideBody}</section>`;
 }
-function battleCharacterGuideUI(characterId,openGuides){
+function battleCharacterGuideContent(characterId){
   const character=CHARS[characterId];
   if(!character)return '';
-  const faction=FAC[character.f],rules=character.f==='bus'?limbusSanityGuideUI(esc):FACD[character.f];
-  const factionGuide='faction:'+character.f,characterGuide='character:'+characterId;
+  const faction=FAC[character.f];
   const profile=battleCharacterProfiles.get(characterId);
   const fallbackPrefix=`【${faction}陣營】`;
-  const content=profile
+  return profile
     ?`<p class="battle-guide-lead">${formatBattleSkillNumbers(profile.summary)}</p>${battleGuideList('技能',profile.skills,profile)}${battleGuideList('專有名詞',profile.terms,profile,'term')}${battleGuideList('25絕技',profile.ultimates,profile,'ultimate')}`
     :`<p class="battle-guide-lead">${battleEffectText(character.d.startsWith(fallbackPrefix)?character.d.slice(fallbackPrefix.length).trimStart():character.d,formatBattleSkillNumbers)}</p>`;
+}
+function battleCharacterGuideUI(characterId,openGuides,opponent=null){
+  const character=CHARS[characterId];
+  if(!character)return '';
+  const content=battleCharacterGuideContent(characterId);
+  if(opponent!==null){
+    const key='opponent:'+opponent;
+    return `<details class="box" data-battle-guide="${key}"${openGuides.has(key)?' open':''}><summary>對手角色：${esc(character.n)}</summary><div class="battle-guide-content">${characterTitleUI(character)}${content}</div></details>`;
+  }
+  const faction=FAC[character.f],rules=character.f==='bus'?limbusSanityGuideUI(esc):FACD[character.f];
+  const factionGuide='faction:'+character.f,characterGuide='character:'+characterId;
   const factionPanel=rules?`<details class="box" data-battle-guide="${esc(factionGuide)}"${openGuides.has(factionGuide)?' open':''}><summary>陣營：${esc(faction)}</summary><div class="mut">${rules}</div></details>`:'';
   const characterPanel=`<details class="box" data-battle-guide="${esc(characterGuide)}"${openGuides.has(characterGuide)?' open':''}><summary>我的角色：${esc(character.n)}</summary><div class="battle-guide-content">${content}</div></details>`;
   return factionPanel+characterPanel;
+}
+function skillGuideOpponents(r,seat){
+  if(seat<0||r.cfg.tutorial||r.cfg.training||r.cfg.effectPreview)return [];
+  return environmentEnemies(r,seat).filter(i=>r.chars[i]&&!wardenAllies(r,seat,i));
 }
 function renderBattleApp(app,html){
   // 保留每個戰鬥位置的圖片節點，換牌時沿用已解碼的立繪與目前影格。
@@ -9215,9 +9232,12 @@ function render(){syncGameToolbarActions();document.body?.classList.toggle('trai
   if(!cfg.warden)h+=cfg.n===3?`<div class="box players-summary"><b>全場玩家狀態</b>${pls}</div>`:`<div class="players-summary players-summary-hidden">${pls}</div>`;
   if(room.last&&!cfg.warden&&!cfg.training&&!cfg.tutorial){const L=room.last;
     h+=`<details class="box"><summary>第 ${shownRound(L.round)} 回合詳細結果</summary><div class="log">${L.plays.map(p=>`<div>${esc(names[p.i])} 出了 ${roundResultCard(p)}</div>`).join('')}<hr style="border:0;border-top:1px solid var(--line)">${L.log.map(x=>`<div>${battleEffectText(x)}</div>`).join('')}</div></details>`}
-  if(!cfg.warden&&!trainingRoom()&&s>=0&&room.chars[s]){
+  if(!trainingRoom()&&s>=0){
     const openGuides=new Set(Array.from(A.querySelectorAll('details[data-battle-guide][open]'),panel=>panel.dataset.battleGuide));
-    h+=battleCharacterGuideUI(room.chars[s],openGuides);
+    if(!cfg.warden&&room.chars[s])h+=battleCharacterGuideUI(room.chars[s],openGuides);
+    for(const opponent of skillGuideOpponents(room,s)){
+      h+=battleCharacterGuideUI(room.chars[opponent],openGuides,opponent);
+    }
   }
   const handKey=JSON.stringify([code,room.roundBase,room.round,s,room.act?.[s]]),
     previousHand=A.querySelector('.hand-workspace .hand'),
