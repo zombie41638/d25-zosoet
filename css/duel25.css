@@ -798,6 +798,8 @@ details.box > summary + div { padding: 0 21px 21px; }
 .character-browse button,.character-browse select{min-height:32px;padding:5px 9px;font-size:12px}
 .character-browse button[aria-pressed="true"]{background:#33483b;border-color:#9cb196;color:#f2e8cf}
 .character-browse select{min-width:0;max-width:100%}
+.character-browse-group+.character-browse-group{margin-top:16px}
+.character-browse-group>h3{margin:0 0 8px;padding-top:8px;border-top:1px solid var(--line);color:var(--acc);font-size:14px}
 .character-difficulty-guide{margin:0 0 9px;color:var(--mut);font-size:12px}
 .character-difficulty-guide summary{cursor:pointer;width:fit-content}
 .character-difficulty-guide p{margin:5px 0;max-width:66ch;line-height:1.5}

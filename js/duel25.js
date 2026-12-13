@@ -1668,44 +1668,44 @@ function changeCharacterBrowse(mode,term=characterBrowseTerm){
     :document.querySelector(`[data-character-browse="${mode}"]`);
   control?.focus({preventScroll:true});
 }
-function characterSelectionTerms(ids){
-  const common=[...RULE_TERMS,...RULE_MATCHUPS].map(([name])=>name);
-  const matches=new Map();
+const CHARACTER_PREFIX_GROUPS=[
+  '蜘蛛巢','句點事務所','拉•曼卻領','東部十劍','扭曲','拇指','食指','中指','環指','小指'
+];
+function characterSelectionGroups(ids){
+  const groups=new Map();
   for(const id of ids){
-    const profile=battleCharacterProfiles.get(id);
-    if(!profile)continue;
-    const entries=[...profile.skills,...profile.terms,...profile.ultimates];
-    const description=[profile.summary,...entries.flat(),CHARS[id].d].join(' ');
-    const terms=new Set([
-      ...entries.map(([name])=>name),
-      ...common.filter(name=>description.includes(name)||name==='群體'&&/全體|所有敵方/.test(description))
-    ]);
-    for(const term of terms){
-      if(!matches.has(term))matches.set(term,[]);
-      matches.get(term).push(id);
-    }
+    const titles=(CHARS[id].t||'').split('・').map(title=>title.trim().replace(/^前/,'').replaceAll('却','卻'));
+    const group=CHARACTER_PREFIX_GROUPS.find(prefix=>titles.some(title=>title.startsWith(prefix)))||titles[0]||'';
+    if(!groups.has(group))groups.set(group,[]);
+    groups.get(group).push(id);
   }
-  return matches;
+  const related=[...groups].filter(([group,ids])=>group&&(ids.length>1||CHARACTER_PREFIX_GROUPS.includes(group)));
+  related.sort(([a,left],[b,right])=>right.length-left.length||a.localeCompare(b,'zh-Hant'));
+  const grouped=new Set(related.flatMap(([,ids])=>ids));
+  const other=ids.filter(id=>!grouped.has(id));
+  if(other.length)related.push(['其他角色',other]);
+  return related;
 }
 function characterSelectionUI(ids,renderCard){
   const sorted=sortCharacterChoices(ids),byTerm=characterBrowseMode==='term';
   const modeButton=(mode,label)=>`<button type="button" data-character-browse="${mode}" aria-pressed="${String(characterBrowseMode===mode)}" onclick="changeCharacterBrowse('${mode}')">${label}</button>`;
-  let termControl='',visible=sorted;
+  const grid=cards=>`<div class="draft-grid">${cards.map(renderCard).join('')}</div>`;
+  let termControl='',roster;
   if(byTerm){
-    const terms=characterSelectionTerms(sorted);
-    const selected=terms.has(characterBrowseTerm)?characterBrowseTerm:'';
-    if(selected)visible=terms.get(selected);
-    const options=[...terms].sort(([a,idsA],[b,idsB])=>idsB.length-idsA.length||a.localeCompare(b,'zh-Hant'));
-    termControl=`<label for="characterBrowseTerm">相關詞條</label><select id="characterBrowseTerm" onchange="changeCharacterBrowse('term',this.value)">
-      <option value="">全部詞條</option>${options.map(([term,ids])=>`<option value="${esc(term)}" ${term===selected?'selected':''}>${esc(term)}（${ids.length}）</option>`).join('')}
+    const groups=characterSelectionGroups(sorted);
+    const selected=groups.some(([group])=>group===characterBrowseTerm)?characterBrowseTerm:'';
+    termControl=`<label for="characterBrowseTerm">前綴分組</label><select id="characterBrowseTerm" onchange="changeCharacterBrowse('term',this.value)">
+      <option value="">全部前綴</option>${groups.map(([group,ids])=>`<option value="${esc(group)}" ${group===selected?'selected':''}>${esc(group)}（${ids.length}）</option>`).join('')}
     </select>`;
+    roster=groups.filter(([group])=>!selected||group===selected).map(([group,ids])=>
+      `<section class="character-browse-group" aria-label="${esc(group)}"><h3>${esc(group)}</h3>${grid(ids)}</section>`).join('');
+  }else{
+    roster=characterDifficultyGuide()+grid(sorted);
   }
   return `<div class="character-browse">
     <div class="character-browse-modes" role="group" aria-label="角色瀏覽方式">${modeButton('difficulty','按難度')}${modeButton('term','按相關詞條')}</div>
     ${termControl}
-  </div>
-  ${byTerm?'':characterDifficultyGuide()}
-  <div class="draft-grid">${visible.map(renderCard).join('')}</div>`;
+  </div>${roster}`;
 }
 function bossDraftUI(s){const D=room.draft,nm=room.seats.map(p=>esc(p.name)),step=D.step||0,cur=D.order[step],mine=s===cur,taken=D.picks.flat(),done=step>=D.order.length,opts=characterSelectionUI(draftRoster(room).filter(c=>!room.cfg.factions||room.cfg.factions[CHARS[c].f]!==false),c=>{const locked=taken.includes(c),ok=mine&&!done&&bossDraftCanPick(D,c,cur),status=locked?'已選':isPvz(c)?cur===1?'Boss後備植物（最多2名）':'挑戰者僅1槽':cur===1?'Boss可選':'挑戰者首發';return `<button class="draft-option ${locked?'picked':''}" ${ok?'':'disabled'} onclick="pickBossChar('${c}')" title="${esc(characterPickSummary(c))}"><div class="draft-art"><img loading="lazy" decoding="async" src="${charCardSrc(imgK(c),'left')}" data-k="${imgK(c)}" data-p="left" data-s="0" onerror="imgFb(this)"></div><div class="draft-card-info">${characterTitleUI(CHARS[c])}${characterChoiceName(c)}<div class="draft-card-tag"><span class="draft-badge">${esc(FAC[CHARS[c].f]||'其他')}陣營</span><span class="draft-badge">${status}</span></div><span class="draft-desc">${formatBattleSkillNumbers(characterPickSummary(c))}</span></div></button>`}),order=D.order.map((x,k)=>`<span class="chip ${k===step?'cmd':''}">${k+1}. ${nm[x]}</span>`).join('');return `<div class="box draft-box"><div class="draft-head"><div><div class="draft-title">Boss 挑戰賽選角</div><div class="mut">挑戰者（1槽）→ Boss（3槽）→ 挑戰者（1槽）→ Boss 選滿3槽</div><div class="draft-order">${order}</div></div><div class="draft-turn">${done?'選角完成，準備開戰':mine?'👉 輪到你選角':'等待 '+nm[cur]+' 選角'}</div></div><div class="draft-teams">${room.seats.map((p,i)=>`<section class="draft-team ${i===cur&&!done?'active':''}"><div class="draft-team-name"><span>${i===1?'Boss':'挑戰者'}：${esc(p.name)}${i===s?'（你）':''}</span><span class="mut">已選 ${bossDraftUsed(D,i)}/${i===1?3:1} 槽　${i===1?'PVZ '+D.picks[i].filter(isPvz).length+'/2':''}</span></div><div class="draft-team-slots">${D.picks[i].map(c=>`<div class="draft-pick"><img loading="lazy" decoding="async" src="${charCardSrc(imgK(c),'left')}" data-k="${imgK(c)}" data-p="left" data-s="0" onerror="imgFb(this)"><div class="draft-pick-name">${esc(CHARS[c].n)}<span class="draft-pick-role">${isPvz(c)?'後備植物':i===1?'Boss':'挑戰者'}</span></div></div>`).join('')||'<div class="draft-empty">尚未選擇角色</div>'}</div></section>`).join('')}</div><div class="draft-section-title"><span>選擇角色</span><span class="mut">挑戰者固定1槽；Boss可將植物作為後備，最多2名</span></div>${randomPickUI(s)}${opts}</div>`}
 function pickBossChar(c){const D=room.draft,step=D.step||0,s=rd(),cur=D.order[step];if(s!==cur||!bossDraftCanPick(D,c,s))return;submitCharacterChoice(c,s)}
