@@ -571,9 +571,9 @@ function initMiddleFinger(r){r.lkdRedraws=r.seats.map((_,i)=>lkdRedrawRemaining(
 const lkdSoundFile=n=>`assets/audio/sfx/characters/attack_lkd${n}.MP3`;
 const DRUNK_STACK_MAX=6;
 const DRUNK_LEGACY_DESC='選擇一名存活的友方成員（含自己和後備），給予永久覺醒。若選擇其他成員，另外增加2個暗牌槽，打出暗牌時最終點數＋10。';
-const DRUNK_DRINK_DESC='出牌前可勾選酌酒。回合結束時按打出的原牌結算。紅牌使小酌＋1，黑牌使小酌－1（最低0層）。小酌已滿6層時打出紅牌，改為回復3點生命並降低10點理智。未出牌時不結算酌酒。';
+const DRUNK_DRINK_DESC='出牌前可勾選酌酒。回合結束時按打出的原牌結算。紅牌使小酌＋1。黑牌點數＋1，並在回合末使小酌－1（最低0層）。小酌已滿6層時打出紅牌，改為回復3點生命並降低10點理智。未出牌時不結算酌酒。';
 CHARS.drunk={n:'醉手夜客',t:'前東部十劍',f:'bus',img:'drunk',sfx:'drunk',d:`【酌酒】${DRUNK_DRINK_DESC}
-【與酒協行 心無所畏】小酌上限6層，每3層提供1強壯、1守護。2層增加1個暗牌槽，暗牌最終點數＋2，自己的暗牌會被遮住，蓋牌改為隨機。4層再加1個暗牌槽，暗牌最終點數改為＋4。5層下回合獲得〔覺醒〕，額外獲得1強壯、1守護，並看見全場暗牌。6層進入〔爛醉〕，全部手牌成為暗牌，自己的牌面也全部隱藏。換人保留小酌，暗牌槽隨上場角色與層數調整。每回合首次受到原始牌面至少7點的牌傷害時，失去1層小酌，護盾吸收也算。受傷退酒在酌酒後結算。
+【與酒協行 心無所畏】小酌上限6層，每3層提供1強壯、1守護。2層增加1個暗牌槽，暗牌最終點數＋2，自己的暗牌會被遮住，蓋牌改為隨機。4層再加1個暗牌槽，暗牌最終點數改為＋4。只有5層時小酌會帶來〔覺醒〕，共獲得2強壯、2守護，並看見全場暗牌。6層時〔爛醉〕覆蓋覺醒，共獲得2強壯、2守護，暗牌點數加成改為＋5，所有手牌成為暗牌，也看不到場上任何牌面。換人保留小酌，暗牌槽隨上場角色與層數調整。每回合首次受到原始牌面至少7點的牌傷害時，失去1層小酌，護盾吸收也算。受傷退酒在酌酒後結算。
 25絕技【青出於藍】${DRUNK_LEGACY_DESC}
 25絕技【真•真鎮終斬】對所有存活敵人（含後備）造成小酌層數2倍的基礎傷害。只有1名敵人時，傷害翻倍。每名敵方玩家永久失去1個暗牌槽，最低0個。`,
   d25Skills:[
@@ -581,15 +581,16 @@ CHARS.drunk={n:'醉手夜客',t:'前東部十劍',f:'bus',img:'drunk',sfx:'drunk
     {id:2,name:'真•真鎮終斬',type:'進攻型',desc:'敵人含後備各受到小酌×2基礎傷害，單敵翻倍；每名敵方玩家永久失去1個暗牌槽',instantFx:runDrunkInstant}
   ]};
 const drunkStacks=s=>Math.min(DRUNK_STACK_MAX,s?.drunkSip||0);
-const drunkAwake=(s,c='drunk')=>!!s?.drunkPermanentAwake||c==='drunk'&&drunkStacks(s)>=5;
+const drunkAwake=(s,c='drunk')=>c==='drunk'&&drunkStacks(s)===DRUNK_STACK_MAX?false:
+  !!s?.drunkPermanentAwake||c==='drunk'&&drunkStacks(s)===5;
 const drunkSlots=(c,s)=>(s?.drunkLegacyBonus?2:0)+(c==='drunk'?(drunkStacks(s)>=4?2:drunkStacks(s)>=2?1:0):0);
 const drunkDarkBonus=(c,st,up)=>up||c==='_'||st.sealT>0?0:
-  (st.drunkLegacyBonus?10:0)+(c==='drunk'?(drunkStacks(st)>=4?4:drunkStacks(st)>=2?2:0):0);
+  (st.drunkLegacyBonus?10:0)+(c==='drunk'?(drunkStacks(st)===DRUNK_STACK_MAX?5:drunkStacks(st)>=4?4:drunkStacks(st)>=2?2:0):0);
 const drunkActive=(r,i)=>r?.chars?.[i]==='drunk'&&!(r.st[i].sealT>0)&&!envSilent(r);
 const drunkBlackout=(r,i)=>drunkActive(r,i)&&drunkStacks(r.st[i])===DRUNK_STACK_MAX;
 const drunkSightActive=(r,i)=>!!r?.st?.[i]&&!(r.st[i].sealT>0)&&!envSilent(r)&&drunkAwake(r.st[i],r.chars[i]);
 function drunkCanSee(r,viewer,owner,up=false,concealPhase=false){
-  if(viewer===owner&&drunkBlackout(r,owner))return false;
+  if(drunkBlackout(r,viewer))return false;
   if(drunkSightActive(r,viewer))return true;
   if(viewer===owner&&drunkActive(r,viewer)&&drunkStacks(r.st[viewer])>=2&&(!up||concealPhase))return false;
   return viewer===owner||up||wardenAllies(r,viewer,owner);
@@ -623,13 +624,19 @@ function drunkDrinkAvailable(r,i){
     r.st[i].drunkDrink?.round!==r.round&&!moves[r.round+'_'+i]&&!kiraCardLocked(r,i)&&timeActionOpen(r,i)&&
     !isoPending(r)&&!valorantShopPending(r)&&!mirrorPending(r)&&!environmentTradePending(r)&&!d25DrawPending(r);
 }
+function drunkDrinkSelected(r,i,skill){
+  const choice=r.st[i]?.drunkDrink;
+  return skill===true||choice?.round===r.round&&choice.delta===1;
+}
+function drunkDrinkRankBonus(r,i,card,skill){
+  return card&&'SC'.includes(card[0])&&drunkDrinkAllowed(r,i)&&drunkDrinkSelected(r,i,skill)?1:0;
+}
 function finishDrunkTurn(r,played,skills,{log,soundCues,combat,recordHeal,addSan}){
   for(const i of r.pair){
     if(!drunkActive(r,i)||r.hp[i]<=0)continue;
-    const st=r.st[i],choice=st.drunkDrink,suit=played[i]?.[0];
+    const st=r.st[i],selected=drunkDrinkSelected(r,i,skills?.[i]),suit=played[i]?.[0];
     delete st.drunkDrink;
-    const armed=choice?.round===r.round&&choice.delta===1;
-    if(!(armed||skills?.[i]===true)||!suit||!'HDSC'.includes(suit))continue;
+    if(!selected||!suit||!'HDSC'.includes(suit))continue;
     const before=drunkStacks(st),red=suit==='H'||suit==='D',name=r.seats[i].name;
     recordCombatEffect(r,combat,i,i,'drink');
     soundCues.push({seat:i,file:'assets/audio/sfx/characters/drink_drunk.mp3'});
@@ -644,7 +651,7 @@ function finishDrunkTurn(r,played,skills,{log,soundCues,combat,recordHeal,addSan
     }else{
       st.drunkSip=Math.max(0,before+(red?1:-1));
       const result=red?'小酌＋1':before?'小酌－1':'小酌已是0層';
-      log.push(`${name} 發動【酌酒】，${result}（${st.drunkSip}/${DRUNK_STACK_MAX}）。`);
+      log.push(`${name} 發動【酌酒】，${red?'':'黑牌點數＋1，'}${result}（${st.drunkSip}/${DRUNK_STACK_MAX}）。`);
     }
   }
 }
@@ -2556,7 +2563,7 @@ function estimateCard(c,h,up=sel===c?!!selUp:room?.up?.[rd()]?.includes(c)){if(h
   if(C[0]==='sora'&&sunCardSel&&sel===c)S[0].cmd=null;
   if(C[0]==='fsfu'&&skOn&&fsfuShellAvailable(room,s))S[0].fsfuShellForCard=true;
   const fsluBonus=C[0]==='fslu'?fsluSpendAmount(S[0],fsluPick):0;
-  const darkBonus=drunkDarkBonus(C[0],S[0],!!up&&!drunkBlackout(room,s));
+  const darkBonus=drunkDarkBonus(C[0],S[0],!!up&&!drunkBlackout(room,s))+drunkDrinkRankBonus(room,s,c,skOn);
   const originalCard=c;if(C[0]==='teaflower'&&skOn&&teaClubAvailable(room,s))c='C'+c.slice(1);c=umbRageCard(C[0],S[0],lucioCard(C[0],S[0],c));const spiderPreview=C[0]==='spider'?spiderSpendAmount(S[0],c[0],spiderPick):0,spiderNote=C[0]==='spider'?`（消耗${spiderPreview}層${'SC'.includes(c[0])?'赤曈：黑牌點數+'+spiderPreview/5:'懺悔：出牌立即獲得'+spiderPreview/5+'盾'}；牌效成功獲得最終點數×${S[0].spiderGain||1}層，失敗減半，小數捨去）`:'';
   if(s!==1&&'SC'.includes(c[0])&&wardenCandle(room)(wardenCandleTarget)){const rank=fixedCardRank(S[0],effRank(C[0],S[0],c,prevMult(C[0],S[0],c[0]),wardenPreviewJoint(s,originalCard)+spiderPreview/5+fsluBonus)+darkBonus),pulse=S[0].wardenPulse?5:0,sanity=S[0].san||0;return cs(originalCard)+'：攻擊刑罰之燭台，'+`基礎傷害${rank+pulse}點（梅花不減傷；理智與角色攻擊加成照常）`+`；看守仍會攻擊你。${sanity>=45?'理智45傷害＋2。':''}`}
 
@@ -2840,6 +2847,7 @@ function syncCombatRecoil(){const now=Date.now();combatFx.recoils=combatFx.recoi
   if(shell?.animate){const seen=shell._wardenQuakes||(shell._wardenQuakes=new Set());if(!seen.has(quake.at)){seen.add(quake.at);const elapsed=now-quake.at,animation=shell.animate([{translate:'0px 0px'},{translate:'2px 1px',offset:.2},{translate:'-2px -1px',offset:.4},{translate:'1px -1px',offset:.6},{translate:'-1px 0px',offset:.8},{translate:'0px 0px'}],{duration:180,delay:Math.max(0,-elapsed),easing:'ease-out'});if(elapsed>0)animation.currentTime=elapsed}}
 }
 function flushValDodgeCard(event,layer,target,rect){
+  if(drunkBlackout(room,rd()))return;
   const compact=!target.classList.contains('art-wrap');
   const portrait=compact?null:matFighterArt(target,false,true);
   const x=portrait?portrait.x+((portrait.body?.x??.5)-.5)*portrait.width:rect.left+rect.width*.5;
@@ -4635,7 +4643,7 @@ function forD25Side(r,i,allied,apply){const allies=r.cfg.boss&&i!==1?[0,2]:[i],s
 function cpBar(i){const k=room.chars&&room.chars[i];if(!k||!CHARS[k]||!room.st)return'';
   const has=CHARS[k].f==='trails'||(room.team&&room.team[i].some(m=>!m.dead&&CHARS[m.c].f==='trails'));if(!has)return'';
   const cp=Math.min(200,cpOf(i));return`<div class="cpt">CP ${cp} / 200${CHARS[k].f==='trails'?'':'（隊伍保留）'}</div><div class="bar cpbar"><i style="width:${cp/2}%"></i></div>`}
-function environmentStatusTxt(i){const s=room.st?.[i],U=room.env?.ultimatums?.[i];if(!s)return'';return (room.env?.advances?.[i]||[]).map(a=>`<span title="自己出戰三次後回復10點生命；換人保留，旁觀不倒數。">🩸預支・剩${a.left}次出戰</span>`).join('　')+(s.bombs||[]).map(b=>`<span title="持有角色出戰才倒數，後備及旁觀暫停；傳遞不重置倒數。">💣炸彈剩${b.left}次出戰</span>`).join('　')+(U?`<span title="兩次自己出戰內未打出標記牌，失去4點生命。">📜最後通牒 ${cs(U.card)}・剩${U.left}次出戰</span>`:'')}
+function environmentStatusTxt(i){const s=room.st?.[i],U=room.env?.ultimatums?.[i];if(!s)return'';return (room.env?.advances?.[i]||[]).map(a=>`<span title="自己出戰三次後回復10點生命；換人保留，旁觀不倒數。">🩸預支・剩${a.left}次出戰</span>`).join('　')+(s.bombs||[]).map(b=>`<span title="持有角色出戰才倒數，後備及旁觀暫停；傳遞不重置倒數。">💣炸彈剩${b.left}次出戰</span>`).join('　')+(U?`<span title="兩次自己出戰內未打出標記牌，失去4點生命。">📜最後通牒 ${drunkBlackout(room,rd())?'牌面隱藏':cs(U.card)}・剩${U.left}次出戰</span>`:'')}
 function stTxt(i,member){if(!room.st)return'';if(envSilent(room)&&!member)return environmentStatusTxt(i)+'<span title="主動技、被動、陣營與附加狀態暫停；既有狀態保留，持續時間不扣減，仍可正常出牌。">🔇沉默：特殊效果暫停</span>';const c=member?.c??room.chars[i],st=member?.st??room.st[i],hp=member?.hp??room.hp[i],o=[],tip=(icon,label,detail,iconKey)=>`<span${iconKey?` data-status-icon="${iconKey}"` : ''} title="${esc(detail)}">${icon}${label}</span>`;
   if(!member&&environmentStatusTxt(i))o.push(environmentStatusTxt(i));if(!member&&wardenStatusTxt(i))o.push(wardenStatusTxt(i));
   if(c==='iso'){o.push(tip('🎯','離索技能',Object.entries(ISO_SKILLS).map(([k,S])=>`${S.n} ${st.isoSkills?.[k]||0}/1`).join('；')));if(st.isoDual)o.push(tip('🛡️','雙源1',`抵擋一次傷害，不可疊加。${st.isoDualRefresh?'雙方互攻後仍可刷新一次。':'本次技能的刷新已使用。'}`));else if(st.isoDualRefresh)o.push(tip('🔄','雙源待刷新','雙方同時攻擊且存活時，回合結束補回一層；每次技能最多一次。'));if(st.isoAdapt)o.push(tip('🕊️','應變','本回合雙方黑牌攻擊傷害為0，反擊及技能追擊照常。'))}
@@ -4700,7 +4708,7 @@ function stTxt(i,member){if(!room.st)return'';if(envSilent(room)&&!member)return
     if(st.fatherNoCost)o.push(tip('🩸','還在想着血嗎？','攻擊命中免除生命消耗，仍可獲得血宴。'));
   }
   if(c==='san')o.push(tip('🍷',`血宴×${st.feast}`,'血宴由治療或吸血累積；達5層可發動血宴強化。')+(st.feastBoost?tip('🩸','飢餓滿足','【25絕技被動】接下來獲得的血宴提升為 1.5 倍。'):'')+(st.shield?tip('🛡',`護盾${st.shield}`,'護盾只吸收現有盾量，溢出傷害會繼續扣除生命。實際扣盾算攻擊命中，會觸發音效及命中效果。'):'')+(st.hard?tip('🔰',`硬血盾×${st.hard}`,'持續期間受到傷害減少2點，最低為0。'):''));
-  if(commandUser(c)){const g=st.grace||0,lv=commandLevel(st),hidden=st.cmdAddict&&rd()!==i;o.push(tip('✨',`加護×${g}${lv?`（解放${lv}）`:''}`,'指令牌成功獲得3層、失敗獲得1層；3/6/9層分別解放，提供強壯與守護。')+'　'+tip('☯',`業×${st.karma||0}${st.noKarma?'（停止累積）':''}`,'未使用指令牌時累積；每2層增加1易損，每3層增加1虛弱。')+(st.repUsed?tip('⚡','Replica已使用','Furioso-Replica 每場遊戲只能發動一次。'):'')+(st.cmd?`　${tip('🔷',hidden?'指令牌已隱藏':`指令牌 ${cs(st.cmd)}`,hidden?'指令成癮：指令牌僅持有者可見。':'使用這張牌會依效果成功或失敗累積指令加護。')}`:''))}
+  if(commandUser(c)){const g=st.grace||0,lv=commandLevel(st),blackedOut=drunkBlackout(room,rd()),hidden=blackedOut||st.cmdAddict&&rd()!==i;o.push(tip('✨',`加護×${g}${lv?`（解放${lv}）`:''}`,'指令牌成功獲得3層、失敗獲得1層；3/6/9層分別解放，提供強壯與守護。')+'　'+tip('☯',`業×${st.karma||0}${st.noKarma?'（停止累積）':''}`,'未使用指令牌時累積；每2層增加1易損，每3層增加1虛弱。')+(st.repUsed?tip('⚡','Replica已使用','Furioso-Replica 每場遊戲只能發動一次。'):'')+(st.cmd?`　${tip('🔷',hidden?'指令牌已隱藏':`指令牌 ${cs(st.cmd)}`,hidden?(blackedOut?'爛醉期間看不到牌面。':'指令成癮：指令牌僅持有者可見。'):'使用這張牌會依效果成功或失敗累積指令加護。')}`:''))}
   if(c==='ren'){
     o.push(tip('⚔',`月下青刀 ${renBlue(st)}/${REN_BLUE_CAP}`,'參戰回合未受傷及未造成傷害各加1層，兩項皆達成共加3層。扣到護盾也算傷害。'));
     if(st.renShield)o.push(tip('🛡',`精神一到 ${st.renShield}`,'由精神一到提供的剩餘護盾。'));
@@ -4767,10 +4775,10 @@ function stTxt(i,member){if(!room.st)return'';if(envSilent(room)&&!member)return
     const AA=CHARS[c]&&CHARS[c].arts;if(st.artOn&&AA){const a=AA.find(x=>x.id===st.art);if(a)ex2.push(tip('✨',`戰技【${(shinActive(st)&&a.n2)||a.n}】本回合生效`,'本回合生效中的角色戰技效果。'))}
     if(ex2.length)o.push(ex2.join('　'))}
   if(c==='drunk'){
-    o.push(tip('🍶','小酌×'+drunkStacks(st)+'/'+DRUNK_STACK_MAX,'每3層給予1強壯、1守護。2層暗牌槽＋1、暗牌點數＋2、隨機蓋牌。4層再加1暗牌槽、暗牌點數改為＋4。5層下回合覺醒，6層爛醉。'));
-    if(drunkStacks(st)===DRUNK_STACK_MAX)o.push(tip('🍶','爛醉','所有手牌皆為暗牌，自己的牌面全部隱藏。'));
+    o.push(tip('🍶','小酌×'+drunkStacks(st)+'/'+DRUNK_STACK_MAX,'每3層給予1強壯、1守護。2層暗牌槽＋1、暗牌點數＋2、隨機蓋牌。4層再加1暗牌槽、暗牌點數改為＋4。5層覺醒，6層爛醉。'));
+    if(drunkStacks(st)===DRUNK_STACK_MAX)o.push(tip('🍶','爛醉','覆蓋覺醒，共獲得2強壯、2守護。暗牌點數加成改為＋5，所有手牌成為暗牌，場上所有牌面皆隱藏。'));
   }
-  if(drunkAwake(st,c))o.push(tip('✨',st.drunkPermanentAwake?'永久覺醒':'覺醒','額外強壯1、守護1，可以看見全場暗牌。爛醉時自己的暗牌仍會隱藏。'));
+  if(drunkAwake(st,c))o.push(tip('✨',st.drunkPermanentAwake?'永久覺醒':'覺醒',c==='drunk'&&drunkStacks(st)===5?'共獲得2強壯、2守護，可以看見全場暗牌。':'額外強壯1、守護1，可以看見全場暗牌。'));
   if(st.drunkLegacyBonus)o.push(tip('🍶','青出於藍','暗牌槽＋2，打出暗牌時最終點數＋10。'));
   if(c==='xichn'){o.push(tip('⌛',`待×${st.xichnWait||0}`, '後備且玩家參戰的回合結束累積，登場消耗；一次固定傷害最多3點，不受威力增減影響，5層對群，單一敵人翻倍。'));o.push(tip('🌿',`余桓${st.xichnYuhuanUsed?'已使用':'可用'}`, '有可上場後備時，非斬殺傷害將生命降至50%以下則保留50%並隨機免費換人，每場一次。'))}
   if(c==='yoshi'){
@@ -6024,12 +6032,12 @@ function wardenArena(act,fakeVictory=false){
     const label=m?'已提交':selected?'選牌中':old?.card?(old.gebura?'特殊攻擊':'上回合'):'';
     const marked=face===old&&old?.dihuiMarked;
     return `<div class="clash-slot" data-clash-seat="${i}" data-clash-target="${target}">${face?.card?`<div class="pc ${selected?'selecting':old?.eff&&!m?'glow':'old'} ${RED[face.card[0]]?'r':''}${marked?' dihui-marked':''}">${marked?dihuiAfterimageMark:''}${cardFace(face.card)}${face.rageConverted?rageKingMarker:''}${joint?'<b class="warden-joint-bonus">＋3</b>':''}</div>`:m?'<div class="pc back" aria-label="已出牌，尚未揭曉">🂠</div>':hidden?'<div class="pc hidden-card-back" aria-label="牌面隱藏"></div>':'<div class="pc empty"><span>等待出牌</span></div>'}${label?`<small class="${selected?'selection-label':''}">${label}${face?.candleTarget?' → 刑罰之燭台':face?.target!==undefined?' → '+esc(room.seats[face.target].name):''}</small>`:''}</div>`};
-  const notes=[...(room.sLog||[]),...(L?.log||[])];
+  const notes=drunkBlackout(room,viewer)?[]:[...(room.sLog||[]),...(L?.log||[])];
   return `<main class="combat-shell warden-shell" style="background-image:linear-gradient(#0b131a66,#0b131aa8),url('${WARDEN_STAGES[wardenVisualStage(room)].bg}')"><section class="warden-stage"><div class="warden-round room-exit-available"><span>回合 ${String(shownRound()).padStart(2,'0')} · ${phase}</span></div><div class="warden-allies">${wardenFighter(0,'left')}${wardenFighter(2,'left')}</div><div class="warden-clashes">${[0,2].map(i=>`<div class="warden-clash ${room.hp[i]<=0?'inactive':''}"><span class="warden-clash-name">${esc(room.seats[i].name)}</span><div class="battle-mid">${slot(i,1)}<span class="versus">VS</span>${slot(1,i)}</div></div>`).join('')}</div>${wardenFighter(1,'right',fakeVictory)}</section><div class="combat-actions"><div class="act">${act||''}</div></div>${notes.length?`<details class="warden-record"><summary>戰鬥紀錄</summary><div>${notes.map(x=>`<p>${battleEffectText(x)}</p>`).join('')}</div></details>`:''}</main>${!fakeVictory&&battleConfirm?battleConfirmUI():''}`;
 }
 function wardenHandUI(s,mine,up){
   const targets=wardenTargets(room),chosen=targets.map((target,k)=>wardenSelections[k]),ready=chosen.filter(x=>x?.card).length===wardenCardCount(room,targets);
-  const lanes=targets.map((target,k)=>`<button type="button" class="warden-lane ${wardenLane===k?'active':''}" onclick="setWardenLane(${k})"><span>對 ${esc(room.seats[target].name)}</span><b>${chosen[k]?.card?cs(chosen[k].card):'選擇手牌'}</b></button>`).join('');
+  const lanes=targets.map((target,k)=>`<button type="button" class="warden-lane ${wardenLane===k?'active':''}" onclick="setWardenLane(${k})"><span>對 ${esc(room.seats[target].name)}</span><b>${chosen[k]?.card?drunkCardTxt(chosen[k].card,s,!!chosen[k].visible):'選擇手牌'}</b></button>`).join('');
   return `<div class="hand-workspace warden-hand" style="--warden-hand-count:${mine.length}"><div class="hand-cards"><div class="hand-heading"><h3>你的手牌</h3><span>選擇對手後選牌</span></div><div class="warden-lanes">${lanes}</div><div class="hand">${up.map((c,k)=>cardBtn(c,'pick',true,s,k)).join('')}${subtractCards(mine,up).map((c,k)=>cardBtn(c,'pick',false,s,k)).join('')}</div></div><div class="selection-row">${wardenJudgmentArmed()?'':`<div class="skill-controls"><button class="redraw-button" ${wardenForcedExit(room)?'disabled':''} onclick="playRedraw()">我牌太爛啦！（扣 ${redrawCost(room,s)} 血）</button></div>`}${wardenGod(room)||wardenPriest(room)||wardenFinalPriest(room)?`<label class="warden-save-control">消耗保存 <select onchange="setWardenSaveSpend(+this.value)">${wardenSpendOptions(room).map(n=>`<option value="${n}" ${wardenSaveSpend===n?'selected':''} ${wardenSpendValid(room,n)?'':'disabled'}>${n}層 · ${wardenSpendLabel(room,n)}</option>`).join('')}</select></label>`:''}${handSelectionUI(s)}<button class="pri commit-card" ${ready?'':'disabled'} onclick="play()">${wardenCardCount(room,targets)===2?'兩張牌一起出牌':'出牌'} →</button></div></div>`;
 }
 function arena(act,{trainingEnded=false}={}){if(room.cfg.warden)return wardenArena(act);
@@ -6042,6 +6050,7 @@ const phase=trainingEnded?'訓練結束':room.status!=='playing'?(room.cfg.tutor
     const m=!trainingEnded&&room.phase==='play'&&room.status==='playing'&&moves[room.round+'_'+i],oldSeat=lastPair&&lastPair[sideIndex]!==undefined?lastPair[sideIndex]:i,lc=L&&L.plays.find(p=>p.i===oldSeat);
     const planned=!trainingEnded&&!reviewingClash&&(room.cfg.training||room.cfg.tutorial)&&trainingOpponentPreview(room,i);
     if(planned){
+      if(drunkBlackout(room,viewer))return '<div class="clash-slot"><div class="pc hidden-card-back" aria-label="牌面隱藏"></div></div>';
       const skill=planned.skill&&room.chars[i]==='san'?'血宴強化':'';
       return `<div class="clash-slot"><div class="pc training-preview-card ${RED[planned.card[0]]?'r':''}" role="img" aria-label="對手本回合出 ${esc(cs(planned.card))}">${cardFace(planned.card)}</div>${skill?`<small class="training-preview-skill">${skill}</small>`:''}</div>`;
     }
@@ -6058,7 +6067,7 @@ const phase=trainingEnded?'訓練結束':room.status!=='playing'?(room.cfg.tutor
   };
   const clashNote=trainingEnded?'':room.status!=='playing'?(room.cfg.tutorial?'練習結束':'勝負已定'):
     room.phase==='answer'?'等待回答，完成後繼續出牌':room.phase==='reveal'?'選擇保持暗牌的卡片，其餘公開':'';
-  const notes=[...(room.sLog||[]),...(room.spin&&room.status==='playing'?[`${room.seats[room.spin.t].name} 的輪盤選中 ${room.seats[room.spin.pick].name}`]:[]),...(L?L.log:[])];
+  const notes=drunkBlackout(room,viewer)?[]:[...(room.sLog||[]),...(room.spin&&room.status==='playing'?[`${room.seats[room.spin.t].name} 的輪盤選中 ${room.seats[room.spin.pick].name}`]:[]),...(L?L.log:[])];
   const firstNote=notes[0]?.replace(/〔([^〔〕]+)〕/g,'$1')||'';
   const record=notes.length&&!room.cfg.training&&!room.cfg.tutorial?`<details class="table-record"><summary>戰鬥紀錄<span>${esc(firstNote.slice(0,62))}${firstNote.length>62?'…':''}</span></summary><div class="record-body">${notes.map(x=>`<div>${battleEffectText(x)}</div>`).join('')}</div></details>`:'';
   return`<div class="combat-shell ${room.cfg.tutorial?'tutorial-shell':''} ${environmentAtmosphere()?'env-atmosphere-'+environmentAtmosphere():''}"><div class="battlefield ${Q?'env-board-quake':''}" ${Q?`style="--quake-age:-${Math.max(0,Date.now()-Q.at)}ms"`:''}>${environmentBackdropUI()}${environmentFieldFxUI()}${environmentNoticeUI()}<header class="table-heading"><div class="table-brand-block"><div class="table-brand-line"><div class="table-brand">決鬥25點</div>${environmentUI()}</div><span class="table-mode">${mode} · ${room.cfg.open?'明牌模式':'暗牌模式'}</span></div><div class="round-label"><span>回合</span><b>${String(round).padStart(2,'0')}</b><span class="round-phase">${phase}</span></div></header>${side(pr[0],'left')}<div class="battle-core">${room.cfg.tutorial==='basics'?'':clock25PanelUI()}<div class="clash-eyebrow">${trainingEnded?'最後一回合':phase==='出牌階段'?'本回合交鋒':phase}</div><div class="battle-mid">${slot(pr[0],0)}<span class="versus">VS</span>${slot(pr[1],1)}</div>${clashNote?`<div class="clash-note">${clashNote}</div>`:''}<div class="suit-guide"><span><b>♠</b>進攻</span><span><b>♣</b>干擾</span><span class="red"><b>♥</b>回復</span><span class="red"><b>♦</b>反擊</span></div></div>${side(pr[1],'right')}</div><div class="combat-actions"><div class="act">${act||''}</div></div>${record}</div>${trainingEnded?'':battleConfirm?battleConfirmUI():mirrorPending()?mirrorChoiceUI():perfectDuelBannerUI()}`;
@@ -7737,7 +7746,7 @@ const fxStart=damage.length,combatStart=combat.length,n=nut[t];const finish=()=>
     const sunId=extra?.sunUsed?.[i];
     const up=!drunkBlackout(rm,i)&&(sunId?publicTemporaryCards(rm,i).some(c=>c.id===sunId):
       playedCardWasUp(submittedMv[i],rm.hands[i],rm.up[i],extra?.visibility?.[i]));
-    return drunkDarkBonus(rm.chars[i],st[i],up);
+    return drunkDarkBonus(rm.chars[i],st[i],up)+drunkDrinkRankBonus(rm,i,submittedMv[i],sk?.[i]);
   }
   const gunRank=p=>{if(!isValorant(rm.chars[p.i])||!mv[p.i])return p.r;let rank=effRank(rm.chars[p.i],st[p.i],mv[p.i],multOf(p.i,p.s),extra?.wardenJointBonus?.[p.i]||0);if(st[p.i].torchRound===rm.round)rank*=2;return envRank(rm,st[p.i],mv[p.i],rank,mv[p.o],playedDrunkBonus(p.i))};
   const gunCount=p=>valorantTriggers(rm.chars[p.i],st[p.i],mv[p.i]);
@@ -8870,7 +8879,7 @@ function hiddenHandUI(owner,{markedOnly=false}={}){
   if(showsAllHandFaces(room,viewer,owner))return '';
   const cards=subtractCards(room.hands[owner]||[],publicHandCards(room,owner));
   if(!cards.length)return '';
-  const marks=cards.map(card=>!drunkBlackout(room,owner)&&visibleHandMark(owner,card));
+  const marks=cards.map(card=>!drunkBlackout(room,viewer)&&!drunkBlackout(room,owner)&&visibleHandMark(owner,card));
   const markedCount=marks.filter(Boolean).length;
   if(markedOnly&&!markedCount)return '';
   const backs=marks.map(marked=>`<i class="hidden-card-back${marked?' dihui-marked':''}" aria-hidden="true">${marked?dihuiAfterimageMark:''}</i>`).join('');
@@ -9230,7 +9239,7 @@ function render(){syncGameToolbarActions();document.body?.classList.toggle('trai
   h+=BattleReport.ui(room,reportPanel?.open);
   if(test&&!cfg.warden)h+=`<div class="box mut">🧪 全部手牌（有底線＝已公開）${room.seats.map((p,i)=>`<div>${esc(p.name)}：${room.hands[i].map(c=>chip(c,i,room.up[i].includes(c))).join('')}</div>`).join('')}</div>`;
   if(!cfg.warden)h+=cfg.n===3?`<div class="box players-summary"><b>全場玩家狀態</b>${pls}</div>`:`<div class="players-summary players-summary-hidden">${pls}</div>`;
-  if(room.last&&!cfg.warden&&!cfg.training&&!cfg.tutorial){const L=room.last;
+  if(room.last&&!cfg.warden&&!cfg.training&&!cfg.tutorial&&!drunkBlackout(room,s)){const L=room.last;
     h+=`<details class="box"><summary>第 ${shownRound(L.round)} 回合詳細結果</summary><div class="log">${L.plays.map(p=>`<div>${esc(names[p.i])} 出了 ${roundResultCard(p)}</div>`).join('')}<hr style="border:0;border-top:1px solid var(--line)">${L.log.map(x=>`<div>${battleEffectText(x)}</div>`).join('')}</div></details>`}
   if(!trainingRoom()&&s>=0){
     const openGuides=new Set(Array.from(A.querySelectorAll('details[data-battle-guide][open]'),panel=>panel.dataset.battleGuide));
